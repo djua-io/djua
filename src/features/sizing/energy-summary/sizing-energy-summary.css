@@ -6,3 +6,5 @@
 .sizingEnergySummary .energyConfigurationList em.green { background: #21a55a; }
 .sizingEnergySummary .usageDistribution em.yellow { background: #f5b63e; }
 .sizingEnergySummary .usageDistribution em.green { background: #21a55a; }
+
+.sizingEnergySummary .energyDistribution{padding-top:18px;margin-top:18px;border-top:1px solid #e8edf3}.energyDistributionHeading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}.energyDistributionHeading>small{color:#667b98;font-size:12px}.energyDistribution .categoryBarChart{min-height:0}.energyDistribution .donutChartCenter strong{font-size:25px;line-height:1.2;margin:0;letter-spacing:-.6px}.energyDistribution .donutChartLegend b{font-size:12px;line-height:1.4}.energyDistribution .categoryBarTotal{font-size:12px;margin:0 0 14px}.energyDistribution .chartViewSwitch button{width:auto;height:auto;border-radius:5px;padding:6px 8px;min-height:29px;display:inline-flex}

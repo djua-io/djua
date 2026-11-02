@@ -1,6 +1,6 @@
-import { CSSProperties, Fragment } from 'react'
+import { useState } from 'react'
 import { ArrowRight, Lightbulb } from 'lucide-react'
-import { Card } from '../../../shared/ui'
+import { BarChart, Card, ChartViewSwitch, DonutChart, type ChartView } from '../../../shared/ui'
 import './sizing-energy-summary.css'
 
 export type EnergyBreakdownItem = {
@@ -16,6 +16,8 @@ export type SizingEnergySummaryProps = {
   simultaneousPower: string
   distribution: EnergyBreakdownItem[]
   distributionTitle?: string
+  distributionUnit?: string
+  allowChartSwitch?: boolean
   itemCount?: { label: string; value: string; action?: () => void }
   advice?: { title: string; description: string }
   className?: string
@@ -28,6 +30,8 @@ export function SizingEnergySummary({
   simultaneousPower,
   distribution,
   distributionTitle = 'Répartition d’utilisation',
+  distributionUnit = '%',
+  allowChartSwitch = false,
   itemCount,
   advice = {
     title: 'Conseil Djúa',
@@ -36,14 +40,9 @@ export function SizingEnergySummary({
   className = '',
 }: SizingEnergySummaryProps) {
   const palette = { orange: '#ff5a00', purple: '#7d67c7', yellow: '#f5b63e', green: '#21a55a' }
-  const totalWeight = distribution.reduce((total, item) => total + (item.weight ?? 1), 0)
-  let offset = 0
-  const segments = distribution.map(item => {
-    const start = offset
-    offset += ((item.weight ?? 1) / totalWeight) * 100
-    return `${palette[item.color ?? 'orange']} ${start}% ${offset}%`
-  })
-  const donutStyle = { background: `conic-gradient(${segments.join(', ')})` } as CSSProperties
+  const [view, setView] = useState<ChartView>('bar')
+  const Chart = !allowChartSwitch || view === 'pie' ? DonutChart : BarChart
+  const chartItems = distribution.map(item => ({ label: item.label, value: item.weight ?? Number.parseFloat(item.value.replace(',', '.')), color: palette[item.color ?? 'orange'], displayValue: item.value }))
 
   return (
     <aside className={['energy', 'applianceEnergy', 'sizingEnergySummary', className].filter(Boolean).join(' ')} aria-label="Estimation des besoins">
@@ -55,9 +54,9 @@ export function SizingEnergySummary({
         </div>
         <div className="energyMetric"><small>Puissance nécessaire estimée</small><strong>{installedPower} <em>kW</em></strong></div>
         <div className="energyMetric"><small>Pic de puissance estimé</small><strong>{simultaneousPower} <em>kW</em></strong></div>
-        <div className="usageDistribution">
-          <small>{distributionTitle}</small>
-          <div><i style={donutStyle} /><span>{distribution.map(item => <Fragment key={item.label}><b><em className={item.color} />{item.label}</b><strong>{item.value}</strong></Fragment>)}</span></div>
+        <div className="energyDistribution">
+          <div className="energyDistributionHeading"><small>{distributionTitle}</small>{allowChartSwitch && <ChartViewSwitch value={view} onChange={setView} label={distributionTitle} />}</div>
+          <Chart items={chartItems} label={distributionTitle} totalLabel={distributionUnit} showPercentages={distributionUnit !== '%'} />
         </div>
         {itemCount && <div className="energyDevices"><span><small>{itemCount.label}</small><strong>{itemCount.value}</strong></span>{itemCount.action && <button type="button" onClick={itemCount.action}>Voir la liste complète <ArrowRight size={16} /></button>}</div>}
       </Card>

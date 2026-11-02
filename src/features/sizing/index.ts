@@ -4,3 +4,4 @@ export { SizingCustomerDetailsPage, SIZING_CUSTOMER_CONTEXT_KEY } from './custom
 export type { SizingCustomerContext } from './customer-details/SizingCustomerDetailsPage'
 export { SizingEnergySummary } from './energy-summary/SizingEnergySummary'
 export { ApplianceVisual } from './appliances/ApplianceVisual'
+export { SizingApplianceList } from './appliances/SizingApplianceList'

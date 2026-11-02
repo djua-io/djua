@@ -215,6 +215,8 @@ export function BuildingSizingPage() {
           installedPower={energy.installed.toFixed(1)}
           simultaneousPower={energy.peak.toFixed(1)}
           distributionTitle="Répartition des logements"
+            allowChartSwitch
+          distributionUnit="logements"
           distribution={profiles.map(profile => ({ label: profile.title, value: plural(distribution[profile.id], 'logement'), color: profile.color, weight: distribution[profile.id] }))}
           itemCount={{ label: 'Logements configurés', value: String(configuredHomes) }}
           advice={{ title: 'Estimation en direct', description: 'Ce résumé évolue avec le nombre de logements, leur profil et les équipements communs sélectionnés.' }}
