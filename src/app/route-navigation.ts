@@ -1,0 +1,24 @@
+type BackNavigation={to:string;label:string}
+export function sizingBackNavigation(pathname:string,search:string):BackNavigation{
+  const sizingId=pathname.split('/')[2]||'jean'
+  const flow=new URLSearchParams(search).get('flow')
+  if(pathname==='/dimensionnements/nouveau')return {to:'/devis',label:'Retour aux devis'}
+  if(pathname.includes('/dimensionnements/nouveau/immeuble/profils/'))return {to:'/dimensionnements/nouveau/immeuble',label:'Retour à l’immeuble'}
+  if(pathname==='/dimensionnements/nouveau/immeuble')return {to:'/dimensionnements/nouveau',label:'Retour au choix du projet'}
+  if(pathname==='/dimensionnements/nouveau/appareils'&&new URLSearchParams(search).get('scope')==='common')return {to:'/dimensionnements/nouveau/immeuble',label:'Retour à l’immeuble'}
+  if(pathname==='/dimensionnements/nouveau/appareils')return {to:'/dimensionnements/nouveau',label:'Retour au choix du projet'}
+  if(pathname==='/dimensionnements/nouveau/coordonnees')return flow==='building'?{to:'/dimensionnements/nouveau/immeuble',label:'Retour à l’immeuble'}:{to:'/dimensionnements/nouveau/appareils',label:'Retour aux besoins'}
+  if(pathname.endsWith('/recommandation'))return flow==='building'?{to:'/dimensionnements/nouveau/immeuble',label:'Retour à l’immeuble'}:{to:`/dimensionnements/${sizingId}/appareils`,label:'Retour aux besoins'}
+  if(pathname.endsWith('/paiement'))return {to:`/dimensionnements/${sizingId}/recommandation${flow==='building'?'?flow=building':''}`,label:'Retour à la recommandation'}
+  if(pathname.endsWith('/appareils'))return {to:`/dimensionnements/${sizingId}/${sizingId==='kivu'?'site':'logement'}`,label:'Retour au lieu du projet'}
+  if(pathname.endsWith('/site')||pathname.endsWith('/logement'))return {to:'/dimensionnements/nouveau/client',label:'Retour aux informations client'}
+  return {to:'/devis',label:'Retour aux devis'}
+}
+export function quoteBackNavigation(pathname:string):BackNavigation|undefined{
+  const quoteId=pathname.split('/')[2]
+  if(/^\/devis\/[^/]+\/edit$/.test(pathname))return {to:'/devis',label:'Retour aux devis'}
+  if(/^\/devis\/[^/]+\/preview$/.test(pathname))return {to:`/devis/${quoteId}/edit`,label:'Retour à l’édition du devis'}
+  if(/^\/devis\/[^/]+\/share$/.test(pathname))return {to:`/devis/${quoteId}/edit`,label:'Retour à l’édition du devis'}
+  if(/^\/devis\/[^/]+$/.test(pathname))return {to:'/devis',label:'Retour aux devis'}
+  return undefined
+}
