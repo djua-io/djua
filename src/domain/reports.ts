@@ -1,0 +1,90 @@
+import type { DashboardRecords } from './dashboard'
+import { installationHasMissingData } from './dashboard'
+import { getInstallationHeader } from './installations'
+
+export type ReportModule = 'quotes' | 'commissioning' | 'installations' | 'interventions'
+export const reportModuleLabels: Record<ReportModule, string> = { quotes: 'Devis', commissioning: 'Mise en service', installations: 'Parc solaire', interventions: 'Interventions' }
+export type ReportRow = {
+  id: string; module: ReportModule; client: string; zone: string; status: string; technicianId: string; date: string; detail: string
+  organizationId?: string; shopId?: string; shopName?: string; city?: string; province?: string; salesRepresentativeId?: string; installationId?: string; quoteId?: string
+  amount?: number; checks?: number; hasBox?: boolean; boxAssociated?: boolean; priority?: string; category?: string; mode?: string; kit?: string
+  missingData?: boolean; productionIssue?: boolean; consumptionIssue?: boolean; integrityIssue?: boolean; resolutionHours?: number; connection?: 'online' | 'offline'
+}
+export type ReportFilters = { start: string; end: string; zone: string; technician: string; search: string; status: string; priority: string; category: string; kit: string }
+export const emptyReportFilters: ReportFilters = { start: '', end: '', zone: '', technician: '', search: '', status: '', priority: '', category: '', kit: '' }
+const fold = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+export function quoteDateKey(value: string) {
+  const match = fold(value).match(/^(\d{1,2})\s+(\S+)\s+(\d{4})$/)
+  const months = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre']
+  if (!match || !months.includes(match[2])) return ''
+  return `${match[3]}-${String(months.indexOf(match[2]) + 1).padStart(2, '0')}-${match[1].padStart(2, '0')}`
+}
+export function buildReportRows(data: DashboardRecords): ReportRow[] {
+  const zones = [...new Set([...data.commissions.map(row => row.zone), ...data.installations.map(row => row.location), 'Lingwala'])].filter(Boolean)
+  return [
+    ...data.quotes.map(row => ({ id: row.id, module: 'quotes' as const, client: row.client, zone: zones.find(zone => fold(row.address).includes(fold(zone))) || row.city.split(',')[0], status: row.status, technicianId: '', date: quoteDateKey(row.date), detail: row.type, amount: row.amount })),
+    ...data.commissions.map(row => ({ id: row.id, installationId: row.installationId, quoteId: row.quoteId, module: 'commissioning' as const, client: row.client, zone: row.zone, status: row.status, technicianId: row.technicianId, date: row.history[0]?.at.slice(0, 10) || '', detail: `${row.checks.length}/4 contrôles · ${row.kit}`, kit: row.kit, checks: row.checks.length, hasBox: row.hasBox, boxAssociated: !!row.boxId })),
+    ...data.installations.map(row => ({ id: row.id, module: 'installations' as const, client: row.client, zone: row.location, status: installationHasMissingData(row) ? 'Sans données' : row.global, technicianId: '', date: '', detail: row.last, connection: getInstallationHeader(row.id).connection, missingData: installationHasMissingData(row), productionIssue: !installationHasMissingData(row) && row.production !== 'Normale', consumptionIssue: !installationHasMissingData(row) && row.consumption !== 'Normale', integrityIssue: !installationHasMissingData(row) && row.integrityNeedsCheck })),
+    ...data.tickets.map(row => {
+      const resolvedAt = row.history.filter(entry => entry.action.startsWith('Statut : Résolu')).map(entry => entry.at).sort().slice(-1)[0]
+      const hours = resolvedAt ? (Date.parse(resolvedAt) - Date.parse(row.detectedAt)) / 3600000 : NaN
+      return { id: row.ticketId, installationId: row.installationId, module: 'interventions' as const, client: row.client, zone: row.zone, status: row.status, technicianId: row.technicianId, date: row.detectedAt.slice(0, 10), detail: row.problem, priority: row.priority, category: row.category, mode: row.mode, resolutionHours: ['Résolu', 'Clôturé'].includes(row.status) && Number.isFinite(hours) && hours >= 0 ? hours : undefined }
+    }),
+  ]
+}
+/** Dates select creation/detection cohorts. Monitoring is an explicitly current snapshot. */
+export function filterReportRows(rows: ReportRow[], filters: ReportFilters, modules: ReportModule[]) {
+  const query = fold(filters.search.trim())
+  return rows.filter(row => modules.includes(row.module)
+    && (row.module === 'installations' || ((!filters.start || row.date >= filters.start) && (!filters.end || !!row.date && row.date <= filters.end)))
+    && (!filters.zone || row.zone === filters.zone)
+    && (!filters.technician || (['commissioning', 'interventions'].includes(row.module) && (filters.technician === 'unassigned' ? !row.technicianId : row.technicianId === filters.technician)))
+    && (!filters.status || row.status === filters.status)
+    && (!filters.priority || row.priority === filters.priority)
+    && (!filters.category || row.category === filters.category)
+    && (!filters.kit || row.kit === filters.kit)
+    && (!query || fold(`${row.id} ${row.client} ${row.zone} ${row.detail}`).includes(query)))
+}
+export const ticketIsOpen = (row: ReportRow) => row.module === 'interventions' && !['Résolu', 'Clôturé'].includes(row.status)
+export type ReportMetric = { id: string; label: string; value: number | null; unit: 'number' | 'percent' | 'usd' | 'hours'; detail: string; module: ReportModule }
+export function calculateReportMetrics(rows: ReportRow[]): ReportMetric[] {
+  const q = rows.filter(row => row.module === 'quotes'), c = rows.filter(row => row.module === 'commissioning'), p = rows.filter(row => row.module === 'installations'), t = rows.filter(row => row.module === 'interventions')
+  const count = (items: ReportRow[], status: string) => items.filter(row => row.status === status).length
+  const ratio = (n: number, total: number) => total ? n / total * 100 : null
+  const resolved = t.filter(row => ['Résolu', 'Clôturé'].includes(row.status))
+  const durations = resolved.flatMap(row => row.resolutionHours === undefined ? [] : [row.resolutionHours])
+  return [
+    { id: 'quotes-total', module: 'quotes', label: 'Devis créés', value: q.length, unit: 'number', detail: `${count(q, 'Partagé')} partagés · ${count(q, 'Brouillon')} brouillons` },
+    { id: 'quotes-accepted', module: 'quotes', label: 'Devis acceptés', value: count(q, 'Accepté'), unit: 'number', detail: 'Statut actuel des devis de la période' },
+    { id: 'quotes-conversion', module: 'quotes', label: 'Taux d’acceptation', value: ratio(count(q, 'Accepté'), count(q, 'Accepté') + count(q, 'Refusé')), unit: 'percent', detail: 'Acceptés / (acceptés + refusés)' },
+    { id: 'quotes-value', module: 'quotes', label: 'Valeur des devis', value: q.reduce((sum, row) => sum + (row.amount || 0), 0), unit: 'usd', detail: 'Montants proposés, hors encaissements' },
+    { id: 'commissioning-total', module: 'commissioning', label: 'Dossiers de mise en service', value: c.length, unit: 'number', detail: `${c.filter(row => row.status !== 'Validée').length} ouverts · ${count(c, 'Validée')} validés` },
+    { id: 'commissioning-success', module: 'commissioning', label: 'Mises en service validées', value: ratio(count(c, 'Validée'), c.length), unit: 'percent', detail: 'Validés / dossiers créés sur la période' },
+    { id: 'commissioning-ready', module: 'commissioning', label: 'À valider', value: c.filter(row => ['Installée', 'Mise en service'].includes(row.status)).length, unit: 'number', detail: `${c.filter(row => row.checks === 4).length} dossiers avec checklist complète` },
+    { id: 'commissioning-box', module: 'commissioning', label: 'Box associées', value: ratio(c.filter(row => row.hasBox && row.boxAssociated).length, c.filter(row => row.hasBox).length), unit: 'percent', detail: 'Parmi les dossiers équipés d’une box' },
+    { id: 'installations-total', module: 'installations', label: 'Installations suivies', value: p.length, unit: 'number', detail: `${count(p, 'Critique')} critiques · ${count(p, 'Sans données')} sans données` },
+    { id: 'installations-recent', module: 'installations', label: 'Données récentes', value: ratio(p.filter(row => !row.missingData).length, p.length), unit: 'percent', detail: 'Dernière mesure ≤ 24 h · instantané actuel' },
+    { id: 'installations-energy', module: 'installations', label: 'Anomalies énergétiques', value: p.filter(row => row.productionIssue || row.consumptionIssue).length, unit: 'number', detail: 'Production ou consommation inhabituelle' },
+    { id: 'installations-integrity', module: 'installations', label: 'Intégrité à vérifier', value: p.filter(row => row.integrityIssue).length, unit: 'number', detail: 'Signal exploitable · hors absence de données' },
+    { id: 'interventions-total', module: 'interventions', label: 'Tickets détectés', value: t.length, unit: 'number', detail: `${t.filter(ticketIsOpen).length} ouverts · ${count(t, 'Clôturé')} clôturés` },
+    { id: 'interventions-unassigned', module: 'interventions', label: 'Tickets à affecter', value: t.filter(row => ticketIsOpen(row) && !row.technicianId).length, unit: 'number', detail: `${t.filter(row => ticketIsOpen(row) && row.priority === 'Critique').length} ouverts en priorité critique` },
+    { id: 'interventions-remote', module: 'interventions', label: 'Résolutions à distance', value: ratio(resolved.filter(row => row.mode === 'À distance').length, resolved.length), unit: 'percent', detail: 'Résolus ou clôturés à distance / tous résolus' },
+    { id: 'interventions-resolution', module: 'interventions', label: 'Délai moyen de résolution', value: durations.length ? durations.reduce((a, b) => a + b, 0) / durations.length : null, unit: 'hours', detail: `${durations.length}/${resolved.length} résolutions avec horodatage exploitable` },
+  ]
+}
+export function reportBreakdown(rows: ReportRow[], key: 'status' | 'zone' | 'technicianId' | 'category' | 'priority') {
+  const groups = new Map<string, number>()
+  rows.forEach(row => { const label = row[key] || 'Non renseigné'; groups.set(label, (groups.get(label) || 0) + 1) })
+  return [...groups].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'fr'))
+}
+export function reportTimeline(rows: ReportRow[], granularity: 'day' | 'week' | 'month') {
+  const groups = new Map<string, Record<ReportModule, number>>()
+  rows.filter(row => row.date).forEach(row => {
+    let key = row.date
+    if (granularity === 'month') key = key.slice(0, 7)
+    if (granularity === 'week') { const day = new Date(key + 'T12:00:00Z'); day.setUTCDate(day.getUTCDate() - (day.getUTCDay() + 6) % 7); key = day.toISOString().slice(0, 10) }
+    const group = groups.get(key) || { quotes: 0, commissioning: 0, installations: 0, interventions: 0 }
+    group[row.module]++; groups.set(key, group)
+  })
+  return [...groups].sort(([a], [b]) => a.localeCompare(b)).map(([date, counts]) => ({ date, counts }))
+}
