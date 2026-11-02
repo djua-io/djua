@@ -1,0 +1,45 @@
+.overviewDashboard { max-width: 1440px; color: #172238; }
+.overviewHeading { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 20px; }
+.overviewHeading h1 { margin: 0; color: #172238; font-size: 30px; line-height: 1.2; letter-spacing: -.9px; }
+.overviewHeading p { margin: 7px 0 0; color: #6b7e9e; font-size: 14px; line-height: 1.5; }
+.overviewDate { display: flex; align-items: flex-start; flex-shrink: 0; gap: 9px; padding-top: 3px; color: #52678f; font-size: 12px; line-height: 1.5; }
+.overviewDate > span { display: grid; gap: 3px; text-align: right; }
+.overviewDate small { color: #738097; font-size: 12px; }
+.overviewSectionHeading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 6px 0 16px; }
+.overviewSectionHeading h2 { margin: 0; font-size: 20px; letter-spacing: -.4px; }
+.overviewSectionHeading p { margin: 5px 0 0; color: #738097; font-size: 13px; line-height: 1.5; }
+.overviewSectionHeading > button { display: flex; align-items: center; gap: 7px; padding: 9px 12px; border: 1px solid #e8e8e8; border-radius: 8px; background: #fff; color: #52627c; font-size: 12px; cursor: pointer; }
+.overviewAreas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.overviewAreas > .card.overviewArea { min-width: 0; margin: 0; padding: 0; overflow: hidden; border: 1px solid #e8e8e8; border-radius: 11px; background: #fff; box-shadow: none; }
+.overviewAreaHeading { display: flex; align-items: center; gap: 10px; min-height: 72px; padding: 16px 18px; }
+.overviewAreaIcon { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; border-radius: 9px; }
+.overviewAreaHeading > div { flex: 1; min-width: 0; }
+.overviewAreaHeading h2 { margin: 0; color: #172238; font-size: 16px; font-weight: 650; letter-spacing: -.2px; }
+.overviewAreaHeading p { margin: 5px 0 0; color: #738097; font-size: 12px; line-height: 1.5; }
+.overviewAreaHeading > a { display: inline-flex; align-items: center; flex-shrink: 0; gap: 5px; color: #e85a00; font-size: 12px; text-decoration: none; }
+.overviewItems { margin: 0; padding: 0; list-style: none; }
+.overviewItems > li { border-top: 1px solid #e8e8e8; }
+.overviewItem { display: grid; grid-template-columns: minmax(0, 1fr) 18px; align-items: center; gap: 10px; min-height: 94px; padding: 13px 18px; color: inherit; text-decoration: none; }
+.overviewItem:hover { background: #fffaf6; }
+.overviewItem:focus-visible, .overviewAreaHeading > a:focus-visible, .overviewSectionHeading > button:focus-visible { outline: 2px solid #ff5a00; outline-offset: -3px; }
+.overviewItemContent { display: grid; gap: 5px; min-width: 0; }
+.overviewItemContent > strong { color: #25334d; font-size: 13px; line-height: 1.45; font-weight: 650; }
+.overviewItemIdentity { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; color: #52627c; font-size: 13px; line-height: 1.5; }
+.overviewItemIdentity small { color: #738097; font-size: 12px; }
+.overviewItemContext { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; min-width: 0; }
+.overviewItemContext > small { color: #738097; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.overviewItemArrow { color: #8290a5; }
+.overviewBadge.badge { display: inline-flex; align-items: center; max-width: 100%; padding: 3px 6px; border: 0; border-radius: 5px; font-size: 12px; font-weight: 550; line-height: 1.4; white-space: normal; }
+.overviewBadge.overviewBadge--warning { color: #d96812; background: #fff2e5; }
+.overviewBadge.overviewBadge--critical { color: #e4253d; background: #ffe9ee; }
+.overviewBadge.overviewBadge--info { color: #2471cf; background: #eaf2ff; }
+.overviewQuiet { display: grid; justify-items: center; gap: 8px; min-height: 190px; padding: 32px 18px; border-top: 1px solid #e8e8e8; color: #77958a; text-align: center; }
+.overviewQuiet > b { color: #52627c; font-size: 13px; }
+.overviewQuiet > p { margin: 0; color: #738097; font-size: 12px; line-height: 1.5; }
+.overviewFootnote { margin: 16px 0 0; color: #8a96a8; font-size: 12px; }
+@media (max-width: 700px) {
+  .overviewHeading { flex-wrap: wrap; gap: 12px; }
+  .overviewDate > span { text-align: left; }
+  .overviewAreas { grid-template-columns: minmax(0, 1fr); }
+  .overviewAreaHeading, .overviewItem { padding-inline: 16px; }
+}
