@@ -1,0 +1,2 @@
+.quoteListPage .allQuotesTop > div { flex-wrap:wrap; min-width:0; }
+.quoteListPage .quoteSearch { min-width:0; max-width:100%; }
