@@ -1,0 +1,70 @@
+.parcSolarPage .parcInstallationsPanel {
+  margin-top: 20px;
+  border: 1px solid #e8e8e8;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.parcInstallationsPanel > header {
+  position: static;
+  display: flex;
+  height: auto;
+  min-height: 72px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 18px 20px;
+  border: 0;
+  background: transparent;
+}
+
+.parcInstallationsPanel h2 { margin: 0; color: #172238; font-size: 20px; letter-spacing: -.4px; }
+.parcInstallationsPanel h2 span { color: #738097; font-weight: 500; }
+.installationListTools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.installationListSearch { display: flex; width: 250px; min-width: 0; height: 38px; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid #e8e8e8; border-radius: 7px; color: #64728a; }
+.installationListSearch input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: #263249; font: inherit; font-size: 12px; }
+.installationListSearch:focus-within { outline: 2px solid #ff5a00; outline-offset: 2px; }
+.installationListScroll { overflow-x: auto; margin: 0 12px; }
+.installationListTable { width: 100%; min-width: 800px; table-layout: fixed; border-collapse: collapse; color: #25324b; font-size: 13px; }
+.installationListTable .installationIdentityColumn { width: 21%; }
+.installationListTable .installationClientColumn { width: 21%; }
+.installationListTable .installationProductionColumn { width: 14%; }
+.installationListTable .installationConsumptionColumn { width: 14%; }
+.installationListTable .installationIntegrityColumn { width: 18%; }
+.installationListTable .installationLastDataColumn { width: 12%; }
+.installationListTable th { padding: 13px 10px; border-bottom: 1px solid #e8e8e8; background: #f8fafc; color: #53617a; font-size: 12px; font-weight: 650; text-align: left; }
+.installationListTable td { padding: 14px 10px; border-bottom: 1px solid #e8e8e8; vertical-align: middle; overflow-wrap: anywhere; }
+.installationListTable tbody tr { cursor: pointer; }
+.installationListTable tbody tr:hover { background: #fffaf6; }
+.installationListTable tbody tr:last-child td { border-bottom: 0; }
+.installationListIdentity, .installationListClient { display: grid; gap: 5px; color: #26324a; text-decoration: none; }
+.installationListIdentity b, .installationListClient b { color: #172238; font-size: 13px; }
+.installationListIdentity small, .installationListClient small, .installationListClient a { color: #738097; font-size: 12px; line-height: 1.4; }
+.installationListClient a { width: fit-content; white-space: nowrap; text-decoration: none; }
+.installationListClient a:hover { color: #ff5a00; text-decoration: underline; }
+.installationListIdentity:focus-visible { outline: 2px solid #ff5a00; outline-offset: 4px; border-radius: 3px; }
+.installationListTable .parkPill { max-width: 100%; font-size: 12px; white-space: normal; }
+.installationListTable .parkPill svg { flex: 0 0 13px; }
+.installationListLastData { color: #64728b; font-size: 12px; line-height: 1.4; }
+.installationListEmpty { height: 100px; color: #64728b; text-align: center; }
+.parcInstallationsPanel footer { display: flex; min-height: 64px; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 14px 20px; border-top: 1px solid #e8e8e8; color: #64728b; font-size: 12px; }
+.parcInstallationsPanel footer nav { display: flex; align-items: center; gap: 4px; }
+.parcInstallationsPanel footer button { display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid transparent; border-radius: 6px; color: #53617a; background: #fff; font: inherit; }
+.parcInstallationsPanel footer button:first-child, .parcInstallationsPanel footer button:last-child { border-color: #e8e8e8; }
+.parcInstallationsPanel footer button.current { border-color: #ff5a00; color: #ff5a00; background: #fff9f5; }
+
+.installationActiveFilters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 20px 16px; }
+.installationActiveFilters button { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 4px 8px; border: 1px solid #ffd7c2; border-radius: 6px; color: #c44a00; background: #fff8f3; font-size: 12px; }
+.installationActiveFilters .installationClearFilters { border: 0; color: #64728b; background: transparent; text-decoration: underline; }
+
+@media (max-width: 860px) {
+  .parcInstallationsPanel > header { padding: 16px; }
+  .installationListTools { width: 100%; }
+  .installationListSearch { width: auto; flex: 1 1 200px; }
+}
+
+@media (max-width: 600px) {
+  .parcInstallationsPanel footer { padding: 14px 16px; }
+  .parcInstallationsPanel footer nav button:nth-of-type(n+5):not(:last-child), .parcInstallationsPanel footer nav > span { display: none; }
+}

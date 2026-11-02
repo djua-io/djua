@@ -1,5 +1,24 @@
 export type InstallationConnection = 'online' | 'offline'
 
+export type InstallationSummary = {
+  id: string
+  client: string
+  site: string
+  location: string
+  address: string
+  phone?: string
+  production: string
+  consumption: string
+  boxPosition: string
+  positionNeedsCheck: boolean
+  boxIntegrity: string
+  integrityNeedsCheck: boolean
+  global: string
+  last: string
+  lastDataAgeMinutes: number
+  status: 'normal' | 'watch' | 'critical'
+}
+
 export type InstallationHeader = {
   id: string
   client: string
