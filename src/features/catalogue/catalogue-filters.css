@@ -1,0 +1,5 @@
+.cataloguePage .catalogueFilters { grid-template-columns:minmax(200px,1fr) auto minmax(150px,200px); align-items:center; }
+@media(max-width:760px) {
+  .cataloguePage .catalogueFilters { grid-template-columns:auto minmax(0,1fr); }
+  .cataloguePage .catalogueFilters>label { grid-column:1/-1; }
+}
