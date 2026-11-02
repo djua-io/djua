@@ -1,0 +1,7 @@
+.tableEmptyState[role=status] { display: grid; justify-items: center; gap: 9px; width: 100%; padding: 40px 20px; border: 0; border-radius: 0; background: transparent; color: #738097; text-align: center; }
+.tableEmptyState[role=status] > svg { color: #738097; }
+.tableEmptyState[role=status] > b { color: #344563; font-size: 14px !important; font-weight: 650; line-height: 1.5; }
+.tableEmptyState[role=status] > p { margin: 0 0 8px; color: #738097; font-size: 13px !important; line-height: 1.6; }
+.tableEmptyState[role=status] > .button.secondary { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; margin: 0; padding: 10px 14px; border: 1px solid #e1e6ed; border-radius: 8px; background: #fff; color: #344563; font-size: 12px; font-weight: 650; }
+.tableEmptyState[role=status] > .button.secondary:hover { border-color: #ff5a00; color: #e75a00; }
+.tableEmptyState[role=status] > .button:focus-visible { outline: 2px solid #ff5a00; outline-offset: 2px; }

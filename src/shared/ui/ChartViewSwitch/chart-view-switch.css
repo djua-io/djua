@@ -1,0 +1,5 @@
+.chartViewSwitch{display:inline-flex;align-items:center;gap:2px;padding:3px;background:#f6f8fb;border:1px solid #e3e8ef;border-radius:7px;flex-shrink:0;max-width:100%}
+.chartViewSwitch button{display:inline-flex;justify-content:center;align-items:center;gap:5px;border:1px solid transparent;border-radius:5px;background:transparent;color:#74839c;padding:6px 8px;font:inherit;font-size:11px!important;line-height:1.3;font-weight:500;white-space:nowrap;min-height:29px}
+.chartViewSwitch button[aria-pressed=true]{color:#e85200;background:white;border-color:#e7e9ee;box-shadow:0 1px 2px #14223808}
+.chartViewSwitch button:hover{color:#e85200}
+.chartViewSwitch button:focus-visible{outline:2px solid #ff8644;outline-offset:2px}

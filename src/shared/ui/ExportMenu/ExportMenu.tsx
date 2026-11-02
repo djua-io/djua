@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, Download, FileDown, FileSpreadsheet, FileText } from 'lucide-react'
 
+import { buildCsv, buildExcelXml, buildTablePdf } from '../../lib/tabular-export'
+
 type ExportFormat = 'pdf' | 'excel' | 'csv'
 
 export type ExportMenuProps = {
@@ -10,7 +12,6 @@ export type ExportMenuProps = {
   rows: string[][]
 }
 
-const csvCell = (value: string) => `"${value.replace(/"/g, '""')}"`
 
 function downloadFile(filename: string, content: string, type: string) {
   const link = document.createElement('a')
@@ -20,22 +21,6 @@ function downloadFile(filename: string, content: string, type: string) {
   link.click()
   link.remove()
   setTimeout(() => URL.revokeObjectURL(link.href), 0)
-}
-
-function downloadPdf(filename: string, title: string, columns: string[], rows: string[][]) {
-  const clean = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, ' ').replace(/[\\()]/g, '\\$&')
-  const lines = [title, columns.join(' | '), ...rows.map(row => row.join(' | '))].map(clean)
-  const stream = ['BT', '/F1 12 Tf', '40 800 Td', ...lines.flatMap((line, index) => [index ? '0 -18 Td' : '', `(${line}) Tj`]).filter(Boolean), 'ET'].join('\n')
-  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>', `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`]
-  let pdf = '%PDF-1.4\n'
-  const offsets = [0]
-  objects.forEach((object, index) => {
-    offsets.push(pdf.length)
-    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`
-  })
-  const xref = pdf.length
-  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.slice(1).map(offset => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`
-  downloadFile(filename, pdf, 'application/pdf')
 }
 
 export function ExportMenu({ title, fileName, columns, rows }: ExportMenuProps) {
@@ -51,9 +36,9 @@ export function ExportMenu({ title, fileName, columns, rows }: ExportMenuProps) 
   }, [])
 
   const exportRows = (format: ExportFormat) => {
-    const csv = `\ufeff${[columns, ...rows].map(row => row.map(csvCell).join(',')).join('\n')}`
-    if (format === 'pdf') downloadPdf(`${fileName}.pdf`, title, columns, rows)
-    else downloadFile(`${fileName}.${format === 'excel' ? 'xls' : 'csv'}`, csv, format === 'excel' ? 'application/vnd.ms-excel;charset=utf-8' : 'text/csv;charset=utf-8')
+    if (format === 'pdf') downloadFile(`${fileName}.pdf`, buildTablePdf(title, columns, rows), 'application/pdf')
+    else if (format === 'excel') downloadFile(`${fileName}.xls`, buildExcelXml(columns, rows), 'application/vnd.ms-excel;charset=utf-8')
+    else downloadFile(`${fileName}.csv`, buildCsv(columns, rows), 'text/csv;charset=utf-8')
     setOpen(false)
   }
 

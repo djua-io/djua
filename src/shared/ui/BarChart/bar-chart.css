@@ -1,0 +1,13 @@
+.categoryBarChart{margin-top:22px;min-width:0;min-height:190px}
+.categoryBarTotal{margin:0 0 15px;color:#7b8ba3;font-size:12px;line-height:1.4}
+.categoryColumnsScroll{overflow-x:auto;padding:0 0 8px;max-width:100%;border-radius:3px}
+.categoryColumnsScroll:focus-visible{outline:2px solid #ff8644;outline-offset:3px}
+.categoryBarChart .categoryColumnGrid{position:relative;display:grid;gap:5px;list-style:none;margin:0;padding:24px 0 0;width:100%}
+.categoryColumnGrid:before{content:'';position:absolute;left:0;right:0;top:24px;height:200px;pointer-events:none;border-bottom:1px solid #e8edf3;background:repeating-linear-gradient(to top,transparent 0,transparent 48px,#f1f3f6 49px,#f1f3f6 50px)}
+.categoryColumnGrid>li{position:relative;display:grid;grid-template-rows:200px auto auto;align-content:start;text-align:center;gap:9px;min-width:0}
+.categoryColumnTrack{display:flex;align-items:flex-end;justify-content:center;height:200px}
+.categoryColumnTrack>span{position:relative;display:block;width:70%;max-width:36px;border-radius:4px 4px 0 0}
+.categoryColumnTrack b{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);font-size:11px;font-weight:600;line-height:1.4;white-space:nowrap;color:#526581;font-variant-numeric:tabular-nums}
+.categoryColumnName{font-size:10px;line-height:1.4;color:#6d809f;min-height:42px;padding:0 2px;overflow-wrap:anywhere}
+.categoryColumnValue{font-size:11px;font-weight:600;line-height:1.4;color:#526581;white-space:nowrap;font-variant-numeric:tabular-nums}
+.categoryBarEmpty{color:#7b8ba3;font-size:12px;margin:24px 0}

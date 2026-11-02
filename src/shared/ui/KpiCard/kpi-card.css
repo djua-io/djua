@@ -1,0 +1,50 @@
+.kpiSection {
+  container-type: inline-size;
+  grid-column: 1 / -1;
+  min-width: 0;
+  width: 100%;
+  margin-block: 0 18px;
+}
+
+.kpiGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.kpiGrid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kpiGrid--5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.kpiGrid > .kpiCard {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: start;
+  gap: 12px;
+  min-width: 0;
+  min-height: 146px;
+  padding: 20px 18px;
+  border: 1px solid var(--color-border, #e8e8e8);
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: none;
+}
+.kpiCardIcon { grid-column: 1; grid-row: 1 / span 2; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; }
+.kpiCardIcon--orange { color: #ff5a00; background: #fff0e7; }
+.kpiCardIcon--amber { color: #f59a00; background: #fff5e2; }
+.kpiCardIcon--red { color: #f12841; background: #ffe9ee; }
+.kpiCardIcon--green { color: #00a65b; background: #e5faef; }
+.kpiCardIcon--blue { color: #1671ef; background: #eaf2ff; }
+.kpiCardIcon--neutral { color: #52627c; background: #f0f3f8; }
+.kpiCardIcon--purple { color: #7a47ed; background: #f1ebff; }
+.kpiCardContent { grid-column: 2 / -1; grid-row: 2; min-width: 0; }
+.kpiCard .kpiCardLabel { grid-column: 2; grid-row: 1; min-width: 0; margin: 0; color: #344563; font-size: 15px; font-weight: 650; line-height: 1.4; overflow-wrap: anywhere; }
+.kpiCard .kpiCardValue { color: #0c1327; font-size: 30px; font-weight: 750; letter-spacing: -.8px; line-height: 1.15; overflow-wrap: anywhere; }
+.kpiCard .kpiCardDescription { margin: 7px 0 0; color: #6b7e9e; font-size: 13px; line-height: 1.5; }
+.kpiCardTrend { grid-column: 3; grid-row: 1; display: inline-flex; align-items: center; gap: 4px; padding: 6px 7px; border-radius: 6px; font-size: 12px; font-weight: 650; line-height: 1.2; white-space: nowrap; }
+.kpiCardTrend--positive { color: #009b56; background: #e6faef; }
+.kpiCardTrend--negative { color: #f16a12; background: #fff2e5; }
+
+@container (max-width: 1500px) {
+  .kpiGrid--5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (max-width: 1180px) {
+  .kpiGrid, .kpiGrid--3, .kpiGrid--5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 520px) {
+  .kpiGrid, .kpiGrid--3, .kpiGrid--5 { grid-template-columns: 1fr; }
+}

@@ -1,0 +1,8 @@
+nav.filterTabs[aria-label] { display: flex; flex-direction: row; flex-wrap: nowrap; gap: 4px; max-width: 100%; min-width: 0; overflow-x: auto; margin: 0 0 12px; padding: 0 20px; border-bottom: 1px solid #e8e8e8; background: transparent; }
+.filterTabs[aria-label] > button { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; margin: 0; padding: 13px 10px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: #63718a; font-size: 12px; line-height: 1.5; font-weight: 550; white-space: nowrap; cursor: pointer; }
+.filterTabs[aria-label] > button:hover { color: #e75a00; background: #fffaf6; }
+.filterTabs[aria-label] > button.is-active { border-bottom-color: #ff5a00; background: transparent; color: #ff5a00; font-weight: 700; }
+.filterTabs[aria-label] > button:focus-visible { outline: 2px solid #ff5a00; outline-offset: -3px; }
+.filterTabs .filterTabCount { display: grid; place-items: center; min-width: 20px; padding: 2px 5px; border-radius: 5px; background: #f1f3f6; color: #6b7e9e; font-size: 12px; font-weight: 550; line-height: 1.25; }
+.filterTabs .is-active .filterTabCount { background: #fff0e7; color: #ff5a00; }
+@media (max-width: 540px) { nav.filterTabs[aria-label] { padding-inline: 8px; } }

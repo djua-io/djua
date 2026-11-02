@@ -1,0 +1,5 @@
+.detailLayoutFrame { container-type:inline-size; min-width:0; }
+.detailLayout { display:grid; grid-template-columns:minmax(0,1fr) 340px; align-items:start; gap:24px; }
+.detailLayoutMain,.detailLayoutSidebar { display:grid; align-content:start; gap:24px; min-width:0; }
+.detailLayout>.detailLayoutSidebar { position:static; width:auto; height:auto; padding:0; margin:0; border:0; background:transparent; }
+@container(max-width:800px) { .detailLayout { grid-template-columns:minmax(0,1fr); } }

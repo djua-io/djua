@@ -1,0 +1,20 @@
+.filterPopoverControl { display:inline-flex; flex-shrink:0; min-width:0; }
+.filterPopoverControl .filterPopoverTrigger { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:40px; padding:9px 13px; border:1px solid #dfe3ea; border-radius:7px; background:#fff; color:#263650; font-size:13px; line-height:1.4; white-space:nowrap; }
+.filterPopoverControl .filterPopoverTrigger--active { border-color:#ff5a00; color:#df4e00; background:#fff8f3; }
+.filterPopoverCount { display:grid; place-items:center; min-width:20px; height:20px; padding:0 5px; border-radius:10px; background:#ff5a00; color:#fff; font-size:12px; font-weight:600; }
+.filterPopoverPanel { position:fixed; z-index:100; width:360px; max-width:calc(100vw - 24px); box-sizing:border-box; overflow-y:auto; overscroll-behavior:contain; padding:20px; margin:0; border:1px solid #e8e8e8; border-radius:12px; background:#fff; color:#26324a; font-family:Inter,Arial,sans-serif; line-height:1.5; box-shadow:0 8px 24px #17203312; }
+.filterPopoverPanel * { box-sizing:border-box; }
+.filterPopoverHeading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:22px; }
+.filterPopoverHeading h2 { margin:0; padding:0; font-size:16px; font-weight:650; line-height:1.4; letter-spacing:-.3px; }
+.filterPopoverHeading p { margin:4px 0 0; color:#738097; font-size:13px; }
+.filterPopoverHeading>button { display:grid; place-items:center; width:26px; height:26px; padding:0; border:0; border-radius:5px; background:transparent; color:#64728b; flex-shrink:0; }
+.filterPopoverFields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px 14px; }
+.filterPopoverFields>label { position:static; display:flex; flex-direction:column; gap:8px; min-width:0; margin:0; color:#26324a; font-size:13px; font-weight:600; }
+.filterPopoverFields input,.filterPopoverFields select { position:static; display:block; width:100%; min-width:0; height:40px; margin:0; padding:8px 10px; border:1px solid #dfe3ea; border-radius:7px; color:#26324a; background:#fff; font:inherit; font-size:13px; font-weight:500; }
+.filterPopoverFields .filterPopoverFull { grid-column:1/-1; }
+.filterPopoverNote { color:#738097; font-size:12px; margin-top:16px; line-height:1.55; }
+.filterPopoverActions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; border-top:1px solid #e8e8e8; margin-top:22px; padding-top:16px; }
+.filterPopoverActions .button { min-height:38px; padding:8px 11px; font-size:13px; font-weight:550; }
+.filterPopoverActions .filterPopoverReset { border:0; padding:6px 0; margin-right:auto; background:transparent; color:#64728b; font:inherit; font-size:13px; }
+.filterPopoverPanel button:focus-visible,.filterPopoverPanel input:focus-visible,.filterPopoverPanel select:focus-visible,.filterPopoverTrigger:focus-visible { outline:2px solid #ff5a00; outline-offset:2px; }
+@media(max-width:360px) { .filterPopoverPanel { padding:16px; } .filterPopoverFields { gap:14px 10px; } }
