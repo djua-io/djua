@@ -15,6 +15,12 @@ app -> features -> domain + shared
 
 Features must not import another feature's internal files. Expose an intentional public API from a feature's `index.ts` only when another feature genuinely needs it.
 
+Detail pages reuse `shared/ui/DetailCard` for card headings, content spacing, summary rows and person identities, and `DetailLayout` for the main area and 340px contextual rail. Commercial summaries and salesperson cards belong to the quotes feature's public `QuoteContextCards` API, shared by quote details and commissioning. Keep these as separate cards so the same hierarchy is maintained in every workflow.
+
+`QuoteDetails` is the quotes feature's public read-only document view. Quote details and commissioning consume the same component and explicit quote line items; missing documents or itemization must not fall back to another client's quote.
+
+`shared/ui/WorkflowSummary` provides the saved-facts grid and next-step action block used by draft quote followup and planned commissioning. Each feature owns its labels, facts and transition rules; the shared component only renders the layout. `DraftQuoteFollowup` is exported from the quotes feature so legacy route composition does not duplicate the view.
+
 ## Transitional boundary
 
 `src/app/legacy/DjuaApp.tsx` contains the pre-refactor implementation. It is intentionally isolated behind `src/app/App.tsx`; new work must not be added there when a feature folder is available. Move routes and their direct dependencies one vertical feature at a time, deleting the legacy code only after its replacement preserves the route.
@@ -29,3 +35,5 @@ The sidebar uses a 236px expanded rail and a 72px collapsed rail. Account and He
 - Keep server data behind feature API modules; adopt generated API contracts when the FastAPI OpenAPI schema is available.
 - Restrict application-wide state to identity, shop, permissions, and preferences.
 - Treat the current localStorage store as demo infrastructure, not a domain model or future API boundary.
+
+The quotes feature exposes `quotes/data.ts` as a data-only public API for accepted-quote lookup and commercial fixtures. Commissioning creation checks acceptance in the domain and retains a copy of the complete accepted document. Legacy demo dossiers are enriched without changing operational progress.

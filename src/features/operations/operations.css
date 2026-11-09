@@ -126,3 +126,8 @@
   .opsDrawerBody { padding: 18px; }
   .opsDrawerFooter, .sharedDrawerHeading { padding: 16px 18px; }
 }
+
+.commissionCompletionBody { display:grid; align-content:start; gap:20px; font-size:15px; line-height:1.6; color:#405474; }
+.commissionCompletionBody p { margin:0; }
+.commissionCompletionBody .opsCheck { display:flex; position:static; align-items:flex-start; gap:12px; font-size:15px; }
+.commissionCompletionBody .opsCheck input { position:static; flex:0 0 18px; width:18px; height:18px; margin-top:4px; accent-color:#ff5a00; }

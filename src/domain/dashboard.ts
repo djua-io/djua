@@ -1,4 +1,4 @@
-import type { CommissioningRecord } from './commissioning'
+import { commissioningStatus, type CommissioningRecord } from './commissioning'
 import type { InstallationSummary } from './installations'
 import type { InterventionTicket } from './interventions'
 import type { QuoteDirectoryEntry } from './quotes'
@@ -8,11 +8,11 @@ export const installationHasMissingData = (installation: InstallationSummary) =>
 const installationIsCritical = (installation: InstallationSummary) => !installationHasMissingData(installation) && installation.global === 'Critique'
 
 /** Derive the overview from the module records without changing their order. */
-export function getDashboardOverview({ quotes, commissions, installations, tickets }: DashboardRecords) {
+export function getDashboardOverview({ quotes, commissions, installations, tickets }: DashboardRecords, today: string) {
   const quoteOrder = ['Partagé', 'Expiré', 'Finalisé', 'Brouillon']
   const quotesToFollow = quotes.filter(quote => quoteOrder.includes(quote.status)).sort((a, b) => quoteOrder.indexOf(a.status) - quoteOrder.indexOf(b.status) || a.id.localeCompare(b.id))
-  const commissionOrder = ['Mise en service', 'Installée', 'En attente', 'À planifier', 'En cours', 'Planifiée']
-  const commissionsOpen = commissions.filter(record => record.status !== 'Validée').sort((a, b) => commissionOrder.indexOf(a.status) - commissionOrder.indexOf(b.status) || a.scheduledDate.localeCompare(b.scheduledDate) || a.id.localeCompare(b.id))
+  const commissionOrder = ['En retard', 'À planifier', 'Planifiée']
+  const commissionsOpen = commissions.map(record => ({ ...record, status: commissioningStatus(record, today) })).filter(record => record.status !== 'Terminée').sort((a, b) => commissionOrder.indexOf(a.status) - commissionOrder.indexOf(b.status) || a.scheduledDate.localeCompare(b.scheduledDate) || a.id.localeCompare(b.id))
   const installationsToCheck = installations.filter(installation => installation.status !== 'normal' || installationHasMissingData(installation) || installation.production !== 'Normale' || installation.consumption !== 'Normale' || installation.positionNeedsCheck || installation.integrityNeedsCheck).sort((a, b) => {
     const rank = (item: InstallationSummary) => installationIsCritical(item) ? 0 : installationHasMissingData(item) ? 1 : 2
     return rank(a) - rank(b) || a.id.localeCompare(b.id)
@@ -27,7 +27,7 @@ export function getDashboardOverview({ quotes, commissions, installations, ticke
     draftQuotes: quotes.filter(quote => quote.status === 'Brouillon').length,
     commissionsOpen,
     commissionsToPlan: commissionsOpen.filter(record => record.status === 'À planifier').length,
-    commissionsToValidate: commissionsOpen.filter(record => record.status === 'Installée' || record.status === 'Mise en service').length,
+    commissionsLate: commissionsOpen.filter(record => record.status === 'En retard').length,
     installationsToCheck,
     criticalInstallations: installations.filter(installationIsCritical).length,
     installationsWithoutData: installations.filter(installationHasMissingData).length,

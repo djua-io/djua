@@ -6,7 +6,7 @@ import { formatOperationDate } from './operations-data'
 import './operations.css'
 
 export function OperationsBadge({ text }: { text: string }) {
-  const tone = ['Accepté', 'Validée', 'Mise en service', 'Résolu', 'Clôturé'].includes(text) ? 'positive' : text === 'Critique' ? 'critical' : ['En attente', 'À qualifier', 'Haute', 'À planifier', 'Non affecté'].includes(text) ? 'warning' : ['En cours', 'Planifiée', 'Intervention planifiée', 'Affecté'].includes(text) ? 'blue' : 'neutral'
+  const tone = ['Accepté', 'Terminée', 'Validée', 'Mise en service', 'Résolu', 'Clôturé'].includes(text) ? 'positive' : ['Critique', 'En retard'].includes(text) ? 'critical' : ['En attente', 'À qualifier', 'Haute', 'À planifier', 'Non affecté'].includes(text) ? 'warning' : ['En cours', 'Planifiée', 'Intervention planifiée', 'Affecté'].includes(text) ? 'blue' : 'neutral'
   return <Badge text={text} className={`opsBadge opsBadge--${tone}`} />
 }
 export function OperationsSearch({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) {

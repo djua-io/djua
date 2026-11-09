@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, CalendarDays, CheckCircle2, ClipboardCheck, FileText, RefreshCw, SolarPanel, Wrench, type LucideIcon } from 'lucide-react'
 import { getDashboardOverview, installationHasMissingData, type DashboardRecords } from '../../domain/dashboard'
-import type { CommissioningRecord } from '../../domain/commissioning'
+import { commissioningDate, type CommissioningRecord } from '../../domain/commissioning'
 import { Badge, Card, type KpiTone } from '../../shared/ui'
 import { installationRecords } from '../installations'
 import { readCommissions, readTickets } from '../operations'
@@ -24,7 +24,7 @@ function DashboardArea({ title, subtitle, icon: Icon, tone, to, items, empty }: 
   </Card>
 }
 
-const commissionActions: Partial<Record<CommissioningRecord['status'], string>> = { 'À planifier': 'Planifier l’installation', Planifiée: 'Préparer l’installation', 'En cours': 'Suivre les contrôles terrain', 'En attente': 'Débloquer le dossier', Installée: 'Terminer la mise en service', 'Mise en service': 'Valider la mise en service' }
+const commissionActions: Partial<Record<CommissioningRecord['status'], string>> = { 'À planifier': 'Planifier l’installation', Planifiée: 'Suivre le rendez-vous', 'En retard': 'Replanifier ou confirmer la réalisation' }
 
 export function DashboardPage({ readOnlyQuotes = false }: { readOnlyQuotes?: boolean }) {
   const [snapshot, setSnapshot] = useState(() => ({ records: readDashboardRecords(), updatedAt: new Date() }))
@@ -34,11 +34,12 @@ export function DashboardPage({ readOnlyQuotes = false }: { readOnlyQuotes?: boo
     window.addEventListener('focus', refresh)
     window.addEventListener('storage', refresh)
     document.addEventListener('visibilitychange', visible)
-    return () => { window.removeEventListener('focus', refresh); window.removeEventListener('storage', refresh); document.removeEventListener('visibilitychange', visible) }
+    const timer = window.setInterval(refresh, 60000)
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh); window.removeEventListener('storage', refresh); document.removeEventListener('visibilitychange', visible) }
   }, [refresh])
-  const overview = getDashboardOverview(snapshot.records)
+  const overview = getDashboardOverview(snapshot.records, commissioningDate(snapshot.updatedAt.toISOString()))
   const quotes: FocusItem[] = overview.quotesToFollow.map(quote => ({ id: quote.id, title: quote.action, client: quote.client, detail: quote.actionCopy || 'Prochaine étape à traiter', status: quote.status, tone: quote.status === 'Expiré' || quote.status === 'Partagé' ? 'warning' : 'info', to: `/devis/${quote.id}`, action: readOnlyQuotes ? 'Consulter le devis' : 'Ouvrir le devis' }))
-  const commissions: FocusItem[] = overview.commissionsOpen.map(record => ({ id: record.id, title: commissionActions[record.status] || 'Consulter le dossier', client: record.client, detail: record.status === 'En attente' ? record.holdReason : `${record.checks.length}/4 contrôles · ${record.zone}`, status: record.status, tone: record.status === 'En attente' || record.status === 'À planifier' ? 'warning' : 'info', to: `/mise-en-service?dossier=${encodeURIComponent(record.id)}`, action: 'Ouvrir le dossier de mise en service' }))
+  const commissions: FocusItem[] = overview.commissionsOpen.map(record => ({ id: record.id, title: commissionActions[record.status] || 'Consulter le dossier', client: record.client, detail: `${record.scheduledDate || 'Date à définir'} · ${record.zone}`, status: record.status, tone: record.status === 'En retard' || record.status === 'À planifier' ? 'warning' : 'info', to: `/mise-en-service?dossier=${encodeURIComponent(record.id)}`, action: 'Ouvrir le dossier de mise en service' }))
   const installations: FocusItem[] = overview.installationsToCheck.map(installation => {
     const missing = installationHasMissingData(installation)
     return { id: installation.id, title: missing ? 'Rétablir la communication' : installation.integrityNeedsCheck || installation.positionNeedsCheck ? 'Vérifier le kit et la position' : installation.production !== 'Normale' ? 'Vérifier la production' : 'Vérifier la consommation', client: installation.client, detail: missing ? installation.last : installation.integrityNeedsCheck ? `${installation.boxIntegrity} · ${installation.boxPosition}` : `${installation.production} en production · ${installation.consumption} en consommation`, status: missing ? 'Sans données' : installation.global, tone: missing ? 'warning' : installation.global === 'Critique' ? 'critical' : 'warning', to: `/installations/${installation.id}`, action: 'Consulter l’installation' }
@@ -52,7 +53,7 @@ export function DashboardPage({ readOnlyQuotes = false }: { readOnlyQuotes?: boo
     <div className="overviewSectionHeading"><div><h2>À suivre en priorité</h2><p>Les prochaines actions sur vos quatre activités.</p></div><button type="button" onClick={refresh} aria-label="Actualiser la vue d’ensemble"><RefreshCw size={15} />Actualiser</button></div>
     <div className="overviewAreas">
       <DashboardArea title="Devis" subtitle={`${overview.quotesToFollow.length} à suivre · ${snapshot.records.quotes.length} au total`} icon={FileText} tone="orange" to="/devis" items={quotes} empty="Aucun devis à suivre" />
-      <DashboardArea title="Mise en service" subtitle={`${overview.commissionsOpen.length} dossiers ouverts · ${overview.commissionsToValidate} à valider`} icon={ClipboardCheck} tone="blue" to="/mise-en-service" items={commissions} empty="Aucune mise en service en attente" />
+      <DashboardArea title="Mise en service" subtitle={`${overview.commissionsOpen.length} dossiers ouverts · ${overview.commissionsLate} en retard`} icon={ClipboardCheck} tone="blue" to="/mise-en-service" items={commissions} empty="Aucune mise en service en attente" />
       <DashboardArea title="Parc solaire" subtitle={`${overview.installationsToCheck.length} à vérifier · ${snapshot.records.installations.length} installations suivies`} icon={SolarPanel} tone="green" to="/installations" items={installations} empty="Aucune installation à vérifier" />
       <DashboardArea title="Interventions" subtitle={`${overview.ticketsOpen.length} ouvertes · ${overview.ticketsToClose.length} à clôturer`} icon={Wrench} tone="amber" to="/interventions" items={tickets} empty="Aucune intervention à traiter" />
     </div>

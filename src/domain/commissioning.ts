@@ -1,12 +1,9 @@
-import { validCoordinates, type OperationEvidence, type OperationsHistoryEntry } from './field-operations'
+import { type OperationEvidence, type OperationsHistoryEntry } from './field-operations'
+import type { QuoteDirectoryEntry } from './quotes'
+import type { CommissioningAddressDetails } from './commissioning-address'
 
-export const commissioningStatuses = ['À planifier', 'Planifiée', 'En cours', 'En attente', 'Installée', 'Mise en service', 'Validée'] as const
+export const commissioningStatuses = ['À planifier', 'Planifiée', 'En retard', 'Terminée'] as const
 export type CommissioningStatus = typeof commissioningStatuses[number]
-export const commissioningPreparationChecks = [
-  { id: 'material', label: 'Matériel réservé et disponible' },
-  { id: 'customer', label: 'Disponibilité du client confirmée' },
-  { id: 'access', label: 'Accès au site et consignes confirmés' },
-] as const
 export const commissioningSiteChecks = [
   { id: 'arrival', label: 'Arrivée sur site et contrôle d’accès' },
   { id: 'panels', label: 'Panneaux solaires installés' },
@@ -17,9 +14,9 @@ export const commissioningSiteChecks = [
 ] as const
 export type CommissioningReadings = { source: 'manual' | 'demo'; production: string; battery: string; consumption: string; observedAt: string; communicationConfirmed: boolean; gpsConfirmed: boolean }
 export type CommissioningWorkflow = {
-  version: 2; preparation: string[]; site: string[]; timeSlot: string; holdCategory: string
-  resumeStatus?: Exclude<CommissioningStatus, 'En attente' | 'Validée'>
-  readings: CommissioningReadings | null; finalConfirmed: boolean; validatedAt?: string; validatedBy?: string
+  version: 2; preparation?: string[]; site: string[]; timeSlot: string; holdCategory: string
+  resumeStatus?: string
+  readings: CommissioningReadings | null; finalConfirmed: boolean; validatedAt?: string; validatedBy?: string; planningNote?: string
 }
 export const commissioningChecks = [
   { id: 'equipment', label: 'Équipements installés et contrôlés' },
@@ -32,56 +29,79 @@ export type CommissioningRecord = {
   status: CommissioningStatus; technicianId: string; scheduledDate: string; latitude: string; longitude: string
   hasBox: boolean; boxId: string; checks: string[]; note: string; holdReason: string; evidence: OperationEvidence[]; history: OperationsHistoryEntry[]
   workflow?: CommissioningWorkflow
+  acceptedQuote?: QuoteDirectoryEntry
+  addressDetails?: CommissioningAddressDetails
 }
 
+/** The accepted commercial document is retained independently of later quote edits. */
+export function createCommissioningFromAcceptedQuote(quote: QuoteDirectoryEntry, records: CommissioningRecord[], options: { at: string; author: string; hasBox: boolean; technicianId?: string; scheduledDate?: string }): CommissioningRecord {
+  if (quote.status !== 'Accepté') throw new Error('Le devis doit être accepté avant de créer un dossier de mise en service.')
+  const existing = records.find(record => record.quoteId === quote.id)
+  if (existing) return existing
+  if (!quote.items?.length || quote.items.some(item => !Number.isFinite(item.quantity) || item.quantity <= 0 || !Number.isFinite(item.unitPrice) || item.unitPrice < 0)) throw new Error('Le devis accepté doit contenir le détail des équipements et prestations.')
+  const number = Math.max(124, ...records.map(record => Number(record.id.split('-').pop())).filter(Number.isFinite)) + 1
+  const year = new Date(options.at).getUTCFullYear()
+  if (!Number.isFinite(year)) throw new Error('Date de création invalide.')
+  const technicianId = options.technicianId || '', scheduledDate = options.scheduledDate || ''
+  return {
+    id: `MES-${year}-${String(number).padStart(5, '0')}`, installationId: `INS-${String(1100 + number).padStart(5, '0')}`, quoteId: quote.id,
+    client: quote.client, phone: quote.phone, address: quote.address, zone: ['Gombe', 'Ngaliema', 'Limete', 'Kintambo', 'Lemba'].find(zone => quote.address.includes(zone)) || 'Kinshasa',
+    kit: quote.system || quote.items.filter(item => ['panels', 'battery', 'inverter'].includes(item.kind)).map(item => `${item.quantity} ${item.name}`).join(' · '),
+    acceptedQuote: { ...quote, items: quote.items.map(item => ({ ...item })) }, status: 'À planifier', technicianId, scheduledDate,
+    latitude: '', longitude: '', hasBox: options.hasBox, boxId: '', checks: [], note: '', holdReason: '', evidence: [],
+    history: [{ at: options.at, author: options.author, action: `Dossier créé depuis le devis accepté ${quote.id}.` }],
+  }
+}
+
+/** Calendar used by this workspace, independent of the browser timezone. */
+export function commissioningDate(at: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Kinshasa' }).format(new Date(at))
+}
+/** Late is a calendar-derived state, never a manually persisted transition. */
+export function commissioningStatus(record: Pick<CommissioningRecord, 'status' | 'scheduledDate'>, today: string): CommissioningStatus {
+  if (record.status === 'Terminée') return 'Terminée'
+  if (record.status === 'À planifier') return 'À planifier'
+  return validDate(record.scheduledDate) && record.scheduledDate < today ? 'En retard' : 'Planifiée'
+}
+function validDate(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value
+}
+export function commissioningDelayDays(record: Pick<CommissioningRecord, 'status' | 'scheduledDate'>, today: string) {
+  return commissioningStatus(record, today) === 'En retard' ? Math.round((Date.parse(today) - Date.parse(record.scheduledDate)) / 86400000) : 0
+}
+/** Preserve legacy work, documents and provenance; only consolidate the old status vocabulary. */
 export function normalizeCommissioningRecord(record: CommissioningRecord): CommissioningRecord & { workflow: CommissioningWorkflow } {
-  if (record.workflow) return { ...record, workflow: record.workflow }
-  const progressed = ['En cours', 'Installée', 'Mise en service', 'Validée'].includes(record.status)
-  const validation = record.status === 'Validée' ? [...record.history].reverse().find(entry => /validée/i.test(entry.action)) : undefined
-  return { ...record, workflow: { version: 2, preparation: progressed ? commissioningPreparationChecks.map(item => item.id) : [],
-    site: commissioningSiteChecks.filter(item => item.id === 'arrival' ? progressed : item.id === 'report' ? record.checks.includes('record') : record.checks.includes('equipment')).map(item => item.id),
-    timeSlot: '', holdCategory: record.holdReason ? 'Autre' : '', resumeStatus: record.status === 'En attente' ? 'En cours' : undefined,
-    readings: null, finalConfirmed: record.status === 'Validée', validatedAt: validation?.at, validatedBy: validation?.author } }
+  const oldStatus = String(record.status)
+  const status: CommissioningStatus = ['Validée', 'Terminée'].includes(oldStatus) ? 'Terminée' : oldStatus === 'À planifier' ? 'À planifier' : record.scheduledDate && record.technicianId ? 'Planifiée' : 'À planifier'
+  const validation = status === 'Terminée' ? [...record.history].reverse().find(entry => /validée|terminée/i.test(entry.action)) : undefined
+  const workflow: CommissioningWorkflow = record.workflow || { version: 2,
+    site: commissioningSiteChecks.filter(item => item.id === 'arrival' ? ['En cours', 'Installée', 'Mise en service', 'Validée', 'Terminée'].includes(oldStatus) : item.id === 'report' ? record.checks.includes('record') : record.checks.includes('equipment')).map(item => item.id),
+    timeSlot: '', holdCategory: record.holdReason ? 'Autre' : '', readings: null, finalConfirmed: status === 'Terminée', validatedAt: validation?.at, validatedBy: validation?.author }
+  return { ...record, status, workflow }
 }
-export function nextCommissioningStatus(status: CommissioningStatus, resumeStatus?: CommissioningWorkflow['resumeStatus']): CommissioningStatus | undefined {
-  if (status === 'En attente' && resumeStatus) return resumeStatus
-  return ({ 'À planifier': 'Planifiée', 'Planifiée': 'En cours', 'En cours': 'Installée', 'En attente': 'En cours', 'Installée': 'Mise en service', 'Mise en service': 'Validée' } as Partial<Record<CommissioningStatus, CommissioningStatus>>)[status]
+export function nextCommissioningStatus(status: CommissioningStatus): CommissioningStatus | undefined {
+  return status === 'À planifier' ? 'Planifiée' : status === 'Planifiée' || status === 'En retard' ? 'Terminée' : undefined
 }
-
 export function commissioningTransitionError(record: CommissioningRecord, target: CommissioningStatus, canValidate = true): string | undefined {
-  if (record.status === 'Validée') return 'Ce dossier a déjà été validé.'
-  if (target === 'En attente') return record.holdReason.trim() ? undefined : 'Précisez le motif de mise en attente.'
-  if (nextCommissioningStatus(record.status, record.workflow?.resumeStatus) !== target && !(record.status === 'En attente' && target === 'Planifiée')) return 'Respectez les étapes de mise en service.'
+  if (record.status === 'Terminée') return 'Ce dossier est déjà terminé.'
+  if (target !== 'Planifiée' && target !== 'Terminée') return 'Choisissez la planification ou la confirmation de fin.'
+  if (target === 'Terminée' && record.status === 'À planifier') return 'Planifiez l’installation avant de la terminer.'
   if (!record.kit.trim()) return 'Renseignez le kit validé à installer.'
-  if (target === 'À planifier') return
-  if (!record.technicianId || !record.scheduledDate) return 'Affectez un installateur et renseignez une date d’installation.'
-  if (target === 'En cours' && record.workflow && !commissioningPreparationChecks.every(check => record.workflow!.preparation.includes(check.id))) return 'Confirmez le matériel, la disponibilité du client et l’accès au site.'
-  if (target === 'Installée' && record.workflow && !commissioningSiteChecks.every(check => record.workflow!.site.includes(check.id))) return 'Complétez les six étapes de pose avant de confirmer l’installation.'
-  if (target === 'Installée' && record.workflow && !record.note.trim()) return 'Ajoutez le compte rendu de pose avant de confirmer l’installation.'
-  if (target === 'Installée' && !record.checks.includes('equipment')) return 'Confirmez le contrôle des équipements installés.'
-  if (target === 'Mise en service' || target === 'Validée') {
-    if (!commissioningChecks.every(check => record.checks.includes(check.id))) return 'Complétez les quatre contrôles de mise en service.'
-    if (!validCoordinates(record.latitude, record.longitude)) return 'Renseignez des coordonnées GPS valides.'
-    if (record.hasBox && !record.boxId.trim()) return 'Renseignez l’identifiant de la box associée.'
-  }
-  if (target === 'Validée') {
-    if (!canValidate) return 'La validation finale doit être confirmée par un responsable de shop ou un administrateur.'
-    if (record.workflow) {
-      if (!record.workflow.finalConfirmed) return 'Confirmez la vérification finale du responsable.'
-      const readings = record.workflow.readings
-      if (record.hasBox && (!readings || !readings.communicationConfirmed || !readings.gpsConfirmed)) return 'Confirmez la réception des données et la position GPS de la box.'
-      if (readings && (![readings.production, readings.battery, readings.consumption].every(value => value.trim() && Number.isFinite(Number(value)) && Number(value) >= 0) || Number(readings.battery) <= 0 || !readings.observedAt || !Number.isFinite(Date.parse(readings.observedAt)))) return 'Renseignez des relevés valides et leur date d’observation.'
-    }
+  if (!record.technicianId || !validDate(record.scheduledDate)) return 'Affectez un installateur et renseignez une date d’installation valide.'
+  if (target === 'Planifiée' && !record.workflow?.timeSlot) return 'Choisissez un créneau pour planifier le passage.'
+  if (target === 'Terminée') {
+    if (!canValidate) return 'Votre profil ne permet pas de terminer une mise en service.'
+    if (!record.workflow?.finalConfirmed) return 'Confirmez que l’installation est terminée et opérationnelle.'
   }
 }
-
-/** One explicit transition, with immutable history and a resumable hold. */
+/** Explicit plan or completion, preserving identity, the accepted quote and immutable history. */
 export function advanceCommissioning(previous: CommissioningRecord, draft: CommissioningRecord, target: CommissioningStatus | undefined, at: string, author: string, canValidate = true): CommissioningRecord {
-  if (previous.status === 'Validée') throw new Error('Ce dossier a déjà été validé.')
-  const current = normalizeCommissioningRecord({ ...draft, id: previous.id, installationId: previous.installationId, quoteId: previous.quoteId, status: previous.status, history: previous.history })
+  const original = normalizeCommissioningRecord(previous)
+  if (original.status === 'Terminée') throw new Error('Ce dossier est déjà terminé.')
+  const current = normalizeCommissioningRecord({ ...draft, id: previous.id, installationId: previous.installationId, quoteId: previous.quoteId, acceptedQuote: previous.acceptedQuote, status: original.status, history: previous.history })
+  if (target === 'Planifiée' && current.scheduledDate < commissioningDate(at)) throw new Error('Choisissez une date aujourd’hui ou à venir pour replanifier.')
   if (target) { const error = commissioningTransitionError(current, target, canValidate); if (error) throw new Error(error) }
   const workflow = { ...current.workflow }
-  if (target === 'En attente' && previous.status !== 'En attente') workflow.resumeStatus = previous.status
-  if (target === 'Validée') { workflow.validatedAt = at; workflow.validatedBy = author }
-  return { ...current, workflow, status: target ?? previous.status, history: [...previous.history, { at, author, action: target ? `Étape validée : ${target}.${target === 'En attente' ? ' Motif : ' + current.holdReason : ''}` : 'Informations du dossier mises à jour.' }] }
+  if (target === 'Terminée') { workflow.validatedAt = at; workflow.validatedBy = author }
+  return { ...current, workflow, status: target ?? original.status, history: [...previous.history, { at, author, action: target ? `Installation ${target === 'Terminée' ? 'terminée' : 'planifiée'}.` : 'Informations du dossier mises à jour.' }] }
 }

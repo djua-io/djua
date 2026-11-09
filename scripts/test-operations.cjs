@@ -15,97 +15,171 @@ const navigation = loadTypescript('src/app/navigation.ts')
 const dashboard = loadTypescript('src/domain/dashboard.ts')
 let checks = 0
 function test(name, run) { run(); checks++; console.log('PASS', name) }
-const ready = { id: 'MES-1', status: 'Installée', kit: 'Kit solaire validé', technicianId: 'T1', scheduledDate: '2026-11-01', latitude: '-4.3', longitude: '15.3', hasBox: true, boxId: 'DJB-1', checks: ['equipment', 'tests', 'handover', 'record'], holdReason: '' }
-test('Commissioning cannot skip steps or plan without an installer and date', () => {
-  assert.ok(commissioning.commissioningTransitionError({ ...ready, status: 'À planifier' }, 'Validée'))
-  assert.ok(commissioning.commissioningTransitionError({ ...ready, status: 'À planifier', technicianId: '' }, 'Planifiée'))
-  assert.ok(commissioning.commissioningTransitionError({ ...ready, status: 'À planifier', scheduledDate: '' }, 'Planifiée'))
+const ready = { id: 'MES-1', status: 'Planifiée', kit: 'Kit solaire validé', technicianId: 'T1', scheduledDate: '2026-11-05', latitude: '-4.3', longitude: '15.3', hasBox: true, boxId: 'DJB-1', checks: ['equipment', 'tests', 'handover', 'record'], holdReason: '', workflow: { version: 2, site: [], timeSlot: '08:00 – 12:00', readings: null, finalConfirmed: false } }
+test('Planning requires a real date, installer and time slot; unplanned dossiers cannot finish', () => {
+  assert.ok(commissioning.commissioningTransitionError({ ...ready, status: 'À planifier' }, 'Terminée'))
+  for (const patch of [{ technicianId: '' }, { scheduledDate: '' }, { scheduledDate: '2026-02-30' }, { workflow: { ...ready.workflow, timeSlot: '' } }]) {
+    assert.ok(commissioning.commissioningTransitionError({ ...ready, status: 'À planifier', ...patch }, 'Planifiée'))
+  }
 })
-test('Activation requires all checks, valid GPS and an associated box when equipped', () => {
-  for (const patch of [{ checks: ['equipment'] }, { latitude: '' }, { latitude: '91' }, { longitude: '181' }, { boxId: '' }]) assert.ok(commissioning.commissioningTransitionError({ ...ready, ...patch }, 'Mise en service'))
-  assert.equal(commissioning.commissioningTransitionError(ready, 'Mise en service'), undefined)
-  assert.equal(commissioning.commissioningTransitionError({ ...ready, hasBox: false, boxId: '' }, 'Mise en service'), undefined)
+test('Only four public commissioning states exist; lateness starts the day after the appointment', () => {
+  assert.deepEqual([...commissioning.commissioningStatuses], ['À planifier', 'Planifiée', 'En retard', 'Terminée'])
+  assert.equal(commissioning.commissioningStatus(ready, '2026-11-04'), 'Planifiée')
+  assert.equal(commissioning.commissioningStatus(ready, '2026-11-05'), 'Planifiée')
+  assert.equal(commissioning.commissioningStatus(ready, '2026-11-06'), 'En retard')
+  assert.equal(commissioning.commissioningDelayDays(ready, '2026-11-09'), 4)
+  assert.equal(commissioning.commissioningStatus({ ...ready, status: 'Terminée' }, '2027-01-01'), 'Terminée')
+  assert.equal(commissioning.commissioningStatus({ ...ready, status: 'À planifier' }, '2027-01-01'), 'À planifier')
 })
-test('Commissioning hold requires a reason, and final validation remains an explicit step', () => {
-  assert.ok(commissioning.commissioningTransitionError(ready, 'En attente'))
-  assert.equal(commissioning.commissioningTransitionError({ ...ready, holdReason: 'Accès au site indisponible' }, 'En attente'), undefined)
-  assert.equal(commissioning.commissioningTransitionError({ ...ready, status: 'Mise en service' }, 'Validée'), undefined)
-  assert.ok(commissioning.commissioningTransitionError({ ...ready, status: 'Validée' }, 'En cours'))
+test('Kinshasa calendar boundaries are independent of the browser timezone, including leap dates', () => {
+  assert.equal(commissioning.commissioningDate('2026-11-05T22:59:59Z'), '2026-11-05')
+  assert.equal(commissioning.commissioningDate('2026-11-05T23:00:00Z'), '2026-11-06')
+  assert.equal(commissioning.commissioningDelayDays({ ...ready, scheduledDate: '2028-02-28' }, '2028-03-01'), 2)
+  assert.equal(commissioning.commissioningStatus({ ...ready, scheduledDate: '' }, '2026-11-09'), 'Planifiée')
 })
 const parkProjection = loadTypescript('src/domain/commissioned-installations.ts')
 const dossier = () => commissioning.normalizeCommissioningRecord({ ...ready, status: 'À planifier', installationId: 'INS-1', quoteId: 'Q1', client: 'Client test', phone: '+243 00', address: 'Site test', zone: 'Gombe', technicianId: '', scheduledDate: '', checks: [], note: '', evidence: [], history: [] })
+const addressRules = loadTypescript('src/domain/commissioning-address.ts')
+const sizingCustomer = loadTypescript('src/domain/sizing-customer.ts')
+const financing = loadTypescript('src/domain/financing.ts')
+const sizingPayment = loadTypescript('src/features/sizing/payment/payment-repository.ts')
+test('Payment selection uses the system duration and preserves quote data for both modes', () => {
+  const original = { payment: 'plan', plan: 12, status: 'Brouillon', activities: ['Devis créé'], other: 'kept' }
+  const selected = financing.systemPaymentSelection(original, 'plan')
+  assert.equal(selected.plan, financing.defaultPaymentDurationMonths)
+  assert.ok(financing.plans.some(plan => plan.months === selected.plan))
+  assert.equal(financing.systemPaymentSelection(selected, 'cash').payment, 'cash')
+  assert.equal(financing.systemPaymentSelection(selected, 'cash').plan, financing.defaultPaymentDurationMonths)
+  assert.deepEqual(selected.activities, original.activities)
+  assert.equal(selected.other, original.other)
+  assert.equal(original.plan, 12)
+})
+test('Saving payment before quote navigation replaces old durations without losing quote status or history', () => {
+  const previous = global.localStorage
+  let saved = JSON.stringify({ payment: 'plan', plan: 36, status: 'Brouillon', activities: ['Activité existante'], reference: 'Q1' })
+  global.localStorage = { getItem: () => saved, setItem: (_, value) => { saved = value } }
+  try {
+    for (const mode of ['cash', 'plan']) {
+      sizingPayment.saveSizingPaymentMode(mode)
+      const result = JSON.parse(saved)
+      assert.equal(sizingPayment.readSizingPaymentMode(), mode)
+      assert.equal(result.plan, financing.defaultPaymentDurationMonths)
+      assert.equal(result.status, 'Brouillon')
+      assert.deepEqual(result.activities, ['Activité existante'])
+      assert.equal(result.reference, 'Q1')
+    }
+  } finally { global.localStorage = previous }
+})
+const sizingWeather = loadTypescript('src/features/sizing/customer-details/sizing-weather-api.ts')
+test('Weather resolution rejects same-named locations outside Kinshasa and accepts accent-insensitive exact matches', () => {
+  const local = { name: 'Gombe', country_code: 'CD', admin1: 'Kinshasa', latitude: -4.3, longitude: 15.3 }
+  const payload = { results: [{ ...local, country_code: 'NG' }, { ...local, admin1: 'Équateur' }, { ...local, name: 'Gombe Nord' }, local] }
+  assert.deepEqual(sizingWeather.selectWeatherPlace(payload, 'Gombe'), local)
+  assert.equal(sizingWeather.selectWeatherPlace({ results: [{ ...local, country_code: 'NG' }] }, 'Gombe'), undefined)
+  assert.equal(sizingWeather.selectWeatherPlace({ results: [{ ...local, latitude: null }] }, 'Gombe'), undefined)
+  assert.equal(sizingWeather.selectWeatherPlace({ results: [{ ...local, name: 'Ngiri Ngiri' }] }, 'Ngiri-Ngiri').name, 'Ngiri Ngiri')
+})
+test('Weather recap converts provider sunshine seconds to hours and never substitutes zero for missing data', () => {
+  const forecast = sizingWeather.readWeatherForecast({ daily: { time: ['2026-11-09'], temperature_2m_min: [23], temperature_2m_max: [31], precipitation_probability_max: [0], sunshine_duration: [18000] } })
+  assert.equal(forecast.sunshineHours, 5)
+  assert.equal(forecast.rainProbability, 0)
+  const incomplete = sizingWeather.readWeatherForecast({ daily: { time: ['2026-11-09'], temperature_2m_min: [23], precipitation_probability_max: [120], sunshine_duration: [null] } })
+  assert.equal(incomplete.sunshineHours, null)
+  assert.equal(incomplete.rainProbability, null)
+  assert.equal(incomplete.temperatureMax, null)
+  assert.throws(() => sizingWeather.readWeatherForecast({ daily: { time: ['2026-11-09'] } }))
+})
+test('Sizing accepts phone or email without a postnom, and keeps all provided name parts', () => {
+  const customer = { firstName: 'Aline', lastName: 'Kabeya', phone: '+243 81 234 5678', commune: 'Gombe', neighborhood: 'Fleuve' }
+  assert.equal(sizingCustomer.sizingCustomerError(customer), undefined)
+  assert.equal(sizingCustomer.sizingCustomerError({ ...customer, phone: '', email: 'aline@example.com' }), undefined)
+  assert.ok(sizingCustomer.sizingCustomerError({ ...customer, phone: '', email: '' }))
+  assert.ok(sizingCustomer.sizingCustomerError({ ...customer, email: 'invalid-email' }))
+  assert.ok(sizingCustomer.sizingCustomerError({ ...customer, firstName: ' ' }))
+  assert.ok(sizingCustomer.sizingCustomerError({ ...customer, neighborhood: ' ' }))
+  assert.equal(sizingCustomer.sizingCustomerName({ ...customer, postName: 'Ilunga' }), 'Aline Kabeya Ilunga')
+})
+test('Legacy addresses retain their reference without inventing street, quartier or number', () => {
+  const original = dossier(), before = JSON.stringify(original)
+  assert.deepEqual(addressRules.commissioningAddressDetails(original), { commune: 'Gombe', neighborhood: '', street: '', number: '' })
+  assert.equal(addressRules.commissioningAddressDetails({ zone: 'Kinshasa' }).commune, '')
+  assert.equal(addressRules.commissioningAddressDetails({ zone: 'Autre ville' }).commune, '')
+  assert.equal(JSON.stringify(original), before)
+})
 const move = (record, patch, target, allowed = true) => commissioning.advanceCommissioning(record, { ...record, ...patch }, target, '2026-11-02T12:00:00Z', 'Responsable test', allowed)
+test('Structured address fields and the independent reference survive saving and stage changes', () => {
+  const original = dossier(), addressDetails = { commune: 'Limete', neighborhood: 'Industriel', street: '12e Rue', number: '12B' }
+  const saved = move(original, { addressDetails, zone: addressDetails.commune })
+  const restored = JSON.parse(JSON.stringify(saved))
+  const planned = move(restored, { technicianId: 'T1', scheduledDate: '2026-11-10', workflow: { ...restored.workflow, timeSlot: '08:00 – 12:00' } }, 'Planifiée')
+  assert.deepEqual(planned.addressDetails, addressDetails)
+  assert.equal(planned.address, original.address)
+  assert.equal(planned.zone, 'Limete')
+  assert.equal(original.addressDetails, undefined)
+  const copied = addressRules.commissioningAddressDetails(planned)
+  copied.number = '99'
+  assert.equal(planned.addressDetails.number, '12B')
+})
 const prepared = () => {
-  let record = move(dossier(), { technicianId: 'T1', scheduledDate: '2026-11-05' }, 'Planifiée')
-  record = move(record, { workflow: { ...record.workflow, preparation: commissioning.commissioningPreparationChecks.map(item => item.id) } }, 'En cours')
-  return move(record, { checks: ['equipment'], note: 'Pose et connexions vérifiées.', workflow: { ...record.workflow, site: commissioning.commissioningSiteChecks.map(item => item.id) } }, 'Installée')
+  const record = dossier()
+  return move(record, { technicianId: 'T1', scheduledDate: '2026-11-05', workflow: { ...record.workflow, timeSlot: '08:00 – 12:00' } }, 'Planifiée')
 }
 const observedReadings = { source: 'demo', production: '358', battery: '25.4', consumption: '774', observedAt: '2026-11-02T12:00', communicationConfirmed: true, gpsConfirmed: true }
-test('Commissioning progresses through every stage and records immutable validation provenance', () => {
-  const original = dossier(), before = JSON.stringify(original)
-  assert.throws(() => move(original, {}, 'Planifiée'), /installateur/)
-  const installed = prepared()
-  const active = move(installed, { checks: commissioning.commissioningChecks.map(item => item.id) }, 'Mise en service')
-  const validated = move(active, { workflow: { ...active.workflow, readings: observedReadings, finalConfirmed: true } }, 'Validée')
-  assert.equal(validated.status, 'Validée')
-  assert.equal(validated.history.length, 5)
-  assert.equal(validated.workflow.validatedBy, 'Responsable test')
-  assert.equal(validated.workflow.validatedAt, '2026-11-02T12:00:00Z')
+test('Plan to completion is explicit, authorized, immutable and retains completion provenance', () => {
+  const original = dossier(), before = JSON.stringify(original), planned = prepared()
+  assert.throws(() => move(planned, {}, 'Terminée'), /Confirmez/)
+  assert.throws(() => move(planned, { workflow: { ...planned.workflow, finalConfirmed: true } }, 'Terminée', false), /profil/)
+  const done = move(planned, { workflow: { ...planned.workflow, finalConfirmed: true } }, 'Terminée')
+  assert.equal(done.status, 'Terminée')
+  assert.equal(done.history.length, 2)
+  assert.equal(done.workflow.validatedBy, 'Responsable test')
+  assert.equal(done.workflow.validatedAt, '2026-11-02T12:00:00Z')
   assert.equal(JSON.stringify(original), before)
-  assert.throws(() => move(validated, { note: 'Changed' }), /déjà été validé/)
+  assert.throws(() => move(done, { note: 'Changed' }), /déjà terminé/)
 })
-test('Preparation, physical work and the site report cannot be skipped', () => {
-  const planned = move(dossier(), { technicianId: 'T1', scheduledDate: '2026-11-05' }, 'Planifiée')
-  assert.throws(() => move(planned, {}, 'En cours'), /matériel/)
-  assert.throws(() => move(planned, {}, 'Installée'), /étapes/)
-  const started = move(planned, { workflow: { ...planned.workflow, preparation: ['material', 'customer', 'access'] } }, 'En cours')
-  assert.throws(() => move(started, { checks: ['equipment'], note: 'Test' }, 'Installée'), /six étapes/)
-  assert.throws(() => move(started, { checks: ['equipment'], workflow: { ...started.workflow, site: commissioning.commissioningSiteChecks.map(item => item.id) } }, 'Installée'), /compte rendu/)
+test('Overdue records can be rescheduled or completed, but lateness cannot be set manually', () => {
+  const planned = prepared(), before = JSON.stringify(planned)
+  assert.equal(commissioning.commissioningStatus(planned, '2026-11-09'), 'En retard')
+  assert.throws(() => move(planned, {}, 'En retard'), /planification/)
+  const late = { ...planned, status: 'En retard' }
+  const replanned = commissioning.advanceCommissioning(late, { ...late, scheduledDate: '2026-11-12' }, 'Planifiée', '2026-11-09T12:00:00Z', 'Responsable')
+  assert.equal(commissioning.commissioningStatus(replanned, '2026-11-09'), 'Planifiée')
+  assert.equal(commissioning.commissioningDelayDays(replanned, '2026-11-09'), 0)
+  const done = move(late, { workflow: { ...late.workflow, finalConfirmed: true } }, 'Terminée')
+  assert.equal(commissioning.commissioningStatus(done, '2026-11-09'), 'Terminée')
+  assert.equal(JSON.stringify(planned), before)
+  assert.throws(() => commissioning.advanceCommissioning(planned, { ...planned, scheduledDate: '2026-11-08' }, 'Planifiée', '2026-11-09T12:00:00Z', 'Responsable'), /aujourd’hui/)
 })
-test('A hold preserves partial work and resumes the interrupted stage, with replan available', () => {
-  const installed = prepared()
-  const partial = { ...installed, status: 'En cours', workflow: { ...installed.workflow, site: ['arrival', 'panels'] } }
-  assert.throws(() => move(partial, {}, 'En attente'), /motif/)
-  const held = move(partial, { holdReason: 'Matériel indisponible' }, 'En attente')
-  assert.equal(held.workflow.resumeStatus, 'En cours')
-  assert.deepEqual(move(held, {}, 'En cours').workflow.site, ['arrival', 'panels'])
-  assert.deepEqual(move(held, { scheduledDate: '2026-11-06' }, 'Planifiée').workflow.site, ['arrival', 'panels'])
-  const active = move(installed, { checks: commissioning.commissioningChecks.map(item => item.id) }, 'Mise en service')
-  const heldActivation = move(active, { holdReason: 'Réception à vérifier' }, 'En attente')
-  assert.equal(commissioning.nextCommissioningStatus(heldActivation.status, heldActivation.workflow.resumeStatus), 'Mise en service')
-  assert.equal(move(heldActivation, {}, 'Mise en service').status, 'Mise en service')
-})
-test('Final validation requires the responsible role, explicit confirmation and valid readings', () => {
-  const active = move(prepared(), { checks: commissioning.commissioningChecks.map(item => item.id) }, 'Mise en service')
-  const confirmed = { workflow: { ...active.workflow, readings: observedReadings, finalConfirmed: true } }
-  assert.throws(() => move(active, confirmed, 'Validée', false), /responsable/)
-  assert.throws(() => move(active, {}, 'Validée'), /vérification finale/)
-  assert.throws(() => move(active, { workflow: { ...confirmed.workflow, readings: null } }, 'Validée'), /réception/)
-  for (const patch of [{ production: '-1' }, { battery: '0' }, { consumption: '' }, { observedAt: 'invalid' }, { gpsConfirmed: false }]) {
-    assert.throws(() => move(active, { workflow: { ...confirmed.workflow, readings: { ...observedReadings, ...patch } } }, 'Validée'))
-  }
-  assert.equal(move(active, { hasBox: false, boxId: '', workflow: { ...active.workflow, finalConfirmed: true } }, 'Validée').status, 'Validée')
-})
-test('Park handoff preserves identity and simulated reading provenance without inventing live monitoring', () => {
-  const installed = prepared()
-  assert.throws(() => parkProjection.commissionedInstallation(installed), /validée/)
-  const active = move(installed, { checks: commissioning.commissioningChecks.map(item => item.id) }, 'Mise en service')
-  const validated = move(active, { workflow: { ...active.workflow, readings: observedReadings, finalConfirmed: true } }, 'Validée')
-  const entry = parkProjection.commissionedInstallation(validated)
-  assert.equal(entry.summary.id, validated.installationId)
-  assert.equal(entry.summary.client, validated.client)
-  assert.equal(entry.commissioningId, validated.id)
-  assert.equal(entry.readings.source, 'demo')
-  assert.equal(entry.summary.production, 'Apprentissage')
+test('Park handoff preserves identity and optional readings without inventing monitoring or GPS', () => {
+  const planned = prepared()
+  assert.throws(() => parkProjection.commissionedInstallation(planned), /terminée/)
+  const done = move(planned, { latitude: '', longitude: '', checks: [], workflow: { ...planned.workflow, finalConfirmed: true } }, 'Terminée')
+  const entry = parkProjection.commissionedInstallation(done)
+  assert.equal(entry.summary.id, done.installationId)
+  assert.equal(entry.commissioningId, done.id)
+  assert.equal(entry.readings, null)
+  assert.equal(entry.summary.boxPosition, 'Position indisponible')
+  assert.equal(entry.summary.boxIntegrity, 'Données indisponibles')
   assert.equal(entry.summary.last, 'Flux de monitoring non connecté')
+  const withReadings = parkProjection.commissionedInstallation({ ...done, workflow: { ...done.workflow, readings: observedReadings } })
+  assert.equal(withReadings.readings.source, 'demo')
 })
-test('Legacy dossiers retain recorded work without inventing sensor readings', () => {
-  const legacy = { ...dossier(), status: 'Mise en service', checks: commissioning.commissioningChecks.map(item => item.id), workflow: undefined }
-  const migrated = commissioning.normalizeCommissioningRecord(legacy)
-  assert.equal(migrated.workflow.readings, null)
-  assert.equal(migrated.workflow.finalConfirmed, false)
-  assert.equal(migrated.workflow.site.length, 6)
-  assert.deepEqual(commissioning.normalizeCommissioningRecord(migrated), migrated)
+test('All seven legacy statuses migrate without losing work, quote, evidence, hold reason or readings', () => {
+  for (const status of ['À planifier', 'Planifiée', 'En cours', 'En attente', 'Installée', 'Mise en service', 'Validée']) {
+    const old = { ...prepared(), status, note: 'Rapport existant', holdReason: 'Matériel indisponible', evidence: [{ name: 'Photo' }], acceptedQuote: { id: 'Q1' }, workflow: { ...prepared().workflow, readings: observedReadings, site: ['arrival', 'panels'] } }
+    const before = JSON.stringify(old), migrated = commissioning.normalizeCommissioningRecord(old)
+    assert.equal(migrated.status, status === 'Validée' ? 'Terminée' : status === 'À planifier' ? 'À planifier' : 'Planifiée')
+    assert.equal(migrated.note, old.note)
+    assert.deepEqual(migrated.workflow, old.workflow)
+    assert.deepEqual(migrated.evidence, old.evidence)
+    assert.equal(migrated.holdReason, old.holdReason)
+    assert.deepEqual(migrated.acceptedQuote, old.acceptedQuote)
+    assert.equal(JSON.stringify(old), before)
+    assert.deepEqual(commissioning.normalizeCommissioningRecord(migrated), migrated)
+  }
+  const missing = commissioning.normalizeCommissioningRecord({ ...prepared(), status: 'En attente', scheduledDate: '', workflow: undefined })
+  assert.equal(missing.status, 'À planifier')
+  assert.equal(missing.workflow.readings, null)
 })
 const incident = { installationId: 'INS-1', category: 'production', zone: 'Gombe' }
 const ticket = { ...incident, ticketId: 'INT-1', status: 'Nouveau', technicianId: '', cause: '', solution: '', scheduledDate: '', holdReason: '', closureVerified: false }
@@ -145,7 +219,7 @@ test('Both new routes are available exactly once to every existing role', () => 
 const healthyInstallation = { id: 'INS-1', status: 'normal', global: 'En bon état', production: 'Normale', consumption: 'Normale', positionNeedsCheck: false, integrityNeedsCheck: false, lastDataAgeMinutes: 2 }
 const overviewRecords = {
   quotes: ['Brouillon','Finalisé','Partagé','Expiré','Accepté','Refusé'].map((status,index)=>({id:`Q${index}`,status})),
-  commissions: ['À planifier','Installée','Mise en service','Validée'].map((status,index)=>({id:`C${index}`,status,scheduledDate:''})),
+  commissions: ['À planifier','Planifiée','Planifiée','Terminée'].map((status,index)=>({id:`C${index}`,status,scheduledDate:index===1?'2026-11-05':'2026-11-15'})),
   installations: [healthyInstallation,{...healthyInstallation,id:'INS-2',status:'watch',production:'Plus faible'},{...healthyInstallation,id:'INS-3',status:'critical',global:'Critique'},{...healthyInstallation,id:'INS-4',status:'critical',global:'Données indisponibles',lastDataAgeMinutes:1441}],
   tickets: [
     {...ticket,ticketId:'T1',status:'En cours',priority:'Critique',technicianId:'T1',detectedAt:'2026-10-29'},
@@ -155,20 +229,20 @@ const overviewRecords = {
   ],
 }
 test('Dashboard counts the four actionable pipelines without including finished records', () => {
-  const overview = dashboard.getDashboardOverview(overviewRecords)
+  const overview = dashboard.getDashboardOverview(overviewRecords, '2026-11-09')
   assert.equal(overview.quotesToFollow.length,4)
   assert.equal(overview.sharedQuotes,1)
   assert.equal(overview.draftQuotes,1)
   assert.equal(overview.commissionsOpen.length,3)
   assert.equal(overview.commissionsToPlan,1)
-  assert.equal(overview.commissionsToValidate,2)
+  assert.equal(overview.commissionsLate,1)
   assert.equal(overview.ticketsOpen.length,2)
   assert.equal(overview.ticketsToClose.length,1)
   assert.equal(overview.unassignedTickets,1)
   assert.equal(overview.criticalTickets,1)
 })
 test('Missing telemetry stays distinct from a confirmed critical installation', () => {
-  const overview = dashboard.getDashboardOverview(overviewRecords)
+  const overview = dashboard.getDashboardOverview(overviewRecords, '2026-11-09')
   assert.equal(overview.installationsToCheck.length,3)
   assert.equal(overview.criticalInstallations,1)
   assert.equal(overview.installationsWithoutData,1)
@@ -176,18 +250,18 @@ test('Missing telemetry stays distinct from a confirmed critical installation', 
 })
 test('Dashboard highlights validation, critical tickets and the unassigned queue without mutating module lists', () => {
   const before = JSON.stringify(overviewRecords)
-  const overview = dashboard.getDashboardOverview(overviewRecords)
-  assert.deepEqual(overview.commissionsOpen.slice(0,2).map(item=>item.status),['Mise en service','Installée'])
+  const overview = dashboard.getDashboardOverview(overviewRecords, '2026-11-09')
+  assert.deepEqual(overview.commissionsOpen.slice(0,2).map(item=>item.status),['En retard','À planifier'])
   assert.deepEqual(overview.ticketsToHandle.map(item=>item.ticketId),['T1','T2','T3'])
   assert.equal(JSON.stringify(overviewRecords),before)
 })
 test('Dashboard recalculates completed work and handles empty workspaces', () => {
-  const updated = dashboard.getDashboardOverview({...overviewRecords,commissions:overviewRecords.commissions.map(item=>({...item,status:'Validée'})),tickets:overviewRecords.tickets.map(item=>({...item,status:'Clôturé'}))})
+  const updated = dashboard.getDashboardOverview({...overviewRecords,commissions:overviewRecords.commissions.map(item=>({...item,status:'Terminée'})),tickets:overviewRecords.tickets.map(item=>({...item,status:'Clôturé'}))}, '2026-11-09')
   assert.equal(updated.commissionsOpen.length,0)
-  assert.equal(updated.commissionsToValidate,0)
+  assert.equal(updated.commissionsLate,0)
   assert.equal(updated.ticketsOpen.length,0)
   assert.equal(updated.ticketsToHandle.length,0)
-  const empty = dashboard.getDashboardOverview({quotes:[],commissions:[],installations:[],tickets:[]})
+  const empty = dashboard.getDashboardOverview({quotes:[],commissions:[],installations:[],tickets:[]}, '2026-11-09')
   assert.equal(empty.quotesToFollow.length+empty.commissionsOpen.length+empty.installationsToCheck.length+empty.ticketsToHandle.length,0)
 })
 
@@ -196,7 +270,7 @@ const exportsLib = loadTypescript('src/shared/lib/tabular-export.ts')
 const reportRows = [
   {id:'Q1',module:'quotes',client:'École',zone:'Gombe',status:'Accepté',date:'2026-08-31',technicianId:'',detail:'Maison',amount:300},
   {id:'Q2',module:'quotes',client:'Client',zone:'Gombe',status:'Refusé',date:'2026-09-01',technicianId:'',detail:'Entreprise',amount:100},
-  {id:'C1',module:'commissioning',client:'Client',zone:'Gombe',status:'Validée',date:'2026-10-01',technicianId:'T1',detail:'Kit',hasBox:true,boxAssociated:true,checks:4},
+  {id:'C1',module:'commissioning',client:'Client',zone:'Gombe',status:'Terminée',date:'2026-10-01',technicianId:'T1',detail:'Kit',hasBox:true,boxAssociated:true,checks:4},
   {id:'P1',module:'installations',client:'Client',zone:'Gombe',status:'Sans données',date:'',technicianId:'',detail:'',missingData:true},
   {id:'T1',module:'interventions',client:'Client',zone:'Gombe',status:'En cours',date:'2026-10-30',technicianId:'',detail:'Production',priority:'Critique',mode:'Sur site'},
   {id:'T2',module:'interventions',client:'Client',zone:'Limete',status:'Clôturé',date:'2026-10-29',technicianId:'T1',detail:'Communication',priority:'Normale',mode:'À distance',resolutionHours:4},
@@ -230,8 +304,8 @@ test('Report timelines group real records without treating a park snapshot as a 
 })
 test('Resolution reporting needs an explicit timestamp and uses the latest documented resolution', () => {
   const ticket={ticketId:'T',client:'C',zone:'G',technicianId:'T1',status:'Clôturé',detectedAt:'2026-10-01T10:00:00Z',problem:'Test',history:[{at:'2026-10-01T11:00:00Z',action:'Statut : Résolu.'},{at:'2026-10-01T14:00:00Z',action:'Statut : Résolu.'}]}
-  assert.equal(reports.buildReportRows({quotes:[],commissions:[],installations:[],tickets:[ticket]})[0].resolutionHours,4)
-  assert.equal(reports.buildReportRows({quotes:[],commissions:[],installations:[],tickets:[{...ticket,history:[]}]})[0].resolutionHours,undefined)
+  assert.equal(reports.buildReportRows({quotes:[],commissions:[],installations:[],tickets:[ticket]}, '2026-11-09')[0].resolutionHours,4)
+  assert.equal(reports.buildReportRows({quotes:[],commissions:[],installations:[],tickets:[{...ticket,history:[]}]}, '2026-11-09')[0].resolutionHours,undefined)
 })
 test('Exports escape spreadsheet content, preserve Unicode and paginate long PDF tables', () => {
   assert.ok(exportsLib.buildCsv(['A'],[['=2+2']]).includes("'=2+2"))
@@ -334,4 +408,104 @@ test('The extracted workspace keeps sizing and quote back links in their existin
   assert.equal(links.quoteBackNavigation('/devis/OE-1/preview').to, '/devis/OE-1/edit')
   assert.equal(links.quoteBackNavigation('/devis'), undefined)
 })
-console.log(`${checks} operations, reporting, access, settings, navigation and export checks passed.`)
+const contacts = loadTypescript('src/domain/client-contact.ts')
+const calendarDates = loadTypescript('src/shared/lib/calendar-dates.ts')
+test('Contact planning accepts today or a future date and rejects invalid dates and channels', () => {
+  const today = '2026-11-03'
+  for (const date of ['', '2026-11-02', '2026-02-30', '2026-13-01', 'not-a-date']) assert.ok(contacts.clientContactPlanError({ date, channel: 'Appel' }, today))
+  assert.equal(contacts.clientContactPlanError({ date: today, channel: 'Appel' }, today), undefined)
+  assert.equal(contacts.clientContactPlanError({ date: '2026-11-06', channel: 'WhatsApp' }, today), undefined)
+  assert.ok(contacts.clientContactPlanError({ date: '2026-11-06', channel: 'Unknown' }, today))
+})
+test('Date shortcuts handle month, year and leap-year boundaries', () => {
+  assert.equal(calendarDates.scheduleDateOffset('2026-11-30', 3), '2026-12-03')
+  assert.equal(calendarDates.scheduleDateOffset('2026-12-31', 1), '2027-01-01')
+  assert.equal(calendarDates.scheduleDateOffset('2028-02-28', 1), '2028-02-29')
+  assert.equal(calendarDates.scheduleDateOffset('2026-11-03', 7), '2026-11-10')
+})
+test('Contact reminders persist separately for quotes and validated commissioning dossiers', () => {
+  const store = new Map(), original = global.localStorage
+  global.localStorage = { getItem: key => store.get(key) || null, setItem: (key, value) => store.set(key, value) }
+  try {
+    const repository = loadTypescript('src/features/client-contact/contact-repository.ts')
+    const quote = { date: '2026-11-06', channel: 'WhatsApp', note: 'Budget à confirmer', createdAt: '2026-11-03T12:00:00Z' }
+    const commission = { ...quote, channel: 'Appel', note: 'Confirmer le passage' }
+    repository.saveClientContactPlan('quote:Q1', quote)
+    repository.saveClientContactPlan('commissioning:MES-1', commission)
+    assert.deepEqual(repository.readClientContactPlan('quote:Q1'), quote)
+    assert.deepEqual(repository.readClientContactPlan('commissioning:MES-1'), commission)
+    assert.equal(repository.readClientContactPlan('commissioning:MES-2'), undefined)
+    assert.equal(store.has('djua-commissioning-v1'), false)
+  } finally { global.localStorage = original }
+})
+test('Planning notes remain separate from the installation report through stage changes', () => {
+  const original = dossier()
+  const planned = move(original, { technicianId: 'T1', scheduledDate: '2026-11-06', workflow: { ...original.workflow, timeSlot: '08:00 – 12:00', planningNote: 'Accès par le portail' } }, 'Planifiée')
+  assert.equal(planned.workflow.planningNote, 'Accès par le portail')
+  assert.equal(planned.workflow.timeSlot, '08:00 – 12:00')
+  assert.equal(planned.note, '')
+})
+const quoteData = loadTypescript('src/features/quotes/data.ts')
+const commissioningQuote = loadTypescript('src/features/operations/commissioning-quote.ts')
+const acceptedDemo = () => ({ ...quoteData.quoteRecords['OE-2026-00839'], items: quoteData.quoteRecords['OE-2026-00839'].items.map(item => ({ ...item })) })
+const createOptions = { at: '2026-11-04T12:00:00Z', author: 'Responsable test', hasBox: true }
+
+test('Commissioning creation rejects every non-accepted quote and missing commercial items', () => {
+  for (const status of ['Brouillon', 'Finalisé', 'Partagé', 'Refusé', 'Expiré']) {
+    assert.throws(() => commissioning.createCommissioningFromAcceptedQuote({ ...acceptedDemo(), status }, [], createOptions), /accepté/)
+  }
+  assert.throws(() => commissioning.createCommissioningFromAcceptedQuote({ ...acceptedDemo(), items: [] }, [], createOptions), /équipements/)
+})
+test('Creation retains the accepted quote, allocates unique references and reopens duplicates', () => {
+  const current = [{ ...prepared(), id: 'MES-2026-00125', installationId: 'INS-01225', quoteId: 'OTHER', status: 'En cours' }]
+  const before = JSON.stringify(current), quote = acceptedDemo()
+  const created = commissioning.createCommissioningFromAcceptedQuote(quote, current, createOptions)
+  assert.equal(created.status, 'À planifier')
+  assert.equal(created.id, 'MES-2026-00126')
+  assert.equal(created.client, quote.client)
+  assert.equal(created.acceptedQuote.id, quote.id)
+  assert.equal(created.acceptedQuote.items.length, 6)
+  quote.items[0].unitPrice = 9999
+  assert.notEqual(created.acceptedQuote.items[0].unitPrice, 9999)
+  assert.equal(commissioning.createCommissioningFromAcceptedQuote(acceptedDemo(), [created, ...current], createOptions), created)
+  assert.equal(JSON.stringify(current), before)
+  const planned = commissioning.createCommissioningFromAcceptedQuote(acceptedDemo(), [], { ...createOptions, technicianId: 'T1', scheduledDate: '2026-11-05' })
+  assert.equal(planned.status, 'À planifier')
+  assert.equal(move(planned, { acceptedQuote: undefined }).acceptedQuote.id, planned.quoteId)
+})
+test('Existing demo dossiers gain their own complete quote while preserving all recorded work', () => {
+  const old = { ...prepared(), quoteId: 'OE-2026-01124', client: 'Maison Bolingo', address: 'Avenue de la Justice, Gombe', history: [] }
+  const before = JSON.stringify(old), enriched = commissioningQuote.withCommissioningQuote(old)
+  const { acceptedQuote, ...rest } = enriched
+  const { acceptedQuote: oldQuote, ...oldFields } = old
+  assert.deepEqual(rest, oldFields)
+  assert.equal(acceptedQuote.id, old.quoteId)
+  assert.equal(acceptedQuote.client, old.client)
+  assert.equal(acceptedQuote.items.length, 6)
+  assert.equal(acceptedQuote.source, 'demo')
+  assert.equal(JSON.stringify(old), before)
+  assert.equal(commissioningQuote.withCommissioningQuote(enriched), enriched)
+})
+test('Every selectable demo quote includes six priced lines and coherent totals', () => {
+  for (const quote of Object.values(quoteData.quoteRecords)) {
+    assert.equal(quote.items.length, 6, quote.id)
+    assert.equal(quote.source, 'demo')
+    const total = quote.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0)
+    assert.equal(total, quote.id === 'OE-2026-00847' ? 2850 : quote.amount, quote.id)
+  }
+})
+test('Accepted quote lookup rechecks current status and retains the chosen payment total', () => {
+  const previous = global.localStorage
+  let current = { status: 'Partagé', payment: 'plan', plan: 24 }
+  global.localStorage = { getItem: () => JSON.stringify(current) }
+  try {
+    assert.equal(quoteData.getAcceptedQuotes().some(quote => quote.id === 'OE-2026-00847'), false)
+    current.status = 'Accepté'
+    assert.equal(quoteData.getAcceptedQuotes().find(quote => quote.id === 'OE-2026-00847').amount, 3480)
+    current.payment = 'cash'
+    assert.equal(quoteData.getAcceptedQuotes().find(quote => quote.id === 'OE-2026-00847').amount, 2850)
+    current.status = 'Refusé'
+    assert.equal(quoteData.getAcceptedQuotes().some(quote => quote.id === 'OE-2026-00847'), false)
+  } finally { global.localStorage = previous }
+})
+console.log(`${checks} operations, contact planning, reporting, access, settings, navigation and export checks passed.`)

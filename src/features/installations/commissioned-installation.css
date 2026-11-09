@@ -6,19 +6,14 @@
 .commissionedWaiting { display:inline-flex; width:max-content; padding:6px 10px; border-radius:6px; color:#657695; background:#eef2f6; font-size:13px; font-weight:600; }
 main .commissionedInstallationPage .installationTabs { position:static; margin-bottom:24px; overflow-x:auto; }
 .commissionedInstallationPage .installationTabs button { flex-shrink:0; }
-.commissionedInstallationPage .commissionedCard { padding:0; margin:0; border:1px solid #e8e8e8; border-radius:12px; background:#fff; box-shadow:none; overflow:hidden; }
-.commissionedCardHeading { display:flex; align-items:center; padding:18px 20px; border-bottom:1px solid #edf0f4; }
-.commissionedCardHeading h2 { margin:0; font-size:18px; line-height:1.4; letter-spacing:-.2px; }
 .commissionedMonitoring .tableEmptyState[role=status] { min-height:350px; align-content:center; padding:40px 28px; }
 .commissionedMonitoring .tableEmptyState[role=status]>b { font-size:17px!important; }
 .commissionedMonitoring .tableEmptyState[role=status]>p { max-width:440px; font-size:14px!important; }
-.commissionedSummary dl { display:grid; grid-template-columns:1fr; gap:6px; padding:22px; margin:0; font-size:14px; }
-.commissionedSummary dt { display:flex; gap:8px; align-items:center; color:#7889a3; }
-.commissionedSummary dd { margin:0 0 16px 24px; overflow-wrap:anywhere; font-weight:600; line-height:1.5; }
-.commissionedSummary dd:last-child { margin-bottom:0; }
-.commissionedActions { display:grid; gap:18px; padding:22px; }
+.commissionedActions { display:grid; gap:18px; }
 .commissionedActions a { display:flex; align-items:center; gap:10px; color:#304361; font-size:14px; line-height:1.5; text-decoration:none; }
 .commissionedActions a>svg { flex-shrink:0; }
 .commissionedActions a>svg:last-child { margin-left:auto; }
 .commissionedActions a:hover { color:#ff5a00; }
 .commissionedInstallationPage a:focus-visible,.commissionedInstallationPage button:focus-visible { outline:2px solid #ff5a00; outline-offset:2px; }
+
+.commissionedMonitoring .detailCardBody { padding:0; }

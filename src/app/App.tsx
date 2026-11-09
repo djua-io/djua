@@ -3,10 +3,11 @@ import { BuildingSizingPage, SizingCustomerDetailsPage, SizingProjectTypePage } 
 import { CommissioningPage, InterventionsPage } from '../features/operations'
 import { DjuaApp } from './legacy/DjuaApp'
 import { useWorkspaceProfile } from './WorkspaceShell'
+import { profileCanAccessPath } from './navigation'
 
 function CommissioningRoute() {
   const role = useWorkspaceProfile()
-  return <CommissioningPage canValidate={role === 'admin' || role === 'shop-admin'} />
+  return <CommissioningPage canValidate={profileCanAccessPath(role, '/mise-en-service')} />
 }
 
 /**

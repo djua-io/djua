@@ -1,3 +1,4 @@
+import { commissioningStatus } from './commissioning'
 import type { DashboardRecords } from './dashboard'
 import { installationHasMissingData } from './dashboard'
 import { getInstallationHeader } from './installations'
@@ -19,11 +20,11 @@ export function quoteDateKey(value: string) {
   if (!match || !months.includes(match[2])) return ''
   return `${match[3]}-${String(months.indexOf(match[2]) + 1).padStart(2, '0')}-${match[1].padStart(2, '0')}`
 }
-export function buildReportRows(data: DashboardRecords): ReportRow[] {
+export function buildReportRows(data: DashboardRecords, today: string): ReportRow[] {
   const zones = [...new Set([...data.commissions.map(row => row.zone), ...data.installations.map(row => row.location), 'Lingwala'])].filter(Boolean)
   return [
     ...data.quotes.map(row => ({ id: row.id, module: 'quotes' as const, client: row.client, zone: zones.find(zone => fold(row.address).includes(fold(zone))) || row.city.split(',')[0], status: row.status, technicianId: '', date: quoteDateKey(row.date), detail: row.type, amount: row.amount })),
-    ...data.commissions.map(row => ({ id: row.id, installationId: row.installationId, quoteId: row.quoteId, module: 'commissioning' as const, client: row.client, zone: row.zone, status: row.status, technicianId: row.technicianId, date: row.history[0]?.at.slice(0, 10) || '', detail: `${row.checks.length}/4 contrôles · ${row.kit}`, kit: row.kit, checks: row.checks.length, hasBox: row.hasBox, boxAssociated: !!row.boxId })),
+    ...data.commissions.map(row => ({ id: row.id, installationId: row.installationId, quoteId: row.quoteId, module: 'commissioning' as const, client: row.client, zone: row.zone, status: commissioningStatus(row, today), technicianId: row.technicianId, date: row.history[0]?.at.slice(0, 10) || '', detail: `${row.scheduledDate || 'Date à définir'} · ${row.kit}`, kit: row.kit, checks: row.checks.length, hasBox: row.hasBox, boxAssociated: !!row.boxId })),
     ...data.installations.map(row => ({ id: row.id, module: 'installations' as const, client: row.client, zone: row.location, status: installationHasMissingData(row) ? 'Sans données' : row.global, technicianId: '', date: '', detail: row.last, connection: getInstallationHeader(row.id).connection, missingData: installationHasMissingData(row), productionIssue: !installationHasMissingData(row) && row.production !== 'Normale', consumptionIssue: !installationHasMissingData(row) && row.consumption !== 'Normale', integrityIssue: !installationHasMissingData(row) && row.integrityNeedsCheck })),
     ...data.tickets.map(row => {
       const resolvedAt = row.history.filter(entry => entry.action.startsWith('Statut : Résolu')).map(entry => entry.at).sort().slice(-1)[0]
@@ -58,9 +59,9 @@ export function calculateReportMetrics(rows: ReportRow[]): ReportMetric[] {
     { id: 'quotes-accepted', module: 'quotes', label: 'Devis acceptés', value: count(q, 'Accepté'), unit: 'number', detail: 'Statut actuel des devis de la période' },
     { id: 'quotes-conversion', module: 'quotes', label: 'Taux d’acceptation', value: ratio(count(q, 'Accepté'), count(q, 'Accepté') + count(q, 'Refusé')), unit: 'percent', detail: 'Acceptés / (acceptés + refusés)' },
     { id: 'quotes-value', module: 'quotes', label: 'Valeur des devis', value: q.reduce((sum, row) => sum + (row.amount || 0), 0), unit: 'usd', detail: 'Montants proposés, hors encaissements' },
-    { id: 'commissioning-total', module: 'commissioning', label: 'Dossiers de mise en service', value: c.length, unit: 'number', detail: `${c.filter(row => row.status !== 'Validée').length} ouverts · ${count(c, 'Validée')} validés` },
-    { id: 'commissioning-success', module: 'commissioning', label: 'Mises en service validées', value: ratio(count(c, 'Validée'), c.length), unit: 'percent', detail: 'Validés / dossiers créés sur la période' },
-    { id: 'commissioning-ready', module: 'commissioning', label: 'À valider', value: c.filter(row => ['Installée', 'Mise en service'].includes(row.status)).length, unit: 'number', detail: `${c.filter(row => row.checks === 4).length} dossiers avec checklist complète` },
+    { id: 'commissioning-total', module: 'commissioning', label: 'Dossiers de mise en service', value: c.length, unit: 'number', detail: `${c.filter(row => row.status !== 'Terminée').length} ouverts · ${count(c, 'Terminée')} terminés` },
+    { id: 'commissioning-success', module: 'commissioning', label: 'Mises en service terminées', value: ratio(count(c, 'Terminée'), c.length), unit: 'percent', detail: 'Terminées / dossiers créés sur la période' },
+    { id: 'commissioning-ready', module: 'commissioning', label: 'En retard', value: count(c, 'En retard'), unit: 'number', detail: 'Date prévue dépassée, fin non confirmée' },
     { id: 'commissioning-box', module: 'commissioning', label: 'Box associées', value: ratio(c.filter(row => row.hasBox && row.boxAssociated).length, c.filter(row => row.hasBox).length), unit: 'percent', detail: 'Parmi les dossiers équipés d’une box' },
     { id: 'installations-total', module: 'installations', label: 'Installations suivies', value: p.length, unit: 'number', detail: `${count(p, 'Critique')} critiques · ${count(p, 'Sans données')} sans données` },
     { id: 'installations-recent', module: 'installations', label: 'Données récentes', value: ratio(p.filter(row => !row.missingData).length, p.length), unit: 'percent', detail: 'Dernière mesure ≤ 24 h · instantané actuel' },

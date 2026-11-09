@@ -16,19 +16,19 @@ export function demoCommissions(): CommissioningRecord[] {
   const rows: [string, string, string, string, CommissioningStatus, string, number][] = [
     ['00124', 'Maison Bolingo', 'Gombe', 'Avenue de la Justice', 'À planifier', '', 0],
     ['00123', 'Pharmacie Espoir', 'Gombe', 'Boulevard du 30 Juin', 'Planifiée', 'TECH-01', 1],
-    ['00122', 'Alain Mukendi', 'Ngaliema', 'Quartier Joli Parc', 'En cours', 'TECH-02', 0],
-    ['00121', 'Centre médical Lumière', 'Limete', '12e Rue, Limete', 'Installée', 'TECH-04', -1],
-    ['00120', 'Résidence Mavungu', 'Gombe', 'Avenue du Fleuve', 'Mise en service', 'TECH-01', -2],
-    ['00119', 'Atelier Nzambe', 'Ngaliema', 'Avenue de l’École', 'Validée', 'TECH-02', -3],
-    ['00118', 'École Saint-Paul', 'Kintambo', 'Avenue Kasa-Vubu', 'En attente', 'TECH-03', -1],
+    ['00122', 'Alain Mukendi', 'Ngaliema', 'Quartier Joli Parc', 'Planifiée', 'TECH-02', 0],
+    ['00121', 'Centre médical Lumière', 'Limete', '12e Rue, Limete', 'Planifiée', 'TECH-04', -1],
+    ['00120', 'Résidence Mavungu', 'Gombe', 'Avenue du Fleuve', 'Planifiée', 'TECH-01', -2],
+    ['00119', 'Atelier Nzambe', 'Ngaliema', 'Avenue de l’École', 'Terminée', 'TECH-02', -3],
+    ['00118', 'École Saint-Paul', 'Kintambo', 'Avenue Kasa-Vubu', 'Planifiée', 'TECH-03', -1],
   ]
   return rows.map(([number, client, zone, address, status, technicianId, offset]) => ({
     id: `MES-2026-${number}`, installationId: `INS-${String(Number(number) + 1100).padStart(5, '0')}`, quoteId: `OE-2026-01${number.slice(-3)}`, client,
     phone: '+243 81 000 2400', address: `${address}, ${zone}`, zone, kit: '2,4 kWc · 5 kWh · 3 kVA', status, technicianId,
     scheduledDate: status === 'À planifier' ? '' : operationDate(offset), latitude: status === 'À planifier' ? '' : '-4.3252', longitude: status === 'À planifier' ? '' : '15.3222',
-    hasBox: true, boxId: ['Installée', 'Mise en service', 'Validée'].includes(status) ? `DJB-${Number(number) + 1100}` : '',
-    checks: ['Installée', 'Mise en service', 'Validée'].includes(status) ? ['equipment', 'tests', 'handover', 'record'] : status === 'En cours' ? ['equipment'] : [],
-    note: '', holdReason: status === 'En attente' ? 'Accès au site à confirmer avec le client.' : '', evidence: [],
+    hasBox: true, boxId: status === 'Terminée' ? `DJB-${Number(number) + 1100}` : '',
+    checks: status === 'Terminée' ? ['equipment', 'tests', 'handover', 'record'] : [],
+    note: '', holdReason: '', evidence: [],
     history: [{ at: new Date(operationDate(-4) + 'T09:00:00').toISOString(), author: 'Chris M.', action: 'Dossier créé depuis un devis accepté.' }, { at: new Date(operationDate(Math.min(offset, 0)) + 'T10:00:00').toISOString(), author: 'Équipe terrain', action: `Statut : ${status}.` }],
   }))
 }
