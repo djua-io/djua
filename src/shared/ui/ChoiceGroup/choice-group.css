@@ -1,0 +1,7 @@
+.choiceGroup { display:grid; gap:8px; min-width:0; padding:0; margin:0; border:0; }
+.choiceGroup legend { padding:0; margin-bottom:10px; font-size:14px; color:#304361; font-weight:600; }
+.choiceGroup label.choiceOption { display:flex; flex-direction:row; align-items:center; gap:10px; min-height:44px; padding:10px 12px; margin:0; border:1px solid #dce3eb; border-radius:8px; background:#fff; color:#304361; font-size:14px; line-height:1.4; cursor:pointer; }
+.choiceGroup label.choiceOption:hover { border-color:#ffb081; background:#fffaf6; }
+.choiceGroup label.choiceOption.is-selected { border-color:#ff5a00; background:#fff4ec; }
+.choiceGroup .choiceOption input[type=radio] { flex:0 0 17px; width:17px; height:17px; margin:0; accent-color:#ff5a00; }
+.choiceGroup label.choiceOption:focus-within { outline:2px solid #ff5a00; outline-offset:2px; }

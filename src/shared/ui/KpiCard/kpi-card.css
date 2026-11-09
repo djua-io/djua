@@ -43,7 +43,12 @@
   .kpiGrid--5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @container (max-width: 1180px) {
-  .kpiGrid, .kpiGrid--3, .kpiGrid--5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpiGrid--3, .kpiGrid--5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpiGrid--4 > .kpiCard { grid-template-columns: 40px minmax(0, 1fr) auto; gap:10px; padding:18px 14px; }
+  .kpiGrid--4 .kpiCardIcon { width:40px; height:40px; }
+}
+@container (max-width: 800px) {
+  .kpiGrid--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container (max-width: 520px) {
   .kpiGrid, .kpiGrid--3, .kpiGrid--5 { grid-template-columns: 1fr; }

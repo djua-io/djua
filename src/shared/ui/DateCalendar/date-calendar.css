@@ -1,0 +1,15 @@
+.dateCalendar { min-width:0; padding:12px; border:1px solid #dce4ee; border-radius:9px; background:#fff; color:#26364f; }
+.dateCalendarHeading { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; }
+.dateCalendarHeading h3 { margin:0; font-size:14px; line-height:1.5; text-transform:capitalize; }
+.dateCalendarHeading>div { display:flex; gap:4px; }
+.dateCalendarHeading button { display:grid; place-items:center; width:28px; height:28px; padding:0; border:1px solid #dce4ee; border-radius:6px; background:#fff; color:#536985; }
+.dateCalendarWeekdays,.dateCalendarDays { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:2px; text-align:center; }
+.dateCalendarWeekdays { margin-bottom:6px; color:#7c8ba1; font-size:12px; }
+.dateCalendarDays button { display:grid; place-items:center; width:100%; height:30px; padding:0; border:1px solid transparent; border-radius:5px; color:#26364f; background:transparent; font:inherit; font-size:12px; font-weight:600; }
+.dateCalendar button:hover:not(:disabled) { color:#e85100; background:#fff1e8; }
+.dateCalendarDays button[aria-current=date] { border-color:#ffbf99; }
+.dateCalendarDays button[aria-pressed=true],.dateCalendarDays button[aria-pressed=true]:hover { color:#fff; background:#ff5a00; }
+.dateCalendar button:disabled { color:#c4cbd5; cursor:not-allowed; }
+.dateCalendarSelection { display:flex; align-items:center; gap:7px; margin-top:12px; padding:9px; border:1px solid #f2dfd2; border-radius:6px; color:#8d4a22; background:#fffaf6; font-size:12px; line-height:1.5; }
+.dateCalendarSelection svg { flex-shrink:0; }
+.dateCalendar button:focus-visible { outline:2px solid #ff5a00; outline-offset:1px; }

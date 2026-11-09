@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, NavLink } from 'react-router-dom'
-import { ArrowRight, Check, ChevronDown, CircleHelp, FilePlus2, PanelLeftClose, PanelLeftOpen, UserRound } from 'lucide-react'
-import { Drawer } from '../shared/ui'
+import { ArrowRight, Check, ChevronDown, CircleHelp, FilePlus2, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { Drawer, PersonAvatar } from '../shared/ui'
+import chrisPortrait from '../assets/chris-demo-portrait.png'
 import { browserStorage } from '../shared/lib/browser-storage'
 import { canCreateQuotes, names, profileHome, workspaceNavigation, workspaceProfiles, type WorkspaceProfileId } from './navigation'
 
@@ -87,7 +88,7 @@ export function WorkspaceSidebar({ role, onRoleChange, collapsed, onCollapseChan
       {canCreateQuotes(role) && <Link className="workspaceNewQuote" to="/dimensionnements/nouveau" aria-label="Nouveau devis" title="Nouveau devis" onClick={afterNavigation}><FilePlus2 size={18} /><span className="workspaceSidebarLabel">Nouveau devis</span></Link>}
       <nav id="workspace-navigation" className="workspaceNav" aria-label="Navigation principale">{workspaceNavigation[role].map(({ label, to }) => { const Icon = names[label]; return <NavLink to={to} key={to} aria-label={label} title={label} className={({ isActive }) => isActive ? 'active' : ''} onClick={afterNavigation}><Icon size={19} /><span className="workspaceSidebarLabel">{label}</span></NavLink> })}</nav>
       <div className="workspaceSidebarFooter">
-        <button ref={account} className="workspaceAccountButton" type="button" aria-label="Compte de Chris M." title={`Compte de Chris M. · ${profile.label}`} aria-haspopup="menu" aria-expanded={accountOpen} aria-controls={accountOpen ? 'workspace-account-menu' : undefined} onClick={() => setAccountOpen(previous => !previous)}><span className="workspaceAvatar"><UserRound size={18} /></span><span className="workspaceSidebarLabel"><b>Chris M.</b><small>{profile.label}</small></span><ChevronDown className="workspaceAccountChevron" size={16} /></button>
+        <button ref={account} className="workspaceAccountButton" type="button" aria-label="Compte de Chris M." title={`Compte de Chris M. · ${profile.label}`} aria-haspopup="menu" aria-expanded={accountOpen} aria-controls={accountOpen ? 'workspace-account-menu' : undefined} onClick={() => setAccountOpen(previous => !previous)}><PersonAvatar name="Chris M." src={chrisPortrait} size={32} /><span className="workspaceSidebarLabel"><b>Chris M.</b><small>{profile.label}</small></span><ChevronDown className="workspaceAccountChevron" size={16} /></button>
         <button className="workspaceHelpButton" type="button" aria-label="Besoin d’aide ?" title="Besoin d’aide ?" onClick={() => setHelpOpen(true)}><CircleHelp size={20} /><span className="workspaceSidebarLabel"><b>Besoin d’aide ?</b><small>Consultez les repères Djúa</small></span></button>
       </div>
     </aside>

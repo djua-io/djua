@@ -1,0 +1,25 @@
+main .card.workflowSummary { padding:20px; margin:0; border:1px solid #e8e8e8; border-radius:12px; background:#fff; box-shadow:none; min-width:0; container-type:inline-size; }
+.workflowSummary>.workflowSummaryHeading { position:static; display:flex; align-items:flex-start; justify-content:flex-start; gap:12px; height:auto; padding:0 0 20px; margin:0; background:transparent; border-bottom:1px solid #e8e8e8; }
+.workflowSummaryHeading>i { width:44px; height:44px; display:grid; place-items:center; flex-shrink:0; border-radius:50%; color:#ff5a00; background:#fff1e7; font-style:normal; }
+.workflowSummaryHeading>i.workflowSummaryIcon--success { color:#fff; background:#0aaa61; }
+.workflowSummary h2 { margin:0; color:#1b2b43; font-size:17px; line-height:1.5; }
+.workflowSummaryHeading p { margin:4px 0 0; color:#657695; font-size:14px; line-height:1.6; }
+.workflowSummaryFacts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:18px; }
+.workflowSummaryFacts article { display:flex; align-items:flex-start; gap:12px; min-width:0; padding:16px; border:1px solid #e2e7ee; border-radius:10px; background:#fcfcfc; }
+.workflowSummaryFacts article>i { display:grid; place-items:center; width:34px; height:34px; flex-shrink:0; border-radius:50%; color:#7889a3; background:#edf1f6; font-style:normal; }
+.workflowSummaryFacts article>i.is-complete { background:#0aaa61; color:#fff; }
+.workflowSummaryFacts article>i.is-custom { color:#ff5a00; background:#fff1e7; }
+.workflowSummaryAvatar { display:inline-flex; flex-shrink:0; }
+.workflowSummaryFacts article>div { display:grid; gap:4px; min-width:0; }
+.workflowSummaryFacts small { color:#7889a3; font-size:13px; line-height:1.5; }
+.workflowSummaryFacts b { color:#1b2b43; font-size:14px; line-height:1.5; overflow-wrap:anywhere; }
+.workflowSummaryFacts p { margin:0; color:#657695; font-size:12px; line-height:1.6; overflow-wrap:anywhere; }
+.workflowSummaryNext { display:flex; align-items:flex-start; gap:12px; padding:18px; margin-top:18px; border:1px solid #ffd7bd; border-radius:10px; background:#fffaf6; }
+.workflowSummaryNext>i { width:34px; height:34px; flex-shrink:0; display:grid; place-items:center; background:#fff0e7; border-radius:50%; color:#ff5a00; }
+.workflowSummaryNext>div { min-width:0; }
+.workflowSummaryNext>div>p { margin:6px 0 14px; color:#657695; font-size:14px; line-height:1.6; }
+.workflowSummaryActions { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+.workflowSummaryActions>label,.workflowSummaryActions>p { flex-basis:100%; }
+@container(max-width:520px) { .workflowSummaryFacts { grid-template-columns:minmax(0,1fr); } .workflowSummaryActions { align-items:stretch; flex-direction:column; } .workflowSummaryActions>.button { width:100%; } }
+
+.workflowSummaryHeading>i.workflowSummaryIcon--warning { color:#b45309; background:#fff1d6; }

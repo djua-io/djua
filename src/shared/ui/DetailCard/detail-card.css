@@ -1,0 +1,21 @@
+main .card.detailCard { padding:0; margin:0; min-width:0; border:1px solid #e8e8e8; border-radius:12px; background:#fff; box-shadow:none; overflow:hidden; color:#1b2b43; }
+.detailCard>.detailCardHeading { position:static; top:auto; z-index:auto; height:auto; min-height:0; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px 20px; background:transparent; border-bottom:1px solid #edf0f4; }
+.detailCard>.detailCardHeading h2 { margin:0; font-size:18px; font-weight:650; line-height:1.4; letter-spacing:-.2px; }
+.detailCardHeading>span { font-size:13px; color:#657695; }
+.detailCard>.detailCardBody { display:grid; gap:20px; padding:20px; min-width:0; font-size:14px; line-height:1.6; }
+.detailCardBody>p { margin:0; }
+.detailCardBody>.button { justify-self:start; }
+.detailFacts { display:grid; grid-template-columns:minmax(100px,.9fr) minmax(0,1.1fr); column-gap:14px; row-gap:14px; padding:0; margin:0; font-size:14px; }
+.detailFacts dt { display:flex; align-items:center; gap:8px; color:#7889a3; font-weight:400; }
+.detailFacts dt svg { flex-shrink:0; }
+.detailFacts dd { margin:0; text-align:right; font-weight:600; overflow-wrap:anywhere; }
+.detailFacts dd small { display:block; color:#7889a3; font-size:13px; font-weight:400; }
+.detailFacts a { color:#255b96; text-decoration:none; }
+.detailCard .detailCardNote { margin:0; font-size:13px; color:#7889a3; line-height:1.6; }
+.detailCard .detailCardTotal { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; border-top:1px solid #edf0f4; padding-top:16px; }
+.detailCardTotal strong { color:#ff5a00; font-size:24px; line-height:1.3; }
+.detailPerson { display:flex; align-items:center; gap:12px; min-width:0; }
+.detailPerson>div { min-width:0; }
+.detailPerson b { display:block; font-size:15px; overflow-wrap:anywhere; }
+.detailPerson small { display:block; color:#7889a3; font-size:13px; margin-top:3px; }
+@media(max-width:520px) { .detailCard>.detailCardHeading { padding:16px 18px; } .detailCard>.detailCardBody { padding:18px; } }

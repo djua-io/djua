@@ -1,0 +1,29 @@
+.schedulePanelFrame { container-type:inline-size; min-width:0; }
+.schedulePanel { display:grid; grid-template-columns:minmax(240px,.78fr) minmax(0,1.4fr); gap:24px; padding:20px; border:1px solid #e8e8e8; border-radius:12px; background:#fff; color:#263650; }
+.schedulePanel .schedulePlan { display:grid; align-content:start; gap:16px; min-width:0; padding-right:24px; border-right:1px solid #e8e8e8; }
+.schedulePanel h2 { margin:0; font-size:18px; line-height:1.4; letter-spacing:-.2px; }
+.schedulePanel .schedulePlan>p { margin:0; font-size:14px; line-height:1.6; color:#657695; }
+.schedulePanel fieldset { display:grid; gap:12px; padding:0; margin:0; border:0; min-width:0; }
+.schedulePanel .scheduleDates legend { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.schedulePanel label { display:flex; position:static; flex-direction:row; align-items:center; gap:9px; margin:0; color:#304361; font-size:14px!important; line-height:1.5; font-weight:400; }
+.schedulePanel input[type=radio] { flex:0 0 17px; width:17px; height:17px; margin:0; accent-color:#ff5a00; }
+.schedulePanel input:not([type=radio]),.schedulePanel select,.schedulePanel textarea { min-width:0; width:100%; padding:10px 12px; min-height:42px; font:inherit; font-size:14px!important; line-height:1.5; color:#304361; border:1px solid #dce3eb; border-radius:7px; background:#fff; }
+.schedulePanel .scheduleNote,.schedulePanel .scheduleField { flex-direction:column; align-items:stretch; gap:8px; }
+.schedulePanel .schedulePlan>.button { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:42px; padding:10px 14px; font-size:14px; }
+.schedulePanel .scheduleContext { display:grid; align-content:start; gap:20px; min-width:0; }
+.scheduleContextTitle { display:flex; align-items:flex-start; gap:14px; }
+.scheduleContextTitle>i { display:grid; place-items:center; flex:0 0 44px; width:44px; height:44px; color:#ff5a00; background:#fff0e6; border-radius:50%; }
+.scheduleContextTitle p { margin:6px 0 0; font-size:14px; color:#657695; line-height:1.6; }
+.scheduleCallout { display:grid; gap:8px; padding:14px; border:1px solid #ffdbc4; border-radius:8px; background:#fffaf6; font-size:14px; color:#536985; line-height:1.6; overflow-wrap:anywhere; }
+.scheduleCallout p { margin:0; color:inherit; font-size:14px; }
+.scheduleActions { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+.scheduleActions .button { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:10px 12px; min-height:40px; font-size:14px; text-decoration:none; }
+.scheduleActions .scheduleWhatsApp { color:#fff; background:#00a759; border:1px solid #00a759; }
+.clientContactBlock { display:grid; gap:18px; min-width:0; }
+.clientContactMissing { width:100%; color:#657695; font-size:14px; }
+.scheduleChannels legend { font-size:14px; margin-bottom:10px; color:#304361; }
+.schedulePanel .scheduleChannels { display:flex; flex-wrap:wrap; gap:12px; }
+.schedulePanel .schedulePlan>.scheduleError { color:#b2213a; }
+.scheduleNotice { margin:0; padding:12px 14px; border:1px solid #cceedd; border-radius:8px; background:#effbf5; color:#137e52; font-size:14px; line-height:1.6; }
+.schedulePanel :is(input,textarea,select,button,a):focus-visible { outline:2px solid #ff5a00; outline-offset:2px; }
+@container(max-width:620px) { .schedulePanel { grid-template-columns:minmax(0,1fr); } .schedulePanel .schedulePlan { padding:0 0 22px; border-right:0; border-bottom:1px solid #e8e8e8; } }

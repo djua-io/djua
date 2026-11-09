@@ -17,7 +17,6 @@
 .workspaceShell .workspaceNav a.active:before { display:none; }
 .workspaceSidebarFooter { display:grid; gap:10px; padding-top:18px; margin-top:auto; flex-shrink:0; }
 .workspaceAccountButton { display:grid; grid-template-columns:32px minmax(0,1fr) 16px; align-items:center; gap:9px; width:100%; min-height:60px; padding:10px; border:1px solid #e1e5eb; border-radius:10px; background:#fff; color:#243650; text-align:left; }
-.workspaceAvatar { display:grid; place-items:center; width:32px; height:32px; flex-shrink:0; border-radius:50%; background:linear-gradient(135deg,#f8d9c7,#c58d67); color:#6c3b22; }
 .workspaceSidebarFooter b { display:block; font-size:13px; line-height:1.4; }
 .workspaceSidebarFooter small { display:block; color:#7888a1; font-size:12px; line-height:1.45; margin-top:3px; font-weight:400; }
 .workspaceHelpButton { display:flex; align-items:flex-start; gap:10px; width:100%; min-height:52px; padding:10px; background:#fff; border:0; border-radius:8px; color:#64728b; text-align:left; }
