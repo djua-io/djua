@@ -1,0 +1,4 @@
+.quoteDetailPage .quoteDetailWorkspace { grid-template-columns:minmax(0,1fr) 340px; gap:24px; }
+.quoteDetailPage .quoteDetailRail { grid-template-columns:1fr; gap:24px; margin-top:0; }
+.quoteDetailRail .detailCard .button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:42px; padding:10px 14px; font-size:14px; text-decoration:none; }
+@media(max-width:1080px) { .quoteDetailPage .quoteDetailWorkspace { grid-template-columns:minmax(0,1fr); } }

@@ -1,0 +1,22 @@
+.quoteDocumentCard .detailCardBody { gap:0; padding:0; }
+.quoteDocumentMeta { display:flex; flex-wrap:wrap; justify-content:space-between; gap:20px; padding:20px; }
+.quoteDocumentMeta>span { display:flex; align-items:center; gap:10px; color:#657695; }
+.quoteDocumentMeta b { display:block; color:#1b2b43; font-size:14px; }
+.quoteDocumentMeta small { display:block; font-size:13px; color:#7889a3; }
+.quoteDocumentTableScroll { min-width:0; overflow-x:auto; }
+.quoteDocumentCard .quoteDocumentTable { width:100%; min-width:650px; border-collapse:collapse; margin:0; font-size:14px; line-height:1.5; }
+.quoteDocumentTable th,.quoteDocumentTable td { padding:16px; border-top:1px solid #edf0f4; text-align:left; vertical-align:middle; }
+.quoteDocumentTable thead th { background:#fafbfc; color:#657695; font-size:13px; }
+.quoteDocumentTable th:nth-child(n+3),.quoteDocumentTable td:nth-child(n+3) { text-align:right; white-space:nowrap; }
+.quoteDocumentTable th:nth-child(3),.quoteDocumentTable td:nth-child(3) { text-align:center; }
+.quoteDocumentTable td:nth-child(2) { color:#657695; font-size:13px; min-width:150px; }
+.quoteDocumentItem { display:flex; align-items:center; gap:12px; min-width:200px; }
+.quoteDocumentItem img { width:46px; height:46px; object-fit:contain; flex-shrink:0; }
+.quoteDocumentItem small { display:block; margin-top:4px; color:#7889a3; font-size:12px; }
+.quoteDocumentTable tfoot th { text-align:right; font-size:14px; }
+.quoteDocumentCard .quoteDocumentTable tfoot td { color:#ff5a00; font-size:22px; font-weight:700; white-space:nowrap; text-align:right; }
+.quoteDocumentPayment { display:flex; justify-content:space-between; flex-wrap:wrap; gap:16px; padding:20px; border-top:1px solid #edf0f4; }
+.quoteDocumentPayment small { display:block; color:#7889a3; font-size:13px; }
+.quoteDocumentPayment>span:last-child { text-align:right; color:#657695; }
+.quoteDocumentPayment strong { display:block; color:#ff5a00; font-size:24px; }
+.quoteDocumentCard .tableEmptyState { min-height:300px; align-content:center; padding:40px 24px; }

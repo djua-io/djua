@@ -27,6 +27,7 @@ export function QuoteListPage({quote,readOnly}:QuoteListPageProps){
     {id:'OE-2026-00838',date:'22 août 2026',client:'Clinique Bondeko',type:'Entreprise',amount:6300,payment:'24 mois',monthly:'263 $/mois',status:'Finalisé',action:'Envoyer au client',actionCopy:'',tone:''},
     {id:'OE-2026-00833',date:'21 août 2026',client:'Patrick Mbuyi',type:'Particulier',amount:5600,payment:'Comptant',monthly:'',status:'Refusé',action:'Archiver le devis',actionCopy:'Refus confirmé le 21 août',tone:''},
     {id:'OE-2026-00824',date:'18 août 2026',client:'École Horizon',type:'Établissement',amount:3900,payment:'24 mois',monthly:'163 $/mois',status:'Expiré',action:'Renouveler le devis',actionCopy:'Validité expirée le 18 août',tone:''}
+    ,...Object.values(quoteRecords).filter(item=>item.id.startsWith('OE-2026-011')).map(item=>({...item,monthly:item.monthly||'',type:item.type==='Maison individuelle'?'Particulier':'Entreprise'}))
   ].map(item=>({...item,type:item.type==='Particulier'?'Particulier':'Entreprise',phone:quoteRecords[item.id].phone}));
   const filterStatus=activeFilter;
   const visibleQuotes=quotes.filter(item=>`${item.id} ${item.client} ${item.phone} ${item.type}`.toLowerCase().includes(search.toLowerCase())&&(filterStatus==='Tous'||item.status===filterStatus)&&(clientType==='Tous'||item.type===clientType));
