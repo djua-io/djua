@@ -1,3 +1,5 @@
+import { SettingsPreferencesProvider } from '../features/settings/preferences'
+import { NotificationCenter } from '../features/notifications/NotificationCenter'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Bell, Search } from 'lucide-react'
@@ -21,11 +23,11 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!profileCanAccessPath(role, pathname)) navigate(profileHome(role), { replace: true })
   }, [role, navigate, pathname])
-  return <WorkspaceProfileContext.Provider value={role}><div className="shell workspaceShell" data-sidebar={collapsed ? 'collapsed' : 'expanded'}>
+  return <WorkspaceProfileContext.Provider value={role}><SettingsPreferencesProvider role={role}><div className="shell workspaceShell" data-sidebar={collapsed ? 'collapsed' : 'expanded'}>
     <WorkspaceSidebar role={role} onRoleChange={setRole} collapsed={collapsed} onCollapseChange={setCollapsed} />
     <main><header className={'quotesHeader ' + (recommendation ? 'recommendationHeader' : '')}>
       {installationDetail ? <button className="plain installationBackHeader" onClick={() => navigate('/installations')}><ArrowLeft size={19} /><span>Retour au parc</span></button> : productPage ? <button className="plain installationBackHeader" onClick={() => navigate('/produits')}><ArrowLeft size={19} /><span>Retour au catalogue</span></button> : back ? <button className="plain installationBackHeader" aria-label={back.label} onClick={() => navigate(back.to)}><ArrowLeft size={19} /><span>{back.label}</span></button> : null}
-      <span className="spacer" /><label className="globalSearch"><Search size={17} /><input placeholder="Rechercher un client, un devis…" /><kbd>⌘ K</kbd></label><button className="headerBell" aria-label="Notifications"><Bell size={19} /><i /></button>
+      <span className="spacer" /><label className="globalSearch"><Search size={17} /><input placeholder="Rechercher un client, un devis…" /><kbd>⌘ K</kbd></label><NotificationCenter role={role} />
     </header>{children}</main>
-  </div></WorkspaceProfileContext.Provider>
+  </div></SettingsPreferencesProvider></WorkspaceProfileContext.Provider>
 }

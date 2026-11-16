@@ -25,6 +25,6 @@ export const canCreateQuotes = (profileId: WorkspaceProfileId) => profileId === 
 export function profileCanAccessPath(profileId: WorkspaceProfileId, pathname: string) {
   if (profileId === 'admin' && (pathname === '/' || pathname.startsWith('/dashboard'))) return false
   if (profileId === 'technician' && ((pathname === '/dimensionnements' || pathname.startsWith('/dimensionnements/')) || /^\/devis\/[^/]+\/(?:edit|preview|share)$/.test(pathname))) return false
-  if ((profileId === 'sales' || profileId === 'technician') && (pathname.startsWith('/produits') || pathname.startsWith('/parametres'))) return false
+  if ((profileId === 'sales' || profileId === 'technician') && (pathname.startsWith('/produits'))) return false
   return true
 }

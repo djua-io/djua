@@ -1,13 +1,14 @@
+import { readWorkspaceSettings } from '../settings/data'
 import { ArrowRight, CalendarClock, Check, ClockAlert, MapPin, Pencil, UserRound, Wrench } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { commissioningDelayDays, commissioningStatus, normalizeCommissioningRecord, type CommissioningRecord } from '../../domain/commissioning'
 import { Button, PersonAvatar, WorkflowSummary } from '../../shared/ui'
 import { formatOperationDate } from './operations-data'
-import { technicianName } from './field-team'
+import { fieldTeam, technicianName } from './field-team'
 import fieldTeamPortrait from '../../assets/field-team-demo.png'
 
 export function CommissioningFollowup({ record, today, canValidate, onEdit, onAdvance }: { record: CommissioningRecord; today: string; canValidate: boolean; onEdit: () => void; onAdvance: () => void }) {
-  const status = commissioningStatus(record, today)
+  const status = commissioningStatus(record, today, readWorkspaceSettings().commissioning.graceDays)
   const { workflow } = normalizeCommissioningRecord(record)
   const late = status === 'En retard', done = status === 'Terminée', toPlan = status === 'À planifier'
   const days = commissioningDelayDays(record, today)
@@ -17,7 +18,7 @@ export function CommissioningFollowup({ record, today, canValidate, onEdit, onAd
     iconTone={late ? 'warning' : toPlan ? 'accent' : 'success'} icon={late ? <ClockAlert size={23} /> : <Check size={23} />}
     items={[
       { label: late ? 'Rendez-vous dépassé' : 'Rendez-vous prévu', value: formatOperationDate(record.scheduledDate), detail: workflow.timeSlot || 'Créneau non renseigné', icon: <CalendarClock size={17} />, complete: Boolean(record.scheduledDate && workflow.timeSlot), showStatusIcon: false },
-      { label: 'Installateur affecté', value: technicianName(record.technicianId), detail: 'Responsable du passage sur site', icon: <Wrench size={17} />, complete: Boolean(record.technicianId), avatar: <PersonAvatar key={record.technicianId} name={record.technicianId ? technicianName(record.technicianId) : ''} src={record.technicianId ? fieldTeamPortrait : undefined} /> },
+      { label: 'Installateur affecté', value: technicianName(record.technicianId), detail: 'Responsable du passage sur site', icon: <Wrench size={17} />, complete: Boolean(record.technicianId), avatar: <PersonAvatar key={record.technicianId} name={record.technicianId ? technicianName(record.technicianId) : ''} src={record.technicianId ? fieldTeam.find(t=>t.id===record.technicianId)?.photo || fieldTeamPortrait : undefined} /> },
       { label: 'Client', value: record.client, detail: record.phone || 'Téléphone non renseigné', icon: <UserRound size={17} />, complete: Boolean(record.client), showStatusIcon: false },
       { label: 'Site d’installation', value: record.zone, detail: record.address || 'Adresse non renseignée', icon: <MapPin size={17} />, complete: Boolean(record.address), showStatusIcon: false },
     ]}

@@ -1,6 +1,6 @@
 import type { ReportPrincipal, ReportRole } from '../../domain/report-access'
 import type { ReportRow } from '../../domain/reports'
-import { shopDirectory } from '../settings'
+import { shopDirectory } from '../settings/directory'
 
 export function demoReportPrincipal(role: ReportRole): ReportPrincipal {
   return { role, organizationId: 'orange-cd', userId: 'USER-CHRIS', shopIds: role === 'technician' ? ['shop-gombe', 'shop-limete', 'shop-matete'] : ['shop-gombe'], technicianId: role === 'technician' ? 'TECH-02' : undefined }
@@ -18,7 +18,7 @@ const ownership: Record<string, [string, string]> = {
 export function attachDemoReportOwnership(rows: ReportRow[]): ReportRow[] {
   return rows.map(row => {
     const assignment = (row.quoteId && ownership[row.quoteId]) || (row.installationId && ownership[row.installationId]) || ownership[row.id]
-    const shop = assignment && shopDirectory.find(item => item.id === assignment[0])
-    return { ...row, organizationId: 'orange-cd', shopId: shop?.id, shopName: shop?.name, city: shop?.city, province: shop?.province, salesRepresentativeId: assignment?.[1] }
+    const shop = shopDirectory.find(item => item.id === (row.shopId || assignment?.[0]))
+    return { ...row, organizationId: 'orange-cd', shopId: shop?.id, shopName: shop?.name, city: shop?.city, province: shop?.province, salesRepresentativeId: row.salesRepresentativeId || assignment?.[1] }
   })
 }

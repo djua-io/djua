@@ -12,7 +12,7 @@ const shiftMonth = (value: string, offset: number) => {
 }
 
 /** Single-date version of the park calendar: French weekdays and orange selection. */
-export function DateCalendar({ value, min, onChange }: { value: string; min: string; onChange: (date: string) => void }) {
+export function DateCalendar({ value, min, onChange, isDateDisabled }: { value: string; min: string; onChange: (date: string) => void; isDateDisabled?: (date: string) => boolean }) {
   const id = useId()
   const [month, setMonth] = useState(() => monthKey(value && value >= min ? value : min))
   const root = useRef<HTMLDivElement>(null)
@@ -20,14 +20,14 @@ export function DateCalendar({ value, min, onChange }: { value: string; min: str
   const padding = (first.getUTCDay() + 6) % 7
   const count = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate()
   const dates = Array.from({ length: count }, (_, day) => scheduleDateOffset(month, day))
-  const focusDate = dates.includes(value) && value >= min ? value : dates.find(date => date >= min)
+  const focusDate = dates.includes(value) && value >= min && !isDateDisabled?.(value) ? value : dates.find(date => date >= min && !isDateDisabled?.(date))
   const moveFocus = (event: KeyboardEvent<HTMLButtonElement>, date: string) => {
     const weekday = (new Date(date + 'T12:00:00Z').getUTCDay() + 6) % 7
     const offsets: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7, Home: -weekday, End: 6 - weekday }
     if (!(event.key in offsets)) return
     event.preventDefault()
     const target = scheduleDateOffset(date, offsets[event.key])
-    if (target < min) return
+    if (target < min || isDateDisabled?.(target)) return
     setMonth(monthKey(target))
     requestAnimationFrame(() => root.current?.querySelector<HTMLButtonElement>('[data-date="' + target + '"]')?.focus())
   }
@@ -38,7 +38,7 @@ export function DateCalendar({ value, min, onChange }: { value: string; min: str
     </div></div>
     <div role="group" aria-labelledby={id}>
       <div className="dateCalendarWeekdays" aria-hidden="true">{['L','M','M','J','V','S','D'].map((day, index) => <span key={index}>{day}</span>)}</div>
-      <div className="dateCalendarDays">{Array.from({ length: padding }, (_, index) => <span key={'blank-' + index} />)}{dates.map(date => <button type="button" key={date} data-date={date} aria-label={dayLabel(date)} aria-pressed={value === date} aria-current={date === min ? 'date' : undefined} disabled={date < min} tabIndex={date === focusDate ? 0 : -1} onKeyDown={event => moveFocus(event, date)} onClick={() => onChange(date)}>{Number(date.slice(-2))}</button>)}</div>
+      <div className="dateCalendarDays">{Array.from({ length: padding }, (_, index) => <span key={'blank-' + index} />)}{dates.map(date => <button type="button" key={date} data-date={date} aria-label={dayLabel(date)} aria-pressed={value === date} aria-current={date === min ? 'date' : undefined} disabled={date < min || isDateDisabled?.(date)} tabIndex={date === focusDate ? 0 : -1} onKeyDown={event => moveFocus(event, date)} onClick={() => onChange(date)}>{Number(date.slice(-2))}</button>)}</div>
     </div>
     <div className="dateCalendarSelection" aria-live="polite"><CalendarDays size={16} /><span>{value ? dayLabel(value) : 'Sélectionnez une date'}</span></div>
   </div>

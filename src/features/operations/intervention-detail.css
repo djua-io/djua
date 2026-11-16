@@ -1,0 +1,42 @@
+.interventionDetailPage { container-type:inline-size; max-width:1600px; margin-inline:auto; color:#1b2b43; font-size:15px; line-height:1.6; }
+.interventionDetailPage * { box-sizing:border-box; }
+.interventionBack { display:inline-flex; align-items:center; gap:8px; border:0; padding:0; margin:0 0 20px; background:transparent; color:#657695; font-size:14px; }
+.interventionHeading { display:flex; align-items:start; justify-content:space-between; flex-wrap:wrap; gap:20px; margin-bottom:22px; }
+.interventionHeading>div:first-child { min-width:0; }
+.interventionHeading>div:first-child>div { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
+.interventionHeading h1 { margin:0; font-size:30px; line-height:1.3; letter-spacing:-.7px; overflow-wrap:anywhere; }
+.interventionHeading p { color:#657695; margin:8px 0 0; font-size:15px; }
+.interventionActions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.interventionDetailPage .button { display:inline-flex; justify-content:center; align-items:center; gap:8px; min-height:42px; padding:10px 14px; font-size:14px; white-space:normal; text-decoration:none; }
+.interventionDetailPage .button svg { flex-shrink:0; }
+.interventionDetailPage .filterTabs { margin-bottom:22px; }
+.interventionFields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+.interventionDetailPage label { position:static; display:flex; flex-direction:column; gap:8px; margin:0; min-width:0; color:#304361; font-size:14px; }
+.interventionDetailPage input:not([type=checkbox]),.interventionDetailPage select,.interventionDetailPage textarea { display:block; width:100%; min-width:0; min-height:44px; padding:10px 12px; border:1px solid #dce3eb; border-radius:8px; background:#fff; color:#253a58; font:inherit; font-size:14px; line-height:1.5; }
+.interventionDetailPage textarea { resize:vertical; }
+.interventionDetailPage input:disabled,.interventionDetailPage select:disabled,.interventionDetailPage textarea:disabled { background:#f8fafb; color:#657695; }
+.interventionDetailPage .interventionCheck { flex-direction:row; align-items:flex-start; gap:12px; }
+.interventionCheck input { position:static; flex:0 0 19px; width:19px; height:19px; margin:3px 0 0; accent-color:#ff5a00; }
+.interventionProblem { margin:0; font-size:20px; line-height:1.5; }
+.interventionDetailPage .opsHypothesis { margin:0; }
+.interventionDetailPage .opsHypothesis b,.interventionDetailPage .opsContextCard b { font-size:14px; }
+.interventionDetailPage .opsHypothesis p,.interventionDetailPage .opsContextCard span { font-size:14px; line-height:1.6; }
+.interventionInstallationLink { display:inline-flex; align-items:center; gap:8px; color:#255b96; font-weight:650; text-decoration:none; }
+.interventionAddress { display:flex; align-items:flex-start; gap:10px; color:#657695; }
+.interventionAddress svg { flex-shrink:0; margin-top:3px; }
+.interventionAddress small { display:block; margin-top:5px; }
+.interventionDetailPage .clientContactBlock h2 { margin:0; font-size:16px; }
+.interventionDetailPage .scheduleContextTitle { gap:10px; }
+.interventionDetailPage .scheduleActions .button { padding:8px 10px; font-size:13px; }
+.interventionNotice { display:flex; align-items:flex-start; gap:10px; padding:16px 20px; margin:18px 0; background:#effbf5; border:1px solid #cceedd; border-radius:10px; color:#137e52; }
+.interventionNotice svg { flex-shrink:0; margin-top:3px; }
+.interventionNotice--error { background:#fff2f5; border-color:#f4ced5; color:#b2213a; }
+.interventionUnsaved { color:#a56200; font-size:14px; }
+.interventionSaveBar { display:flex; justify-content:flex-end; flex-wrap:wrap; align-items:center; gap:12px; margin-top:24px; padding-top:20px; border-top:1px solid #e8e8e8; }
+.interventionSaveBar p { flex:1; margin:0; color:#657695; font-size:14px; }
+.interventionDetailPage .opsHistory b { font-size:14px; }
+.interventionDetailPage .opsHistory small { font-size:13px; }
+.interventionDetailPage .opsFormSection { margin:0; padding:0; border:0; }
+.interventionDetailPage .opsFormSection>h3 { display:none; }
+.interventionDetailPage :is(button,a,input,select,textarea):focus-visible { outline:2px solid #ff5a00; outline-offset:2px; }
+@container(max-width:500px) { .interventionHeading h1 { font-size:25px; } .interventionFields { grid-template-columns:minmax(0,1fr); } .interventionActions { width:100%; } .interventionSaveBar { align-items:stretch; } .interventionSaveBar p { flex-basis:100%; } }

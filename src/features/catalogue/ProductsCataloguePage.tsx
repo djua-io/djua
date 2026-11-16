@@ -1,3 +1,4 @@
+import { CatalogueImport } from './CatalogueImport'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import * as I from 'lucide-react'
@@ -29,7 +30,7 @@ export function ProductsCataloguePage(){
   const duplicateProduct=(target:CatalogueProduct)=>{const duplicate={...target,name:`${target.name} — copie`};setProducts(current=>[...current,duplicate]);setEnabled(current=>({...current,[products.length]:Boolean(enabled[products.indexOf(target)])}));setOpenAction(null)}
   const removeProduct=(target:CatalogueProduct)=>{if(!window.confirm(`Supprimer « ${target.name} » du catalogue ?`))return;setProducts(current=>current.filter(product=>product!==target));setOpenAction(null)}
   return <section className="workspacePage cataloguePage">
-    <header className="workspaceHeading catalogueHead"><div><h1>Catalogue de produits</h1><p>Gérez les équipements utilisés par Djúa pour construire les recommandations.</p></div><div><button className="catalogueImport"><I.Upload size={17}/>Importer (CSV)</button><button type="button" className="catalogueAdd" onClick={()=>navigate('/produits/nouveau')}><I.Plus size={18}/>Ajouter un produit</button></div></header>
+    <header className="workspaceHeading catalogueHead"><div><h1>Catalogue de produits</h1><p>Gérez les équipements utilisés par Djúa pour construire les recommandations.</p></div><div><CatalogueImport onImported={()=>{const next=getCatalogueProducts();setProducts(next);setEnabled(Object.fromEntries(next.map((p,index)=>[index,p.used])))}}/><button type="button" className="catalogueAdd" onClick={()=>navigate('/produits/nouveau')}><I.Plus size={18}/>Ajouter un produit</button></div></header>
     <div className="catalogueLayout">
       <div className="catalogueMain">
         

@@ -7,7 +7,8 @@ import { browserStorage } from '../../shared/lib/browser-storage'
 import { fieldTeam } from '../operations'
 import { readReportRows } from './reports-data'
 import { authorizeReportRows, authorizedReportShops, emptyReportTerritory, filterReportTerritory, reportPermissions, type ReportRole, type ReportTerritoryFilters } from '../../domain/report-access'
-import { shopDirectory } from '../settings'
+import {readWorkspaceSettings} from '../settings/data'
+import {shopDirectory} from '../settings/directory'
 import { demoReportPrincipal } from './report-directory'
 import { ReportScope, ReportTerritoryComparison } from './ReportScope'
 import './reports.css'
@@ -21,7 +22,7 @@ const number = (value: number) => value.toLocaleString('fr-FR', { maximumFractio
 const metricValue = (metric: ReportMetric) => metric.value === null ? 'Non mesuré' : number(metric.value) + ({ number: '', percent: ' %', usd: ' $', hours: ' h' }[metric.unit])
 const dateLabel = (value: string) => value ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value + 'T12:00:00')) : 'Instantané actuel'
 const owner = (id: string) => fieldTeam.find(person => person.id === id)?.name || (id ? 'Responsable inconnu' : 'Non affecté')
-const recordRoute = (row: ReportRow) => row.module === 'commissioning' ? `/mise-en-service?dossier=${encodeURIComponent(row.id)}` : row.module === 'interventions' ? `/interventions?ticket=${encodeURIComponent(row.id)}` : `${moduleUI[row.module].route}/${row.id}`
+const recordRoute = (row: ReportRow) => row.module === 'commissioning' ? `/mise-en-service?dossier=${encodeURIComponent(row.id)}` : row.module === 'interventions' ? `/interventions?ticket=${encodeURIComponent(row.id)}` : `${moduleUI[row.module].route}/${encodeURIComponent(row.id)}`
 type ReportTab = 'overview' | ReportModule | 'custom'
 type Template = { name: string; modules: ReportModule[]; metricIds: string[] }
 const templateKey = 'djua-report-templates-v1'
@@ -30,7 +31,7 @@ function Metrics({ metrics }: { metrics: ReportMetric[] }) {
   return <KpiGrid label="Indicateurs du rapport">{metrics.map(metric => <KpiCard key={metric.id} icon={moduleUI[metric.module].icon} tone={moduleUI[metric.module].tone} label={metric.label} value={metricValue(metric)} description={metric.detail} />)}</KpiGrid>
 }
 function Breakdown({ title, description, rows, group = 'status' }: { title: string; description: string; rows: ReportRow[]; group?: 'status' | 'zone' | 'priority' | 'category' }) {
-  const [view, setView] = useState<ChartView>('bar')
+  const [view, setView] = useState<ChartView>(() => readWorkspaceSettings().reports.chart === 'pie' ? 'pie' : 'bar')
   const Chart = view === 'pie' ? DonutChart : BarChart
   const data = reportBreakdown(rows, group)
   const categoryNames: Record<string, string> = { production: 'Production', consumption: 'Consommation', integrity: 'Intégrité du kit', communication: 'Communication' }
@@ -47,8 +48,8 @@ function Breakdown({ title, description, rows, group = 'status' }: { title: stri
   return <Card className="analyticsCard"><header className="analyticsCardHeading"><div><h2>{title}</h2><p>{description}</p></div><ChartViewSwitch value={view} onChange={setView} label={title} /></header>{data.length ? <Chart label={title} totalLabel={noun} items={data.map(item => ({ label: categoryNames[item.label] || item.label, value: item.count, color: colors[item.label] || palette[[...item.label].reduce((sum, character) => sum + character.charCodeAt(0), 0) % palette.length] }))} /> : <p className="analyticsNoData">Aucune donnée dans ce périmètre.</p>}</Card>
 }
 function ActivityChart({ rows }: { rows: ReportRow[] }) {
-  const [view, setView] = useState<ChartView>('bar')
-  const [granularity, setGranularity] = useState<'day' | 'week' | 'month'>('month')
+  const [view, setView] = useState<ChartView>(() => readWorkspaceSettings().reports.chart === 'pie' ? 'pie' : 'bar')
+  const [granularity, setGranularity] = useState<'day' | 'week' | 'month'>(() => readWorkspaceSettings().reports.granularity as 'day'|'week'|'month')
   const all = reportTimeline(rows, granularity), data = all.slice(-12)
   const series = modules.filter(module => module !== 'installations' && rows.some(row => row.module === module))
   const max = Math.max(1, ...data.flatMap(item => series.map(module => item.counts[module])))
@@ -76,11 +77,11 @@ export function ReportsPage({ role }: { role: ReportRole }) {
   const refresh = useCallback(() => setSource(readReportRows(principal)), [principal])
   useEffect(() => { const timer = window.setInterval(refresh, 60000); window.addEventListener('focus', refresh); window.addEventListener('storage', refresh); return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh); window.removeEventListener('storage', refresh) } }, [refresh])
   const [tab, setTab] = useState<ReportTab>('overview')
-  const [filters, setFilters] = useState<ReportFilters>(emptyReportFilters)
+  const [filters, setFilters] = useState<ReportFilters>(() => { const period = readWorkspaceSettings().reports.period; if (period === 'all') return emptyReportFilters; const end = new Date(), start = new Date(end); if (period === 'year') start.setMonth(0,1); else start.setDate(start.getDate() - (period === '30' ? 29 : 89)); return { ...emptyReportFilters, start: start.toLocaleDateString('en-CA'), end: end.toLocaleDateString('en-CA') } })
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const [period, setPeriod] = useState('all')
+  const [period, setPeriod] = useState(() => readWorkspaceSettings().reports.period)
   const [page, setPage] = useState(1)
-  const [exportMode, setExportMode] = useState('summary')
+  const [exportMode, setExportMode] = useState(() => readWorkspaceSettings().reports.exportMode)
   const [customModules, setCustomModules] = useState<ReportModule[]>(modules)
   const [customMetrics, setCustomMetrics] = useState(overviewIds)
   const [templates, setTemplates] = useState<Template[]>(() => browserStorage.get(templateStoreKey, []))

@@ -1,0 +1,8 @@
+.localNotifications { padding:24px; font-size:14px; line-height:1.6; color:#657695; }
+.localNotifications>p { margin:0 0 16px; }
+.localNotifications ul { list-style:none; padding:0; margin:20px 0; }
+.localNotifications li { border-bottom:1px solid #e8e8e8; }
+.localNotifications li a { display:grid; gap:6px; text-decoration:none; color:#243650; padding:16px 0; }
+.localNotifications li span { font-size:13px; color:#657695; }
+.localNotifications li small { color:#e65000; }
+.localNotifications .is-read { opacity:.7; }

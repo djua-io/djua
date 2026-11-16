@@ -1,3 +1,4 @@
+import {readWorkspaceSettings} from '../settings/data'
 import type { CommissioningRecord, CommissioningStatus } from '../../domain/commissioning'
 import type { InterventionTicket, MonitoringIncident } from '../../domain/interventions'
 import { getKnownInstallationCoordinates, installationRecords } from '../installations'
@@ -8,7 +9,7 @@ export function operationDate(offset = 0) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 export function formatOperationDate(value: string) {
-  return value ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value.length === 10 ? value + 'T12:00:00' : value)) : 'À définir'
+  return value ? new Intl.DateTimeFormat('fr-FR', readWorkspaceSettings().organization.dateFormat==='long'?{day:'numeric',month:'long',year:'numeric',timeZone:readWorkspaceSettings().organization.timezone}:{day:'2-digit',month:'2-digit',year:'numeric',timeZone:readWorkspaceSettings().organization.timezone}).format(new Date(value.length === 10 ? value + 'T12:00:00' : value)) : 'À définir'
 }
 export const historyEntry = (action: string) => ({ at: new Date().toISOString(), author: 'Chris M.', action })
 

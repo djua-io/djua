@@ -1,3 +1,4 @@
+import {useDisplayPreferences} from '../../settings/preferences'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CloudSun, Droplets, MapPin, Pencil, Sun, Thermometer, Zap } from 'lucide-react'
@@ -9,6 +10,7 @@ import { loadSizingWeather, type SizingWeather } from './sizing-weather-api'
 const number = (value: number, digits = 1) => value.toLocaleString('fr-FR', { maximumFractionDigits: digits })
 export function SizingCustomerRecap({ commune, neighborhood, backRoute, buildingFlow }: { commune: string; neighborhood: string; backRoute: string; buildingFlow: boolean }) {
   const [items] = useState(() => browserStorage.get<Appliance[]>('djua-items', []))
+  const display=useDisplayPreferences()
   const totals = sizing(items)
   const count = items.reduce((total, item) => total + item.quantity, 0)
   const [weather, setWeather] = useState<{ commune: string; data: SizingWeather }>()
@@ -29,8 +31,8 @@ export function SizingCustomerRecap({ commune, neighborhood, backRoute, building
   return <>
     <DetailCard title="Consommation à couvrir" meta={<Zap size={19} />}>
       {items.length ? <>
-        <div className="sizingRecapTotal"><small>Consommation quotidienne estimée</small><strong>{number(totals.daily >= 1000 ? totals.daily / 1000 : totals.daily, 2)} <span>{totals.daily >= 1000 ? 'kWh' : 'Wh'} / jour</span></strong></div>
-        <dl className="detailFacts sizingRecapFacts"><dt>Pic de puissance</dt><dd>{number(totals.peak >= 1000 ? totals.peak / 1000 : totals.peak, 2)} {totals.peak >= 1000 ? 'kW' : 'W'}</dd><dt>{buildingFlow ? 'Équipements et profils' : 'Appareils recensés'}</dt><dd>{number(count, 0)}</dd></dl>
+        <div className="sizingRecapTotal"><small>Consommation quotidienne estimée</small><strong>{display.energy(totals.daily)} <span>/ jour</span></strong></div>
+        <dl className="detailFacts sizingRecapFacts"><dt>Pic de puissance</dt><dd>{display.power(totals.peak)}</dd><dt>{buildingFlow ? 'Équipements et profils' : 'Appareils recensés'}</dt><dd>{number(count, 0)}</dd></dl>
         <p className="detailCardNote">{buildingFlow ? 'Logements et équipements communs de l’étape précédente.' : 'Calculé à partir des appareils et horaires de l’étape précédente.'}</p>
       </> : <p className="detailCardNote">Aucun appareil renseigné. Revenez aux besoins pour estimer la consommation.</p>}
       <Link className="button secondary" to={backRoute}><Pencil size={15} />Modifier les besoins</Link>

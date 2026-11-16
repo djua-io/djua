@@ -508,4 +508,5 @@ test('Accepted quote lookup rechecks current status and retains the chosen payme
     assert.equal(quoteData.getAcceptedQuotes().some(quote => quote.id === 'OE-2026-00847'), false)
   } finally { global.localStorage = previous }
 })
+checks += require('./test-settings.cjs')()
 console.log(`${checks} operations, contact planning, reporting, access, settings, navigation and export checks passed.`)

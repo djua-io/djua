@@ -26,12 +26,13 @@ export const interventionTransitions: Record<InterventionStatus, InterventionSta
     'En attente de contact': ['Intervention planifiée', 'En cours', 'En attente', 'Résolu'], 'Intervention planifiée': ['En cours', 'En attente'],
     'En cours': ['En attente', 'Résolu'], 'En attente': ['À qualifier', 'Affecté', 'En cours', 'Résolu'], Résolu: ['Clôturé', 'En cours'], Clôturé: [],
 }
-export function interventionTransitionError(ticket: InterventionTicket, target: InterventionStatus): string | undefined {
+export function interventionTransitionError(ticket: InterventionTicket, target: InterventionStatus, policy = { requireGps: true, requireEvidence: false }): string | undefined {
   if (ticket.status !== target && !interventionTransitions[ticket.status].includes(target)) return 'Cette transition n’est pas disponible depuis le statut actuel.'
   if (target === 'En attente' && !ticket.holdReason.trim()) return 'Précisez le motif de mise en attente.'
   if (['Affecté', 'En attente de contact', 'Intervention planifiée', 'En cours'].includes(target) && !ticket.technicianId) return 'Affectez un technicien avant de poursuivre.'
   if (target === 'Intervention planifiée' && !ticket.scheduledDate) return 'Renseignez la date de l’intervention.'
-  if (target === 'Intervention planifiée' && ticket.mode === 'Sur site' && !validCoordinates(ticket.latitude, ticket.longitude)) return 'Renseignez la localisation GPS avant de planifier une intervention sur site.'
+  if (policy.requireGps && target === 'Intervention planifiée' && ticket.mode === 'Sur site' && !validCoordinates(ticket.latitude, ticket.longitude)) return 'Renseignez la localisation GPS avant de planifier une intervention sur site.'
+  if (policy.requireEvidence && ['Résolu', 'Clôturé'].includes(target) && !ticket.evidence.length) return 'Ajoutez un justificatif avant de confirmer la résolution.'
   if ((target === 'Résolu' || target === 'Clôturé') && (!ticket.cause.trim() || !ticket.solution.trim())) return 'Documentez la cause confirmée et la solution appliquée.'
   if (target === 'Clôturé' && !ticket.closureVerified) return 'Vérifiez la résolution avant de valider la clôture.'
 }

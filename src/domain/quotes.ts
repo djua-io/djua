@@ -30,4 +30,11 @@ export type QuoteDirectoryEntry = {
   items?: QuoteLineItem[]
   source?: 'demo'
   system?: string
+  revisions?: { at: string; items: QuoteLineItem[]; amount: number }[]
+  createdAt?: string
+  updatedAt?: string
+  expiresAt?: string
+  archived?: boolean
+  shopId?: string
+  policy?: Pick<import('./settings').WorkspaceSettings, 'documents' | 'quotes' | 'organization'> & { templateName: string; templateVersion: number; templateFields: string[]; deposit: number; monthlyAmount: number; cashTotal: number; monthlyBudget: number }
 }

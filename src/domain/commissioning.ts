@@ -54,14 +54,14 @@ export function createCommissioningFromAcceptedQuote(quote: QuoteDirectoryEntry,
 }
 
 /** Calendar used by this workspace, independent of the browser timezone. */
-export function commissioningDate(at: string): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Kinshasa' }).format(new Date(at))
+export function commissioningDate(at: string, timeZone = 'Africa/Kinshasa'): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(at))
 }
 /** Late is a calendar-derived state, never a manually persisted transition. */
-export function commissioningStatus(record: Pick<CommissioningRecord, 'status' | 'scheduledDate'>, today: string): CommissioningStatus {
+export function commissioningStatus(record: Pick<CommissioningRecord, 'status' | 'scheduledDate'>, today: string, graceDays = 0): CommissioningStatus {
   if (record.status === 'Terminée') return 'Terminée'
   if (record.status === 'À planifier') return 'À planifier'
-  return validDate(record.scheduledDate) && record.scheduledDate < today ? 'En retard' : 'Planifiée'
+  return validDate(record.scheduledDate) && Date.parse(today) - Date.parse(record.scheduledDate) > graceDays * 86400000 ? 'En retard' : 'Planifiée'
 }
 function validDate(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value

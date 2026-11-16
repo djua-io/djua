@@ -11,14 +11,14 @@ export function QuoteContextCards({ quote, reference, client, kit, showQuoteLink
   return <>
     <DetailCard title="Résumé du devis">
       <dl className="detailFacts">
-        <dt><FileText size={16} />Référence</dt><dd>{quote && showQuoteLink ? <Link to={'/devis/' + quote.id}>{quote.id}</Link> : reference}</dd>
+        <dt><FileText size={16} />Référence</dt><dd>{quote && showQuoteLink ? <Link to={'/devis/' + encodeURIComponent(quote.id)}>{quote.id}</Link> : reference}</dd>
         <dt><UserRound size={16} />Client</dt><dd>{quote?.client || client}</dd>
         {quote && <><dt><House size={16} />Type de site</dt><dd>{quote.type}</dd><dt><CalendarDays size={16} />Date du devis</dt><dd>{quote.date}</dd></>}
         {kit && <><dt><Sun size={16} />Kit retenu</dt><dd>{kit}</dd></>}
         {quote && <><dt><Wallet size={16} />Paiement</dt><dd>{quote.payment}{quote.payment !== 'Comptant' && <small>{quote.monthly}</small>}</dd></>}
       </dl>
-      {showTotal && <div className="detailCardTotal"><span>Montant total</span>{quote ? <strong>{quote.amount.toLocaleString('fr-FR')} $</strong> : <span>Non renseigné</span>}</div>}
-      {quote && showQuoteLink && <Link className="button secondary" to={'/devis/' + quote.id}>Consulter le devis<ArrowRight size={16} /></Link>}
+      {showTotal && <div className="detailCardTotal"><span>Montant total</span>{quote ? <strong>{new Intl.NumberFormat('fr-FR',{style:'currency',currency:quote.policy?.documents.currency||'USD'}).format(quote.amount)}</strong> : <span>Non renseigné</span>}</div>}
+      {quote && showQuoteLink && <Link className="button secondary" to={'/devis/' + encodeURIComponent(quote.id)}>Consulter le devis<ArrowRight size={16} /></Link>}
       {!quote && <p className="detailCardNote">Le devis d’origine n’est pas chargé dans cette démonstration.</p>}
     </DetailCard>
     <DetailCard title="Commercial du devis">

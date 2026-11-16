@@ -23,10 +23,10 @@ import { installationRecords as parkInstallations, InstallationStatusBadge as Pa
 import { DashboardPage } from '../../features/dashboard'
 import { ReportsPage } from '../../features/reports'
 import { SettingsPage } from '../../features/settings'
-import { ApplianceVisual, SizingApplianceList, SizingPaymentPage, SizingCustomerSummary, sizingCustomerName, SIZING_CUSTOMER_CONTEXT_KEY, SizingEnergySummary, type SizingCustomerContext } from '../../features/sizing'
+import { RecommendationPage, ApplianceVisual, SizingApplianceList, SizingPaymentPage, SizingCustomerSummary, sizingCustomerName, SIZING_CUSTOMER_CONTEXT_KEY, SizingEnergySummary, type SizingCustomerContext } from '../../features/sizing'
 
 import type { QuoteDirectoryEntry, QuoteStatus as Status } from '../../domain/quotes'
-import { AcceptedQuoteFollowup, DraftQuoteFollowup, QuoteContactFollowup, QuoteListPage, QuoteContextCards, QuoteDetails, quoteRecords as quoteDirectory } from '../../features/quotes'
+import { ConfiguredQuotePage, readConfiguredQuotes, AcceptedQuoteFollowup, DraftQuoteFollowup, QuoteContactFollowup, QuoteListPage, QuoteContextCards, QuoteDetails, quoteRecords as quoteDirectory } from '../../features/quotes'
 type Quote={status:Status,payment:'cash'|'plan',plan:number,activities:string[]}
 type SizingProject={customerName:string;locationName:string;locationType:string;city:string;address:string;company:boolean}
 const projectKey=(id?:string)=>`djua-project-${id||'jean'}`
@@ -336,88 +336,7 @@ function AddAppliance({close,save,initial}:{close:()=>void,save:(a:Appliance)=>v
     <footer><Button secondary onClick={close}>Annuler</Button><Button disabled={!name.trim()} onClick={()=>{save({id:initial?.id||crypto.randomUUID(),name,category,watts:effectiveWatts,hours,quantity,period,slots,brand,detailLabel:metadata.label,detail,notes,images});close()}}>{initial?'Enregistrer les modifications':'Ajouter l’appareil'}</Button></footer>
   </div></div>
 }
-function Recommendation(){
-  const nav=useNavigate();
-  const {search}=useLocation();
-  const {id}=useParams();
-  const buildingFlow=new URLSearchParams(search).get('flow')==='building';
-  const flowQuery=buildingFlow?'?flow=building':'';
-  const {items}=useData();
-  const s=sizing(items);
-  const project={...defaultProject(id),...store.get<SizingProject>(projectKey(id),{} as SizingProject)};
-  const customerContext=store.get<SizingCustomerContext|null>(SIZING_CUSTOMER_CONTEXT_KEY,null);
-  const [configuration,setConfiguration]=useState('solar-only');
-  const [showCalculation,setShowCalculation]=useState(false);
-  const applianceCount=items.reduce((count,item)=>count+item.quantity,0);
-  const dailyKwh=(s.daily/1000).toFixed(2);
-  const peakKw=(s.peak/1000).toFixed(2);
-  const demandDaily=Math.max(s.daily/1000,.8);
-  const demandPeak=Math.max(s.peak/1000,.6);
-  const roundTo=(value:number,step:number)=>Math.ceil(value/step)*step;
-  const number=(value:number)=>value.toLocaleString('fr-FR',{maximumFractionDigits:1}).replace(/\u202f/g,' ');
-  const sourceModes=[
-    {id:'grid-first',icon:I.Plug,title:'Solaire complémentaire',subtitle:'Le réseau est la source principale.',solarShare:35,backupDays:.25,gridRole:'Source principale',gridCopy:'Le solaire réduit la facture en journée.',inverterFactor:.8},
-    {id:'solar-only',icon:I.SunMedium,title:'Solaire autonome',subtitle:'Le solaire est votre seule source d’énergie.',solarShare:100,backupDays:1,gridRole:'Hors réseau',gridCopy:'Toute l’énergie est produite et stockée sur place.',inverterFactor:1.2}
-  ];
-  const configurations=sourceModes.map(mode=>{
-    const solarEnergy=demandDaily*1.35*(mode.solarShare/100);
-    const panelQuantity=Math.max(1,Math.ceil(solarEnergy/(.6*5.1*.78)));
-    const solarKw=panelQuantity*.6;
-    const batteryCapacity=roundTo(Math.max(1,demandDaily*mode.backupDays/.8),.5);
-    const inverterKva=roundTo(Math.max(1.5,demandPeak*1.25*mode.inverterFactor),.5);
-    const dailyProduction=solarKw*5.1*.78;
-    const panelCost=panelQuantity*320;
-    const batteryCost=Math.ceil(batteryCapacity/5)*950;
-    const inverterCost=inverterKva<=2?420:inverterKva<=3?600:780;
-    const priceNumber=panelCost+batteryCost+inverterCost+250;
-    const autonomyLabel=mode.backupDays<1?`≈ ${Math.round(mode.backupDays*24)} h`:`≈ ${number(mode.backupDays)} jour${mode.backupDays>1?'s':''}`;
-    return {...mode,solar:`${number(solarKw)} kWc`,battery:`${number(batteryCapacity)} kWh`,inverter:`${number(inverterKva)} kVA`,autonomy:`Réserve ${autonomyLabel}`,target:autonomyLabel,priceNumber,price:`${number(priceNumber)} $`,production:`≈ ${number(dailyProduction)} kWh / jour`,energy:`${number(solarEnergy)} kWh / jour`,panels:{value:`${panelQuantity} × 600 W`,details:`Couvre environ ${mode.solarShare} % de vos besoins`,tag:'Monocristallin'},storage:{value:`${number(batteryCapacity)} kWh LiFePO₄`,details:`Réserve utile pour ${autonomyLabel.replace('≈ ','')}`,tag:'48 V'},converter:{value:`${number(inverterKva)} kVA / 48 V`,details:'Protège vos appareils et gère les sources',tag:mode.gridRole}};
-  });
-  const selectedConfiguration=configurations.find(option=>option.id===configuration)??configurations[1];
-  const equipment=[
-    {icon:I.SunMedium, title:'Panneaux solaires', image:solarPanelsProduct, alt:'Panneaux solaires', tone:'sun', ...selectedConfiguration.panels},
-    {icon:I.BatteryCharging, title:'Batterie', image:batteryProduct, alt:'Batterie solaire', tone:'battery', ...selectedConfiguration.storage},
-    {icon:I.Activity, title:'Onduleur', image:inverterProduct, alt:'Onduleur solaire', tone:'inverter', ...selectedConfiguration.converter}
-  ];
-  const metrics=[
-    {icon:I.Zap, title:'Production solaire estimée', value:selectedConfiguration.production, copy:'En moyenne annuelle', tone:'orange'},
-    {icon:I.SunMedium, title:'Part solaire', value:`${selectedConfiguration.solarShare} %`, copy:'De vos besoins quotidiens', tone:'green'},
-    {icon:I.BatteryCharging, title:'Réserve batterie', value:selectedConfiguration.target, copy:'En cas de coupure ou de faible soleil', tone:'green'},
-    {icon:I.Plug, title:'Rôle du réseau', value:selectedConfiguration.gridRole, copy:selectedConfiguration.gridCopy, tone:'slate'}
-  ];
-  const title=customerContext?sizingCustomerName(customerContext):project.company?project.customerName:project.locationName;
-  return <section className="page recommendationPage">
-    <div className="recommendationHeading">
-      <div><h1>Proposition de système solaire <span className="recommendationBadge">Préparée par Djúa</span></h1><p>Une base de discussion avec {title}, selon {applianceCount} appareils et {dailyKwh} kWh/jour{customerContext?.locationLabel ? ` · ${customerContext.locationLabel}` : project.city ? ` à ${project.city}` : ''}.</p></div>
-    </div>
-    <div className="recommendationLayout">
-      <div className="recommendationMain">
-        <section className="recommendationCard configurationCard">
-          <h2>Choisissez l’option à présenter au client</h2>
-          <div className="configurationOptions">{configurations.map(({id:optionId,icon:Icon,title:optionTitle,subtitle,solar,battery,inverter,autonomy})=><button type="button" key={optionId} onClick={()=>setConfiguration(optionId)} className={'configurationOption '+(configuration===optionId?'selected':'')}>
-            <span className="configurationTop"><i><Icon size={18}/></i><b>{optionTitle}</b></span>{configuration===optionId&&<I.CheckCircle2 className="configurationCheck" size={20}/>}<small>{subtitle}</small><strong><span>{solar}</span><span>{battery}</span><span>{inverter}</span></strong><em>{autonomy}</em>
-          </button>)}</div>
-        </section>
-        <section className="recommendationCard compositionCard">
-          <h2>Le système proposé</h2>
-          <div className="compositionGrid">{equipment.map(({icon:Icon,title:equipmentTitle,image,alt,value,details,tag,tone})=><div key={equipmentTitle} className="equipmentCard">
-            <span className={'equipmentIcon '+tone}><Icon size={22}/></span><b>{equipmentTitle}</b><div className="equipmentProduct"><span className={'equipmentSketch '+tone}><img src={image} alt={alt}/></span><span><strong>{value}</strong><small>{details}</small><em>{tag}</em></span></div>
-          </div>)}</div>
-        </section>
-        <section className="systemMetrics">{metrics.map(({icon:Icon,title:metricTitle,value,copy,tone})=><div key={metricTitle}><i className={tone}><Icon size={27}/></i><span><small>{metricTitle}</small><strong>{value}</strong><em>{copy}</em></span></div>)}</section>
-        <section className={'recommendationCard detailsCard '+(showCalculation?'isOpen':'')}>
-          <button type="button" className="detailsToggle" onClick={()=>setShowCalculation(!showCalculation)}><span>Comment l’expliquer au client ?</span><span>{showCalculation?'Masquer les éléments':'Voir les éléments de calcul'}<I.ChevronDown size={17}/></span></button>
-          {showCalculation&&<div className="detailsContent"><div className="calculationSummary"><h3>Résumé du calcul</h3><dl><div><dt>Consommation quotidienne (client)</dt><dd>{dailyKwh} kWh</dd></div><div><dt>Part couverte par le solaire</dt><dd>{selectedConfiguration.solarShare} %</dd></div><div><dt>Rôle du réseau électrique</dt><dd>{selectedConfiguration.gridRole}</dd></div><div><dt>Pertes et marge de sécurité</dt><dd>+ 35 %</dd></div><div><dt>Énergie solaire à produire</dt><dd>{selectedConfiguration.energy}</dd></div><div><dt>Irradiation solaire utilisée (PSH)</dt><dd>5.1 h / jour</dd></div><div><dt>Puissance solaire proposée</dt><dd>{selectedConfiguration.solar}</dd></div></dl></div></div>}
-        </section>
-        <footer className="recommendationQuoteActions"><Button secondary><I.Bookmark size={16}/> Enregistrer comme brouillon</Button><Button onClick={()=>nav(`/dimensionnements/${id||'jean'}/paiement${flowQuery}`)}>Passer aux options de paiement <I.ArrowRight size={18}/></Button></footer>
-      </div>
-      <aside className="recommendationRail">
-        <section className="railCard energySummary"><div className="railTitle"><h2>Besoins retenus</h2><button onClick={()=>nav(buildingFlow?'/dimensionnements/nouveau/immeuble':`/dimensionnements/${id||'jean'}/appareils`)}><span>Modifier</span><I.Pencil size={14}/></button></div><dl>{customerContext&&<SizingCustomerSummary customer={customerContext}/>}<div><dt>Consommation quotidienne</dt><dd>{dailyKwh} kWh / jour</dd></div><div><dt>Pic de puissance estimé</dt><dd>{peakKw} kW</dd></div><div><dt>Option sélectionnée</dt><dd>{selectedConfiguration.title}</dd></div><div><dt>Rôle du réseau</dt><dd>{selectedConfiguration.gridRole}</dd></div><div><dt>Réserve cible</dt><dd>{selectedConfiguration.target}</dd></div></dl></section>
-        <section className="railCard recommendationKnowMore"><I.Lightbulb size={22}/><div><h2>À expliquer au client</h2><p>{selectedConfiguration.gridCopy} Cette option prévoit une réserve d’environ {selectedConfiguration.target} pour vos usages essentiels.</p></div></section>
-      </aside>
-    </div>
-  </section>
-}
+function Recommendation(){const {id}=useParams();return <RecommendationPage project={{...defaultProject(id),...store.get<SizingProject>(projectKey(id),{} as SizingProject)}}/>}
 function Product({icon,title,text}:{icon:string,title:string,text:string}){const Icon=icon==='☀️'?I.SunMedium:icon==='🔋'?I.BatteryCharging:I.Power;return <div className="product"><i><Icon size={25}/></i><b>{title}</b><small>{text}</small></div>}
 const equipment=[['☀️','Panneau solaire 600 W','Monocristallin',4,320],['🔋','Batterie LiFePO₄ 5 kWh','48 V · Énergie utile 4 kWh',1,950],['▣','Onduleur hybride 3 kVA','48 V · Puissance continue 2.4 kW',1,420]]
 function QuoteEdit(){
@@ -464,12 +383,14 @@ function QuotePreview(){const nav=useNavigate();const {quote,setQuote}=useData()
 function QuoteTable(){return <DataTable className="quotetable"><thead><tr><th>Élément</th><th>Détails</th><th>Qté</th><th>Prix unitaire</th><th>Total</th></tr></thead><tbody>{equipment.map(e=><tr key={e[1]}><td>{e[0]}　<b>{e[1]}</b><small>{e[2]}</small></td><td><Badge text="Performance élevée"/></td><td>{e[3]}</td><td>{e[4]} $</td><td><b>{(e[3] as number)*(e[4] as number)} $</b></td></tr>)}{[['Installation et mise en service',150],['Câbles et connectique',30],['Structure de fixation',20]].map(x=><tr key={x[0]}><td>🔧　{x[0]}</td><td></td><td>1</td><td>forfait</td><td><b>{x[1]} $</b></td></tr>)}</tbody></DataTable>}
 function Share(){const nav=useNavigate();const {quote,setQuote}=useData();const share=(what:string)=>{setQuote({...quote,status:'Partagé',activities:[...quote.activities,what]});nav('/devis/oe-2026-00847')};return <Page title="✓ Devis finalisé avec succès !" sub="Le devis est enregistré définitivement et prêt à être partagé avec le client."><div className="work"><div><h2>Partagez ce devis avec votre client</h2><p className="muted">Choisissez le canal qui vous convient le mieux.</p><div className="shareCards"><button className="whatsapp" onClick={()=>share('Devis envoyé par WhatsApp')}><i>◉</i><b>WhatsApp <Badge text="Recommandé"/><small>Envoyer le devis au client via WhatsApp<br/>+243 81 234 5678</small></b><strong>Envoyer sur WhatsApp　→</strong></button><button onClick={()=>share('Devis envoyé par e-mail')}><i>✉</i><b>E-mail<small>Envoyer le devis par e-mail<br/>jean.kabeya@email.com</small></b><span>Envoyer par e-mail　›</span></button><button onClick={()=>share('Lien du devis copié')}><i>🔗</i><b>Copier le lien<small>Partager un lien sécurisé du devis</small></b><span>Copier le lien　⧉</span></button><button><i>▧</i><b>Télécharger le PDF<small>Pour impression ou partage</small></b><span>Télécharger le PDF</span></button></div><div className="advice">💡 Le client pourra consulter le devis et nous contacter pour toute question.</div></div><QuoteSummary quote={quote}/></div></Page>}
 function QuoteSummary({quote}:{quote:Quote}){const p=plans.find(x=>x.months===quote.plan)!;return <aside className="payment"><Card title="Résumé du devis"><img className="quoteSolarKit" src={solarKit} alt="Équipements solaires"/><p>4 panneaux solaires (600 W)</p><p>1 batterie (5 kWh)</p><p>1 onduleur hybride (3 kVA)</p><hr/><h3>Total du système　2 850 $</h3></Card><Card title="Paiement"><div className="planDetail"><b>{quote.payment==='cash'?'💳 Paiement comptant':'📅 Paiement échelonné'}</b>{quote.payment==='plan'&&<><p>{p.months} mois · {p.monthly} $ / mois</p><p>Coût du paiement échelonné <strong>{p.total-2850} $</strong></p><h2>Total à payer <strong className="orange">{p.total} $</strong></h2></>}</div></Card></aside>}
+function SizingPaymentRoute(){return <SizingPaymentPage role={useWorkspaceProfile()}/>}
 function QuoteList(){
   const {quote}=useData();
   const readOnly=useWorkspaceProfile()==='technician';
   return <QuoteListPage quote={quote} readOnly={readOnly}/>;
 }
-function Tracking(){
+function Tracking(){const {id=''}=useParams();const readOnly=useWorkspaceProfile()==='technician';const configured=readConfiguredQuotes().find(q=>q.id===id);return configured?<ConfiguredQuotePage key={id} initial={configured} readOnly={readOnly}/>:<LegacyTracking/>}
+function LegacyTracking(){
   const {quote,setQuote}=useData();
   const readOnly=useWorkspaceProfile()==='technician';
   const {id='OE-2026-00847'}=useParams();
@@ -739,7 +660,7 @@ function ProductCreate(){
 type DjuaAppProps = { newSizingEntry?: React.ReactNode; buildingSizingEntry?: React.ReactNode; customerDetailsEntry?: React.ReactNode; commissioningEntry?: React.ReactNode; interventionsEntry?: React.ReactNode }
 
 /** Transitional route host. New sizing screens are composed by app/ and passed in here. */
-export function DjuaApp({newSizingEntry,buildingSizingEntry,customerDetailsEntry,commissioningEntry,interventionsEntry}:DjuaAppProps){return <WorkspaceShell><Routes><Route path="/" element={<Dashboard/>}/><Route path="/dashboard" element={<Dashboard/>}/><Route path="/dimensionnements" element={<Dimensionnements/>}/><Route path="/dimensionnements/nouveau" element={newSizingEntry??<Appliances directStart/>}/><Route path="/dimensionnements/nouveau/immeuble" element={buildingSizingEntry??<Appliances directStart/>}/><Route path="/dimensionnements/nouveau/immeuble/profils/:profile/appareils" element={<Appliances buildingProfile/>}/><Route path="/dimensionnements/nouveau/appareils" element={<Appliances directStart/>}/><Route path="/dimensionnements/nouveau/coordonnees" element={customerDetailsEntry??<Appliances directStart/>}/><Route path="/dimensionnements/nouveau/client" element={<ClientForm/>}/><Route path="/dimensionnements/:id/logement" element={<DynamicHousing/>}/><Route path="/dimensionnements/:id/site" element={<DynamicHousing/>}/><Route path="/dimensionnements/:id/appareils" element={<Appliances/>}/><Route path="/dimensionnements/:id/recommandation" element={<Recommendation/>}/><Route path="/dimensionnements/:id/paiement" element={<SizingPaymentPage/>}/><Route path="/devis" element={<QuoteList/>}/><Route path="/devis/:id/edit" element={<QuoteEdit/>}/><Route path="/devis/:id/preview" element={<QuotePreview/>}/><Route path="/devis/:id/share" element={<Share/>}/><Route path="/devis/:id" element={<Tracking/>}/><Route path="/mise-en-service" element={commissioningEntry}/><Route path="/interventions" element={interventionsEntry}/><Route path="/installations" element={<InstallationListPage/>}/><Route path="/installations/:id/integrite" element={<InstallationIntegrityPage/>}/><Route path="/installations/:id/localisation" element={<InstallationLocationPage/>}/><Route path="/installations/:id" element={<InstallationDetail/>}/><Route path="/produits" element={<ProductsCataloguePage/>}/><Route path="/produits/nouveau" element={<ProductCreate/>}/><Route path="/produits/:id" element={<ProductDetail/>}/><Route path="/rapports" element={<Reports/>}/><Route path="/parametres" element={<Settings/>}/>{['/clients'].map(x=><Route key={x} path={x} element={<Simple title={x.slice(1)[0].toUpperCase()+x.slice(2)}/>}/>)}</Routes></WorkspaceShell>}
+export function DjuaApp({newSizingEntry,buildingSizingEntry,customerDetailsEntry,commissioningEntry,interventionsEntry}:DjuaAppProps){return <WorkspaceShell><Routes><Route path="/" element={<Dashboard/>}/><Route path="/dashboard" element={<Dashboard/>}/><Route path="/dimensionnements" element={<Dimensionnements/>}/><Route path="/dimensionnements/nouveau" element={newSizingEntry??<Appliances directStart/>}/><Route path="/dimensionnements/nouveau/immeuble" element={buildingSizingEntry??<Appliances directStart/>}/><Route path="/dimensionnements/nouveau/immeuble/profils/:profile/appareils" element={<Appliances buildingProfile/>}/><Route path="/dimensionnements/nouveau/appareils" element={<Appliances directStart/>}/><Route path="/dimensionnements/nouveau/coordonnees" element={customerDetailsEntry??<Appliances directStart/>}/><Route path="/dimensionnements/nouveau/client" element={<ClientForm/>}/><Route path="/dimensionnements/:id/logement" element={<DynamicHousing/>}/><Route path="/dimensionnements/:id/site" element={<DynamicHousing/>}/><Route path="/dimensionnements/:id/appareils" element={<Appliances/>}/><Route path="/dimensionnements/:id/recommandation" element={<Recommendation/>}/><Route path="/dimensionnements/:id/paiement" element={<SizingPaymentRoute/>}/><Route path="/devis" element={<QuoteList/>}/><Route path="/devis/:id/edit" element={<QuoteEdit/>}/><Route path="/devis/:id/preview" element={<QuotePreview/>}/><Route path="/devis/:id/share" element={<Share/>}/><Route path="/devis/:id" element={<Tracking/>}/><Route path="/mise-en-service" element={commissioningEntry}/><Route path="/interventions" element={interventionsEntry}/><Route path="/installations" element={<InstallationListPage/>}/><Route path="/installations/:id/integrite" element={<InstallationIntegrityPage/>}/><Route path="/installations/:id/localisation" element={<InstallationLocationPage/>}/><Route path="/installations/:id" element={<InstallationDetail/>}/><Route path="/produits" element={<ProductsCataloguePage/>}/><Route path="/produits/nouveau" element={<ProductCreate/>}/><Route path="/produits/:id" element={<ProductDetail/>}/><Route path="/rapports" element={<Reports/>}/><Route path="/parametres" element={<Settings/>}/>{['/clients'].map(x=><Route key={x} path={x} element={<Simple title={x.slice(1)[0].toUpperCase()+x.slice(2)}/>}/>)}</Routes></WorkspaceShell>}
 function DynamicHousing(){
   const nav=useNavigate();
   const {id}=useParams();

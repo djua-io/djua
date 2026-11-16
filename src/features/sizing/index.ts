@@ -7,3 +7,5 @@ export { SizingEnergySummary } from './energy-summary/SizingEnergySummary'
 export { ApplianceVisual } from './appliances/ApplianceVisual'
 export { SizingApplianceList } from './appliances/SizingApplianceList'
 export { SizingPaymentPage } from './payment/SizingPaymentPage'
+
+export { RecommendationPage } from './recommendation/RecommendationPage'

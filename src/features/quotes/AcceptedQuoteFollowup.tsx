@@ -6,8 +6,8 @@ import { Button } from '../../shared/ui'
 export function AcceptedQuoteFollowup({detail}:{detail:QuoteDirectoryEntry}){
   const navigate=useNavigate();
   const summary=[
-    {icon:I.CheckCircle2,label:'Décision client',value:'Accepté',detail:`${detail.client} a confirmé à 14:20`,tone:'green'},
-    {icon:I.SolarPanel,label:'Système validé',value:'2,4 kWc · 5 kWh · 3 kVA',detail:'4 panneaux, batterie et onduleur hybride',tone:'orange'},
+    {icon:I.CheckCircle2,label:'Décision client',value:'Accepté',detail:`${detail.client} a accepté ce devis`,tone:'green'},
+    {icon:I.SolarPanel,label:'Système validé',value:detail.system||'Système enregistré',detail:'4 panneaux, batterie et onduleur hybride',tone:'orange'},
     {icon:I.CalendarClock,label:'Paiement retenu',value:detail.payment,detail:detail.monthly,tone:'blue'},
     {icon:I.MapPin,label:'Site d’installation',value:detail.city,detail:detail.address,tone:'purple'}
   ];

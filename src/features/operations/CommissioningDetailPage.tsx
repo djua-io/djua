@@ -1,3 +1,5 @@
+import {ConfiguredDocumentExport} from '../settings/documents'
+import {useWorkspaceSettings} from '../settings/preferences'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, CircleCheck, Phone } from 'lucide-react'
@@ -16,8 +18,9 @@ import { CommissioningFollowup } from './CommissioningFollowup'
 import './commissioning-detail.css'
 
 export function CommissioningDetailPage({ record, canValidate, onBack, onSave }: { record: CommissioningRecord; canValidate: boolean; onBack: () => void; onSave: (draft: CommissioningRecord, target?: CommissioningStatus) => string | undefined }) {
+  const policy = useWorkspaceSettings()
   const today = useCommissioningDate()
-  const status = commissioningStatus(record, today)
+  const status = commissioningStatus(record, today, policy.commissioning.graceDays)
   const [draft, setDraft] = useState(() => normalizeCommissioningRecord(record))
   const [tab, setTab] = useState('overview')
   const [error, setError] = useState('')
@@ -60,6 +63,8 @@ export function CommissioningDetailPage({ record, canValidate, onBack, onSave }:
     const issue = scheduledDateError(draft.scheduledDate, today)
     if (issue || !draft.technicianId) { setError(issue || 'Affectez un installateur pour planifier le passage.'); return }
     if (!workflow.timeSlot) { setError('Choisissez un créneau pour planifier le passage.'); return }
+    if (!policy.commissioning.workingDays.includes(new Date(draft.scheduledDate + 'T12:00:00Z').getUTCDay())) { setError('Choisissez un jour de rendez-vous autorisé par l’organisation.'); return }
+    if (!policy.commissioning.slots.includes(workflow.timeSlot)) { setError('Choisissez un créneau actuellement proposé.'); return }
     save('Planifiée')
   }
   const advance = () => { setError(''); setConfirmOpen(true) }
@@ -67,10 +72,11 @@ export function CommissioningDetailPage({ record, canValidate, onBack, onSave }:
     title={record.status === 'À planifier' ? 'Planifier l’installation' : 'Replanifier l’installation'}
     prompt={'Quand souhaitez-vous intervenir chez ' + record.client + ' ?'}
     today={today}
+    isDateDisabled={date=>!policy.commissioning.workingDays.includes(new Date(date+'T12:00:00Z').getUTCDay())}
     date={draft.scheduledDate} onDateChange={date => update('scheduledDate', date)}
     submitLabel={record.status === 'Planifiée' ? 'Enregistrer la planification' : 'Planifier l’installation'}
     onSubmit={planVisit} error={error}
-    context={<><section className="commissionInstallerBlock" aria-label="Affectation de l’installateur"><div className="scheduleContextTitle"><PersonAvatar key={draft.technicianId} name={installer?.name || ''} /><div><h2>Installateur</h2><p>{installer?.name || 'Non affecté'}{installer && <><br />{installer.available ? 'Disponible' : 'Disponibilité à confirmer'}</>}</p></div></div>
+    context={<><section className="commissionInstallerBlock" aria-label="Affectation de l’installateur"><div className="scheduleContextTitle"><PersonAvatar key={draft.technicianId} name={installer?.name || ''} src={installer?.photo || undefined} /><div><h2>Installateur</h2><p>{installer?.name || 'Non affecté'}{installer && <><br />{installer.available ? 'Disponible' : 'Disponibilité à confirmer'}</>}</p></div></div>
         <label className="scheduleField">Affecter un installateur<Select value={draft.technicianId} onChange={event => update('technicianId', event.target.value)}><option value="">Sélectionner un installateur</option>{fieldTeam.filter(person => person.skills.includes('installation')).map(person => <option key={person.id} value={person.id}>{person.name}{person.available ? '' : ' · Disponibilité à confirmer'}</option>)}</Select></label>
       </section>
       <section ref={contactBlock} className="commissionContactBlock" aria-label="Coordonnées du client"><ClientContactBlock client={contactClient} />
@@ -79,8 +85,8 @@ export function CommissioningDetailPage({ record, canValidate, onBack, onSave }:
       </section>
       <Button secondary type="button" onClick={() => { setPlanning(false); setError(''); setDraft(normalizeCommissioningRecord(record)) }}>Annuler</Button>
     </>}
-  ><ChoiceGroup label="Créneau" value={workflow.timeSlot} onChange={timeSlot => updateWorkflow({ timeSlot })} options={['08:00 – 12:00', '12:00 – 16:00', '16:00 – 18:00'].map(value => ({ value, label: value }))} /></SchedulePanel> : null
-  const quotePanel = <QuoteContextCards quote={quote} reference={record.quoteId} client={record.client} kit={record.kit} showTotal={false} />
+  ><ChoiceGroup label="Créneau" value={workflow.timeSlot} onChange={timeSlot => updateWorkflow({ timeSlot })} options={policy.commissioning.slots.map(value => ({ value, label: value }))} /></SchedulePanel> : null
+  const quotePanel = <><QuoteContextCards quote={quote} reference={record.quoteId} client={record.client} kit={record.kit} showTotal={false} />{locked&&<section className="card detailCard"><div className="detailCardBody"><ConfiguredDocumentExport kind="commissioning" reference={record.id} data={{client:[['Client',record.client,record.phone]],address:[['Installation',record.zone,record.address]],system:[['Système',record.kit,record.boxId]],salesRepresentative:[['Installateur',installer?.name||'Non renseigné','']],dates:[['Fin',workflow.validatedAt||'',workflow.validatedBy||'']]}}/></div></section>}</>
   return <section ref={page} className="workspacePage commissioningDetailPage"><button type="button" className="commissionBack" onClick={onBack}><ArrowLeft size={17} />Retour aux mises en service</button>
     <form onSubmit={event => { event.preventDefault(); if (planning) planVisit(); else save() }}>
       <div className="commissionDetailHeading"><div><div><h1>Installation {record.installationId}</h1><OperationsBadge text={status} /></div><p>{record.client} · {record.zone} · Devis {record.quoteId}</p></div><div className="commissionHeaderActions"><Button secondary type="button" onClick={openContact}><Phone size={16} />Contacter le client</Button>{locked && <Link className="button" to={'/installations/' + record.installationId}>Voir dans le parc<ArrowRight size={17} /></Link>}</div></div>

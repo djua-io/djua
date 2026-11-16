@@ -78,3 +78,62 @@
   .configurationPageHeading h1 { font-size:28px; }
   .configurationSectionHeading h2 { font-size:23px; }
 }
+
+/* Settings use the same card and contextual-rail hierarchy as detail screens. */
+.configurationPage { max-width:none; }
+.configurationLayout { grid-template-columns:216px minmax(0,1fr); }
+.configurationWorkspace { min-width:0; }
+.configurationWorkColumns { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:24px; align-items:start; }
+.configurationContext { min-width:0; }
+.configurationContext .configurationCard { padding:20px; }
+.configurationContext p { font-size:14px; color:#657695; overflow-wrap:anywhere; }
+.configurationPage .configurationIdentity img { width:42px; height:42px; object-fit:contain; }
+.configurationPage .configurationSwitch { display:flex; flex-direction:row; align-items:center; justify-content:space-between; gap:16px; padding:12px 0; font-weight:400; }
+.configurationSwitch span { min-width:0; }
+.configurationSwitch b { font-size:14px; font-weight:600; }
+.configurationSwitch small { display:block; margin-top:4px; }
+.configurationPage .configurationSwitch input { appearance:none; flex:0 0 40px; width:40px; height:23px; min-height:0; border:0; border-radius:20px; background:#aab6c7; position:relative; cursor:pointer; padding:0; margin:0; }
+.configurationSwitch input:before { content:''; position:absolute; width:17px; height:17px; border-radius:50%; background:white; top:3px; left:3px; transition:transform .12s; }
+.configurationSwitch input:checked { background:#ff5a00; }
+.configurationSwitch input:checked:before { transform:translateX(17px); }
+.configurationPage fieldset:disabled { opacity:.85; }
+.configurationPage .filterTabs { margin-bottom:22px; }
+.configurationPage .configurationImage { display:flex; flex-direction:column; align-items:flex-start; gap:10px; font-size:14px; }
+.configurationImage img { width:90px; height:90px; object-fit:contain; border:1px solid #e8e8e8; border-radius:10px; }
+.configurationImage label,.configurationImport { border:1px solid #dce2e9; border-radius:8px; padding:10px; cursor:pointer; }
+.configurationImage input,.configurationImport input { max-width:230px; font-size:12px!important; padding:0!important; min-height:30px!important; border:0!important; }
+.configurationDirectoryTools { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:18px; }
+.configurationDirectoryTools>input { flex:1 1 210px; }
+.configurationDirectoryTools>select { flex:0 1 180px; }
+.configurationInlineActions,.configurationPagination { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:20px 0 12px; }
+.configurationPagination { justify-content:flex-end; font-size:13px; }
+.configurationPagination small { margin-right:auto; }
+.configurationPerson { display:flex; gap:10px; align-items:center; }
+.configurationTag { display:inline-block; background:#f2f5f8; padding:4px 8px; border-radius:6px; font-size:12px; }
+.configurationNotificationRule { border-top:1px solid #e8e8e8; padding:10px 0 18px; }
+.configurationRuleOptions { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+.configurationRuleOptions legend { color:#657695; font-size:13px; margin-bottom:8px; }
+.configurationPage .configurationRuleOptions label,.configurationPage .configurationDayChoices label { display:flex; flex-direction:row; align-items:center; gap:8px; font-size:13px!important; margin-bottom:8px; }
+.configurationRuleOptions input,.configurationDayChoices input { accent-color:#ff5a00; width:17px; height:17px; }
+.configurationDayChoices { display:flex; flex-wrap:wrap; gap:12px; }
+.configurationTemplateList { display:grid; gap:8px; margin-bottom:16px; }
+.configurationTemplateList button { display:flex; text-align:left; align-items:center; gap:12px; padding:12px; border:1px solid #e8e8e8; border-radius:8px; background:white; color:#243650; font:inherit; }
+.configurationTemplateList button[aria-pressed=true] { border-color:#ff5a00; background:#fff8f3; }
+.configurationTemplateList small { display:block; }
+.configurationBlock { display:block; margin-top:12px; }
+.configurationIntegration { padding:12px 0; border-bottom:1px solid #edf0f4; display:flex; flex-direction:column; gap:6px; font-size:14px; overflow-wrap:anywhere; }
+.configurationSummary,.configurationDocumentPreview dl { display:grid; grid-template-columns:1fr auto; gap:14px 12px; font-size:14px; margin-top:20px; }
+.configurationSummary dt { color:#657695; }
+.configurationSummary dd,.configurationDocumentPreview dd { margin:0; font-weight:600; text-align:right; }
+.configurationDocumentPreview { border:1px solid #e8e8e8; border-top:3px solid var(--document-color); border-radius:8px; padding:16px; }
+.configurationDocumentPreview h3 { color:var(--document-color); margin-bottom:8px; }
+.configurationDocumentPreview img { width:64px; height:64px; object-fit:contain; margin-bottom:12px; }
+.configurationProfile { display:flex; align-items:center; gap:16px; margin-bottom:22px; }
+@container (max-width:1320px) { .configurationWorkColumns { grid-template-columns:minmax(0,1fr); } .configurationContext { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:20px; } }
+@container (max-width:950px) { .configurationLayout { grid-template-columns:minmax(0,1fr); } }
+@container (max-width:500px) { .configurationRuleOptions { grid-template-columns:1fr; } .configurationPage .configurationFields { grid-template-columns:1fr; } .configurationPage .configurationSectionHeading .button { width:100%; } .configurationPagination .button { padding:8px; font-size:12px; } }
+.configurationPage .configurationCardHeading { position:static; height:auto; min-height:0; padding:0; border:0; background:none; box-shadow:none; }
+.configurationPage .configurationFields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+@container (min-width:1051px) { .configurationPage .configurationWorkColumns { grid-template-columns:minmax(0,1fr) 300px; } .configurationPage .configurationContext { display:block; } }
+@container (max-width:500px) { .configurationPage .configurationFields { grid-template-columns:1fr; } }
+.configurationStatusRule { display:grid; grid-template-columns:1fr 1fr 1fr; align-items:center; gap:16px; border-top:1px solid #e8e8e8; padding:12px 0; } @container(max-width:600px){.configurationStatusRule{grid-template-columns:1fr;gap:4px;}}

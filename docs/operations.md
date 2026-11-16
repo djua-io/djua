@@ -28,6 +28,8 @@ Les deux entrées sont disponibles pour les quatre profils de démonstration. Le
 6. L’affectation proposée utilise la zone, la compétence, la disponibilité et une capacité maximale de quatre tickets actifs. À compatibilité égale, la charge la plus faible est prioritaire. Sans candidat, le ticket reste visible dans « À affecter ».
 7. Documenter la cause confirmée et la solution avant de résoudre. Vérifier la résolution pour valider la clôture. Les tickets clôturés restent consultables en lecture seule.
 
+Les détails d’intervention s’ouvrent dans une page dédiée (`/interventions?ticket=INT-…`) avec retour à la liste, en-tête et badges communs, grande zone principale et rail contextuel de 340 px. La vue d’ensemble regroupe l’anomalie, le diagnostic, l’affectation, la planification et les coordonnées GPS. Les onglets Compte rendu et Historique conservent les observations, cause, solution, justificatifs et traces du ticket. Le rail présente l’installation et le contact client, le responsable et le résumé enregistré. Les modifications restent en brouillon pendant le changement d’onglet ; la sauvegarde applique les mêmes contrôles de transition et de clôture qu’auparavant. Seule la création d’un ticket reste dans un panneau latéral.
+
 La recherche, les onglets de statut, les filtres et la pagination agissent sur les dossiers affichés. Les exports utilisent les résultats filtrés. Les interventions acceptent des justificatifs en image ou PDF, trois fichiers de 512 Ko maximum par ticket.
 
 ## Périmètre de cette démonstration

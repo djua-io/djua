@@ -1,3 +1,5 @@
+import {useDisplayPreferences} from '../settings/preferences'
+import { readWorkspaceSettings } from '../settings/data'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, CalendarDays, CheckCircle2, ClipboardCheck, FileText, RefreshCw, SolarPanel, Wrench, type LucideIcon } from 'lucide-react'
@@ -37,8 +39,9 @@ export function DashboardPage({ readOnlyQuotes = false }: { readOnlyQuotes?: boo
     const timer = window.setInterval(refresh, 60000)
     return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh); window.removeEventListener('storage', refresh); document.removeEventListener('visibilitychange', visible) }
   }, [refresh])
-  const overview = getDashboardOverview(snapshot.records, commissioningDate(snapshot.updatedAt.toISOString()))
-  const quotes: FocusItem[] = overview.quotesToFollow.map(quote => ({ id: quote.id, title: quote.action, client: quote.client, detail: quote.actionCopy || 'Prochaine étape à traiter', status: quote.status, tone: quote.status === 'Expiré' || quote.status === 'Partagé' ? 'warning' : 'info', to: `/devis/${quote.id}`, action: readOnlyQuotes ? 'Consulter le devis' : 'Ouvrir le devis' }))
+  const display=useDisplayPreferences()
+  const overview = getDashboardOverview(snapshot.records, commissioningDate(snapshot.updatedAt.toISOString(), readWorkspaceSettings().organization.timezone), readWorkspaceSettings().commissioning.graceDays)
+  const quotes: FocusItem[] = overview.quotesToFollow.map(quote => ({ id: quote.id, title: quote.action, client: quote.client, detail: quote.actionCopy || 'Prochaine étape à traiter', status: quote.status, tone: quote.status === 'Expiré' || quote.status === 'Partagé' ? 'warning' : 'info', to: `/devis/${encodeURIComponent(quote.id)}`, action: readOnlyQuotes ? 'Consulter le devis' : 'Ouvrir le devis' }))
   const commissions: FocusItem[] = overview.commissionsOpen.map(record => ({ id: record.id, title: commissionActions[record.status] || 'Consulter le dossier', client: record.client, detail: `${record.scheduledDate || 'Date à définir'} · ${record.zone}`, status: record.status, tone: record.status === 'En retard' || record.status === 'À planifier' ? 'warning' : 'info', to: `/mise-en-service?dossier=${encodeURIComponent(record.id)}`, action: 'Ouvrir le dossier de mise en service' }))
   const installations: FocusItem[] = overview.installationsToCheck.map(installation => {
     const missing = installationHasMissingData(installation)
@@ -48,7 +51,7 @@ export function DashboardPage({ readOnlyQuotes = false }: { readOnlyQuotes?: boo
   const date = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Kinshasa' }).format(snapshot.updatedAt)
   const time = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Kinshasa' }).format(snapshot.updatedAt)
   return <section className="workspacePage overviewDashboard">
-    <div className="overviewHeading"><div><h1>Bonjour Chris</h1><p>Vos priorités commerciales et terrain, au même endroit.</p></div><div className="overviewDate"><CalendarDays size={17} aria-hidden="true" /><span>{date}<small>Kinshasa, RDC</small></span></div></div>
+    <div className="overviewHeading"><div><h1>Bonjour {display.profileName.split(' ')[0]}</h1><p>Vos priorités commerciales et terrain, au même endroit.</p></div><div className="overviewDate"><CalendarDays size={17} aria-hidden="true" /><span>{display.date(snapshot.updatedAt.toISOString())}<small>{display.timezone}</small></span></div></div>
     <DashboardMetrics overview={overview} />
     <div className="overviewSectionHeading"><div><h2>À suivre en priorité</h2><p>Les prochaines actions sur vos quatre activités.</p></div><button type="button" onClick={refresh} aria-label="Actualiser la vue d’ensemble"><RefreshCw size={15} />Actualiser</button></div>
     <div className="overviewAreas">

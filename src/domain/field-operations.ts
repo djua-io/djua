@@ -1,5 +1,5 @@
 export type FieldSkill = 'installation' | 'production' | 'consumption' | 'communication' | 'integrity'
-export type FieldTechnician = { id: string; name: string; zones: string[]; skills: FieldSkill[]; available: boolean }
+export type FieldTechnician = { id: string; name: string; zones: string[]; skills: FieldSkill[]; available: boolean; shopId?: string; photo?: string }
 export type OperationsHistoryEntry = { at: string; action: string; author: string }
 export type OperationEvidence = { id: string; name: string; dataUrl: string }
 

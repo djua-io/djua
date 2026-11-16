@@ -9,7 +9,8 @@ import { withCommissioningQuote } from './commissioning-quote'
 const commissioningKey = 'djua-commissioning-v1'
 const interventionKey = 'djua-interventions-v1'
 export const readCommissions = () => browserStorage.get<CommissioningRecord[]>(commissioningKey, demoCommissions()).map(withCommissioningQuote).map(normalizeCommissioningRecord)
-export const saveCommissions = (records: CommissioningRecord[]) => browserStorage.set(commissioningKey, records)
+const notify = () => { if(typeof window !== 'undefined') window.dispatchEvent(new Event('djua-operations-changed')) }
+export const saveCommissions = (records: CommissioningRecord[]) => { browserStorage.set(commissioningKey, records); notify() }
 export function publishValidatedCommissions(records: CommissioningRecord[]) {
   const registered = readCommissionedInstallations()
   const missing = records.filter(record => record.status === 'Terminée' && !registered.some(item => item.summary.id === record.installationId))
@@ -24,4 +25,4 @@ export function saveCommissioningUpdate(records: CommissioningRecord[], next: Co
   return updated
 }
 export const readTickets = () => browserStorage.get<InterventionTicket[]>(interventionKey, demoTickets())
-export const saveTickets = (tickets: InterventionTicket[]) => browserStorage.set(interventionKey, tickets)
+export const saveTickets = (tickets: InterventionTicket[]) => { browserStorage.set(interventionKey,tickets); notify() }

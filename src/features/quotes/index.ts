@@ -9,3 +9,6 @@ export { QuoteContextCards } from './QuoteContextCards'
 export { QuoteDetails } from './QuoteDetails'
 export { jeanQuoteItems } from './quote-line-items'
 export { DraftQuoteFollowup } from './DraftQuoteFollowup'
+
+export { createConfiguredQuote, readConfiguredQuotes } from './configured-quotes'
+export { ConfiguredQuotePage } from './ConfiguredQuotePage'

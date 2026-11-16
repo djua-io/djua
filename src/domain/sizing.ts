@@ -63,12 +63,12 @@ export const dailyWh=(a: Appliance)=>a.watts*a.hours*a.quantity
 export const sizing=(items: Appliance[])=>{const daily=items.reduce((n,a)=>n+dailyWh(a),0);const peak=items.reduce((n,a)=>n+a.watts*a.quantity,0)*.24;const night=items.reduce((n,a)=>n+(a.period==='Nuit'?dailyWh(a):a.period==='Les deux'?dailyWh(a)*.62:0),0);return {daily,peak,night,panelCount:4,battery:5,inverter:3,production:9.5}}
 
 /** Technical recap used by the payment step; pricing belongs to the quote. */
-export function sizingSystemSummary(items: Appliance[]) {
+export function sizingSystemSummary(items: Appliance[], policy = { safetyMargin: 35, solarHours: 5.1, performanceRatio: 78, autonomyDays: 1, batteryUsable: 80, panelWatts: 600, inverterMargin: 25 }) {
   const energy = sizing(items)
   const daily = Math.max(energy.daily / 1000, .8)
   const peak = Math.max(energy.peak / 1000, .6)
-  const solarKw = Math.max(1, Math.ceil(daily * 1.35 / (.6 * 5.1 * .78))) * .6
-  const batteryCapacity = Math.ceil(Math.max(1, daily / .8) / .5) * .5
-  const inverterKva = Math.ceil(Math.max(1.5, peak * 1.25 * 1.2) / .5) * .5
+  const solarKw = Math.max(1, Math.ceil(daily * (1 + policy.safetyMargin / 100) / (policy.panelWatts / 1000 * policy.solarHours * policy.performanceRatio / 100))) * policy.panelWatts / 1000
+  const batteryCapacity = Math.ceil(Math.max(1, daily * policy.autonomyDays / (policy.batteryUsable / 100)) / .5) * .5
+  const inverterKva = Math.ceil(Math.max(1.5, peak * (1 + policy.inverterMargin / 100) * 1.2) / .5) * .5
   return { daily, solarKw, batteryCapacity, inverterKva }
 }
