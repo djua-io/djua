@@ -1,42 +1,58 @@
 import { useState } from 'react'
-import { Pencil, Plus, Store, UsersRound, Wrench } from 'lucide-react'
-import type { WorkspaceSettings } from '../../domain/settings'
-import { defaultFieldTeam, memberRoles, type SettingsMember, type SettingsShop } from '../../domain/settings-catalog'
+import { Pencil, Wrench } from 'lucide-react'
 import type { FieldTechnician } from '../../domain/field-operations'
-import { Button, DataTable, Input, PersonAvatar, Select, TableEmptyState } from '../../shared/ui'
-import { ImageSetting, SettingsPanel, SettingsNotice, SettingsToggle, type SettingsUpdate } from './SettingsPanels'
+import { demoTechnicianIdentity } from '../../domain/workspace-access'
+import type { WorkspaceSettings } from '../../domain/settings'
+import { Button, DataTable, Input, Select, TableEmptyState } from '../../shared/ui'
+import { readFieldTeam } from '../operations'
+import { isDemoWorkspace } from '../access/workspace'
+import { ImageSetting, SettingsPanel, SettingsToggle, type SettingsUpdate } from './SettingsPanels'
 
-type DirectoryKind = 'members' | 'shops' | 'team'
-type Entry = SettingsMember | SettingsShop | FieldTechnician
-const skillNames = { installation: 'Installation', production: 'Production', consumption: 'Consommation', integrity: 'Intégrité', communication: 'Communication' }
-export function DirectorySettings({ kind, settings, update, admin }: { kind: DirectoryKind; settings: WorkspaceSettings; update: SettingsUpdate; admin: boolean }) {
- const [query, setQuery] = useState(''), [filter, setFilter] = useState('all'), [page, setPage] = useState(1), [draft, setDraft] = useState<Entry | null>(null), [error, setError] = useState(''), [editingId,setEditingId] = useState('')
- const entries: Entry[] = settings.directory[kind]
- const scoped = admin ? entries : kind === 'shops' ? entries.filter(e => e.id === 'shop-gombe') : kind === 'members' ? entries.filter(e => (e as SettingsMember).shopId === 'shop-gombe') : []
- const filtered = scoped.filter(e => JSON.stringify(e).toLocaleLowerCase('fr').includes(query.toLocaleLowerCase('fr')) && (filter === 'all' || (kind === 'members' ? (e as SettingsMember).role === filter : kind === 'shops' ? String((e as SettingsShop).active) === filter : String((e as FieldTechnician).available) === filter)))
- const rows = filtered.slice((Math.min(page, Math.max(1, Math.ceil(filtered.length / 6))) - 1) * 6, Math.min(page, Math.max(1, Math.ceil(filtered.length / 6))) * 6)
- const icon = { members: UsersRound, shops: Store, team: Wrench }[kind]
- const title = { members: 'Membres de l’organisation', shops: 'Réseau de shops', team: 'Équipes terrain' }[kind]
- const newEntry = (): Entry => kind === 'members' ? { id: crypto.randomUUID(), name: '', email: '', phone: '', role: 'sales', shopId: settings.directory.shops[0]?.id || '', status: 'pending', scope: 'assigned' } : kind === 'shops' ? { id: 'shop-' + crypto.randomUUID(), code: '', name: '', organizationId: 'orange-cd', city: '', province: '', commune: '', manager: '', address: '', phone: '', email: '', hours: '', active: true, commercials: 0, technicians: 0 } : { id: 'TECH-' + crypto.randomUUID(), name: '', zones: [], skills: ['installation'], available: true }
- const textField = (key: string, label: string, type = 'text') => <label key={key}>{label}<Input readOnly={key==='id'&&!!editingId} type={type} value={String((draft as unknown as Record<string, unknown>)[key] ?? '')} onChange={e => setDraft({ ...draft, [key]: e.target.value } as Entry)} /></label>
- const addDraft = () => {
-  if (!draft) return
-  if (kind === 'members') { const d = draft as SettingsMember; if (!d.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) { setError('Renseignez le nom et un e-mail valide.'); return } }
-  if (kind === 'shops' && (!(draft as SettingsShop).name.trim() || !(draft as SettingsShop).code.trim())) { setError('Renseignez le nom et le code du shop.'); return }
-  if (kind === 'team' && (!(draft as FieldTechnician).name.trim() || !(draft as FieldTechnician).zones.length)) { setError('Renseignez le nom et au moins une zone.'); return }
-  if (!draft.id.trim()) { setError('Renseignez l’identifiant de la fiche.'); return }
-  if(kind==='team') (draft as FieldTechnician).zones=(draft as FieldTechnician).zones.map(z=>z.trim()).filter(Boolean)
-  const found = entries.some(e => e.id === draft.id)
-  if(found && editingId!==draft.id) {setError('Cet identifiant est déjà utilisé.');return}
-  update('directory.' + kind, found ? entries.map(e => e.id === draft.id ? draft : e) : [...entries, draft]); setDraft(null); setError('')
- }
- return <><SettingsPanel title={title} icon={icon}><div className="configurationDirectoryTools"><Input aria-label={'Rechercher · ' + title} type="search" placeholder="Rechercher un nom, un contact, un shop…" value={query} onChange={e => { setQuery(e.target.value); setPage(1) }} /><Select aria-label={'Filtrer · ' + title} value={filter} onChange={e => { setFilter(e.target.value); setPage(1) }}><option value="all">Tous</option>{kind === 'members' ? Object.entries(memberRoles).map(([id, label]) => <option key={id} value={id}>{label}</option>) : <><option value="true">{kind === 'team' ? 'Disponibles' : 'Actifs'}</option><option value="false">{kind === 'team' ? 'Indisponibles' : 'Inactifs'}</option></>}</Select>{admin && <Button secondary onClick={() => { setEditingId(''); setDraft(newEntry()); setError('') }}><Plus size={16} />{kind === 'members' ? 'Préparer une invitation' : 'Ajouter'}</Button>}</div>
- <div className="configurationTableScroll"><DataTable aria-label={title}><thead><tr><th>Nom</th><th>{kind === 'members' ? 'Rôle / shop' : kind === 'shops' ? 'Ville / responsable' : 'Couverture / compétences'}</th><th>État</th>{admin && <th>Action</th>}</tr></thead><tbody>{rows.map(entry => <tr key={entry.id}><td><div className="configurationPerson">{kind === 'members' && <PersonAvatar name={(entry as SettingsMember).name} src={(entry as SettingsMember).photo || undefined} size={36} />}<span><b>{entry.name}</b><small>{'email' in entry ? entry.email : ''}</small></span></div></td><td>{kind === 'members' ? <>{memberRoles[(entry as SettingsMember).role]}<small>{settings.directory.shops.find(s => s.id === (entry as SettingsMember).shopId)?.name}</small></> : kind === 'shops' ? <>{(entry as SettingsShop).city}<small>{(entry as SettingsShop).manager || 'Responsable non renseigné'}</small></> : <>{(entry as FieldTechnician).zones.join(' · ')}<small>{(entry as FieldTechnician).skills.map(s => skillNames[s]).join(' · ')}</small></>}</td><td><span className="configurationTag">{kind === 'members' ? ({ active: 'Actif', suspended: 'Suspendu', pending: 'Invitation à envoyer' }[(entry as SettingsMember).status]) : kind === 'shops' ? (entry as SettingsShop).active ? 'Actif' : 'Inactif' : (entry as FieldTechnician).available ? 'Disponible' : 'Indisponible'}</span></td>{admin && <td><Button secondary aria-label={'Modifier ' + (entry.name)} onClick={() => { setEditingId(entry.id); setDraft(structuredClone(entry)); setError('') }}><Pencil size={15} /></Button></td>}</tr>)}</tbody></DataTable></div>
- {!rows.length && <TableEmptyState icon={icon} title="Aucun résultat" description="Modifiez votre recherche ou les filtres." onReset={() => { setQuery(''); setFilter('all'); setPage(1) }} />}
- <div className="configurationPagination"><small>{filtered.length} résultat(s)</small><Button secondary disabled={page <= 1} onClick={() => setPage(p => p - 1)}>Précédent</Button><span>{Math.min(page, Math.max(1, Math.ceil(filtered.length / 6)))} / {Math.max(1, Math.ceil(filtered.length / 6))}</span><Button secondary disabled={page * 6 >= filtered.length} onClick={() => setPage(p => p + 1)}>Suivant</Button></div>
- </SettingsPanel>
- {draft && <SettingsPanel title="Modifier la fiche" icon={icon}><div className="configurationFields">{kind === 'members' ? <>{textField('name', 'Nom complet')}{textField('email', 'E-mail', 'email')}{textField('phone', 'Téléphone', 'tel')}<label>Rôle<Select value={(draft as SettingsMember).role} onChange={e => setDraft({ ...draft, role: e.target.value, scope: e.target.value === 'admin' ? 'organization' : 'assigned' } as SettingsMember)}>{Object.entries(memberRoles).map(([id,label]) => <option key={id} value={id}>{label}</option>)}</Select></label><label>Shop<Select value={(draft as SettingsMember).shopId} onChange={e => setDraft({ ...draft, shopId: e.target.value } as SettingsMember)}>{settings.directory.shops.map(s => <option key={s.id} value={s.id}>{s.name}{s.active ? '' : ' (inactif)'}</option>)}</Select></label><label>Périmètre<Select value={(draft as SettingsMember).scope} onChange={e => setDraft({ ...draft, scope: e.target.value } as SettingsMember)}>{(draft as SettingsMember).role === 'admin' && <option value="organization">Organisation</option>}<option value="shop">Shop rattaché</option><option value="assigned">Activités affectées</option></Select></label><label>Statut<Select value={(draft as SettingsMember).status} onChange={e => setDraft({ ...draft, status: e.target.value } as SettingsMember)}><option value="pending">Invitation à envoyer</option><option value="active">Actif (annuaire local)</option><option value="suspended">Suspendu (annuaire local)</option></Select></label></> : kind === 'shops' ? <>{[['name','Nom du shop'],['code','Code du shop'],['city','Ville'],['province','Province'],['commune','Commune'],['manager','Responsable'],['address','Adresse'],['phone','Téléphone'],['email','E-mail'],['hours','Horaires d’ouverture']].map(([key,label]) => textField(key,label))}<SettingsToggle label="Shop actif" checked={(draft as SettingsShop).active} onChange={active => setDraft({ ...draft, active } as SettingsShop)} /></> : <>{textField('name','Nom du technicien')}<label>Shop rattaché<Select value={(draft as FieldTechnician).shopId||''} onChange={e=>setDraft({...draft,shopId:e.target.value} as FieldTechnician)}><option value="">Non rattaché</option>{settings.directory.shops.map(shop=><option value={shop.id} key={shop.id}>{shop.name}</option>)}</Select></label><label>Zones (séparées par des virgules)<Input value={(draft as FieldTechnician).zones.join(',')} onChange={e => setDraft({ ...draft, zones: e.target.value.split(',') } as FieldTechnician)} /></label><SettingsToggle label="Disponible pour affectation" checked={(draft as FieldTechnician).available} onChange={available => setDraft({ ...draft, available } as FieldTechnician)} /><fieldset><legend>Compétences</legend>{Object.entries(skillNames).map(([id,label]) => <SettingsToggle key={id} label={label} checked={(draft as FieldTechnician).skills.includes(id as FieldTechnician['skills'][number])} onChange={checked => setDraft({ ...draft, skills: checked ? [...(draft as FieldTechnician).skills, id] : (draft as FieldTechnician).skills.filter(s => s !== id) } as FieldTechnician)} />)}</fieldset></>}</div>{(kind==='members'||kind==='team')&&<ImageSetting label="Photo de la personne" value={(draft as SettingsMember).photo||''} onChange={photo=>setDraft({...draft,photo} as Entry)} onError={setError}/>} {kind==='shops'&&<div className="configurationTeam"><b>Équipe rattachée</b>{settings.directory.members.filter(m=>m.shopId===draft.id).map(m=><span key={m.id}>{m.name} · {memberRoles[m.role]}</span>)}{settings.directory.team.filter(t=>t.shopId===draft.id).map(t=><span key={t.id}>{t.name} · Technicien</span>)}<small>Modifiez le rattachement depuis la fiche du membre ou du technicien.</small></div>}{error && <p role="alert" className="configurationError">{error}</p>}<div className="configurationInlineActions"><Button onClick={addDraft}>Appliquer à la configuration</Button><Button secondary onClick={() => setDraft(null)}>Annuler</Button></div><small>Enregistrez ensuite la configuration pour rendre cette fiche effective.</small></SettingsPanel>}
- {kind === 'members' && <SettingsNotice>Annuaire local : aucune invitation n’est envoyée et aucun accès serveur n’est accordé ou révoqué ici. L’authentification et les sessions sécurisées nécessitent un service d’identité. Les rôles de démonstration restent accessibles via le menu du compte.</SettingsNotice>}
- {kind === 'team' && !settings.directory.team.length && admin && <Button onClick={() => update('directory.team', structuredClone(defaultFieldTeam))}>Restaurer les équipes de démonstration</Button>}
- </>
+const skills = { installation: 'Installation', production: 'Production', consumption: 'Consommation', integrity: 'Intégrité', communication: 'Communication' } as const
+
+export function DirectorySettings({ settings, update }: { settings: WorkspaceSettings; update: SettingsUpdate }) {
+  const [query, setQuery] = useState(''), [filter, setFilter] = useState('all'), [page, setPage] = useState(1)
+  const [draft, setDraft] = useState<FieldTechnician | null>(null), [error, setError] = useState('')
+  const stored = settings.directory.team
+  const profileId = (id: string) => isDemoWorkspace() ? demoTechnicianIdentity(id) : id
+  const team = readFieldTeam().map(member => {
+    const profile = stored.find(item => profileId(item.id) === member.id)
+    return profile ? { ...member, zones: profile.zones, skills: profile.skills, available: profile.available, photo: profile.photo } : member
+  })
+  const filtered = team.filter(member => `${member.name} ${member.zones.join(' ')}`.toLocaleLowerCase('fr').includes(query.toLocaleLowerCase('fr')) && (filter === 'all' || String(member.available) === filter))
+  const pageCount = Math.max(1, Math.ceil(filtered.length / 6)), currentPage = Math.min(page, pageCount)
+  const rows = filtered.slice((currentPage - 1) * 6, currentPage * 6)
+  const apply = () => {
+    if (!draft) return
+    const zones = draft.zones.map(zone => zone.trim()).filter(Boolean)
+    if (!zones.length || !draft.skills.length) { setError('Renseignez au moins une zone et une compétence.'); return }
+    update('directory.team', [...stored.filter(member => profileId(member.id) !== draft.id), { ...draft, zones }])
+    setDraft(null)
+    setError('')
+  }
+
+  return <>
+    <SettingsPanel title="Équipes terrain" icon={Wrench}>
+      <div className="configurationDirectoryTools">
+        <Input aria-label="Rechercher dans les équipes terrain" type="search" placeholder="Rechercher un technicien ou une zone…" value={query} onChange={event => { setQuery(event.target.value); setPage(1) }} />
+        <Select aria-label="Filtrer les techniciens" value={filter} onChange={event => { setFilter(event.target.value); setPage(1) }}><option value="all">Tous</option><option value="true">Disponibles</option><option value="false">Indisponibles</option></Select>
+      </div>
+      <div className="configurationTableScroll"><DataTable aria-label="Équipes terrain"><thead><tr><th>Nom</th><th>Couverture / compétences</th><th>État</th><th>Action</th></tr></thead><tbody>{rows.map(member => <tr key={member.id}>
+        <td><b>{member.name}</b></td><td>{member.zones.join(' · ')}<small>{member.skills.map(skill => skills[skill]).join(' · ')}</small></td><td><span className="configurationTag">{member.available ? 'Disponible' : 'Indisponible'}</span></td>
+        <td><Button secondary aria-label={'Modifier ' + member.name} onClick={() => { setDraft(member); setError('') }}><Pencil size={15} /></Button></td>
+      </tr>)}</tbody></DataTable></div>
+      {!rows.length && <TableEmptyState icon={Wrench} title="Aucun technicien trouvé" description="Les techniciens apparaissent après activation de leur compte et rattachement à un shop." />}
+      {pageCount > 1 && <div className="configurationPagination"><Button secondary disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Précédent</Button><span>{currentPage} / {pageCount}</span><Button secondary disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>Suivant</Button></div>}
+    </SettingsPanel>
+    {draft && <SettingsPanel title={draft.name} icon={Wrench}>
+      <div className="configurationFields">
+        <label>Zones (séparées par des virgules)<Input value={draft.zones.join(',')} onChange={event => setDraft({ ...draft, zones: event.target.value.split(',') })} /></label>
+        <SettingsToggle label="Disponible pour affectation" checked={draft.available} onChange={available => setDraft({ ...draft, available })} />
+        <fieldset><legend>Compétences</legend>{(Object.keys(skills) as FieldTechnician['skills']).map(skill => <SettingsToggle key={skill} label={skills[skill]} checked={draft.skills.includes(skill)} onChange={checked => setDraft({ ...draft, skills: checked ? [...draft.skills, skill] : draft.skills.filter(item => item !== skill) })} />)}</fieldset>
+      </div>
+      <ImageSetting label="Photo de la personne" value={draft.photo || ''} onChange={photo => setDraft({ ...draft, photo })} onError={setError} />
+      {error && <p role="alert" className="configurationError">{error}</p>}
+      <div className="configurationInlineActions"><Button onClick={apply}>Appliquer à la configuration</Button><Button secondary onClick={() => setDraft(null)}>Annuler</Button></div>
+    </SettingsPanel>}
+  </>
 }

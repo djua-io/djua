@@ -9,7 +9,8 @@
     "check": "tsc -b",
     "typecheck": "tsc -b",
     "test:operations": "node scripts/test-operations.cjs",
-    "quality": "npm run typecheck && npm run test:operations && npm run build"
+    "test:access": "node scripts/test-access.cjs",
+    "quality": "npm run typecheck && npm run test:operations && npm run test:access && npm run build"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^6.1.1",

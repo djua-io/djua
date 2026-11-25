@@ -16,11 +16,12 @@ export function authorizeReportRows(rows: ReportRow[], principal: ReportPrincipa
   if (principal.role === 'admin') return tenant
   const ownShops = tenant.filter(row => !!row.shopId && principal.shopIds.includes(row.shopId))
   if (principal.role === 'shop-admin') return ownShops
-  if (principal.role === 'sales') return ownShops.filter(row => row.salesRepresentativeId === principal.userId)
-  if (principal.role !== 'technician' || !principal.technicianId) return []
-  const work = ownShops.filter(row => ['commissioning', 'interventions'].includes(row.module) && row.technicianId === principal.technicianId)
-  const installations = new Set(work.map(row => row.installationId).filter(Boolean))
-  return ownShops.filter(row => work.includes(row) || row.module === 'installations' && installations.has(row.id))
+  if (principal.role === 'technician' && !principal.technicianId) return []
+  const assigned = new Set(ownShops.filter(row => principal.role === 'sales'
+    ? row.salesRepresentativeId === principal.userId || row.module === 'commissioning' && row.technicianId === principal.userId
+    : (row.module === 'commissioning' || row.module === 'interventions') && (row.technicianId === principal.technicianId || row.installerId === principal.technicianId)))
+  const installations = new Set([...assigned].map(row => row.installationId).filter(Boolean))
+  return ownShops.filter(row => assigned.has(row) || row.module === 'installations' && installations.has(row.id))
 }
 export function authorizedReportShops(shops: ReportShop[], principal: ReportPrincipal) {
   return shops.filter(shop => shop.organizationId === principal.organizationId && (principal.role === 'admin' || principal.shopIds.includes(shop.id)))

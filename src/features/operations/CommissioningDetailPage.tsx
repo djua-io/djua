@@ -9,7 +9,7 @@ import { quoteRecords, QuoteContextCards, QuoteDetails } from '../quotes'
 import { ClientContactBlock } from '../client-contact'
 import { scheduledDateError } from '../../domain/client-contact'
 import { commissioningAddressDetails, type CommissioningAddressDetails } from '../../domain/commissioning-address'
-import { fieldTeam } from './field-team'
+import { readFieldTeam, technicianName } from './field-team'
 import { OperationsBadge } from './OperationsUI'
 import { CommissioningAddressFields } from './CommissioningAddressFields'
 import { useCommissioningDate } from './useCommissioningDate'
@@ -17,7 +17,7 @@ import { CommissioningCompletionDialog } from './CommissioningCompletionDialog'
 import { CommissioningFollowup } from './CommissioningFollowup'
 import './commissioning-detail.css'
 
-export function CommissioningDetailPage({ record, canValidate, onBack, onSave }: { record: CommissioningRecord; canValidate: boolean; onBack: () => void; onSave: (draft: CommissioningRecord, target?: CommissioningStatus) => string | undefined }) {
+export function CommissioningDetailPage({ record, canValidate, canAssign, onBack, onSave }: { record: CommissioningRecord; canValidate: boolean; canAssign: boolean; onBack: () => void; onSave: (draft: CommissioningRecord, target?: CommissioningStatus) => string | undefined }) {
   const policy = useWorkspaceSettings()
   const today = useCommissioningDate()
   const status = commissioningStatus(record, today, policy.commissioning.graceDays)
@@ -32,7 +32,8 @@ export function CommissioningDetailPage({ record, canValidate, onBack, onSave }:
   const alert = useRef<HTMLParagraphElement>(null)
   const contactBlock = useRef<HTMLDivElement>(null)
   const workflow = draft.workflow
-  const installer = fieldTeam.find(person => person.id === draft.technicianId)
+  const team = readFieldTeam(record.shopId)
+  const installer = team.find(person => person.id === draft.technicianId)
   const locked = record.status === 'Terminée'
   const quote = record.acceptedQuote || quoteRecords[record.quoteId]
   const dirty = JSON.stringify(draft) !== JSON.stringify(normalizeCommissioningRecord(record))
@@ -76,8 +77,8 @@ export function CommissioningDetailPage({ record, canValidate, onBack, onSave }:
     date={draft.scheduledDate} onDateChange={date => update('scheduledDate', date)}
     submitLabel={record.status === 'Planifiée' ? 'Enregistrer la planification' : 'Planifier l’installation'}
     onSubmit={planVisit} error={error}
-    context={<><section className="commissionInstallerBlock" aria-label="Affectation de l’installateur"><div className="scheduleContextTitle"><PersonAvatar key={draft.technicianId} name={installer?.name || ''} src={installer?.photo || undefined} /><div><h2>Installateur</h2><p>{installer?.name || 'Non affecté'}{installer && <><br />{installer.available ? 'Disponible' : 'Disponibilité à confirmer'}</>}</p></div></div>
-        <label className="scheduleField">Affecter un installateur<Select value={draft.technicianId} onChange={event => update('technicianId', event.target.value)}><option value="">Sélectionner un installateur</option>{fieldTeam.filter(person => person.skills.includes('installation')).map(person => <option key={person.id} value={person.id}>{person.name}{person.available ? '' : ' · Disponibilité à confirmer'}</option>)}</Select></label>
+    context={<><section className="commissionInstallerBlock" aria-label="Affectation de l’installateur"><div className="scheduleContextTitle"><PersonAvatar key={draft.technicianId} name={installer?.name || ''} src={installer?.photo || undefined} /><div><h2>Installateur</h2><p>{installer?.name || technicianName(draft.technicianId)}{installer && <><br />{installer.available ? 'Disponible' : 'Disponibilité à confirmer'}</>}</p></div></div>
+        <label className="scheduleField">Affecter un installateur<Select disabled={!canAssign} value={draft.technicianId} onChange={event => update('technicianId', event.target.value)}><option value="">Sélectionner un installateur</option>{team.filter(person => person.skills.includes('installation')).map(person => <option key={person.id} value={person.id}>{person.name}{person.available ? '' : ' · Disponibilité à confirmer'}</option>)}</Select></label>
       </section>
       <section ref={contactBlock} className="commissionContactBlock" aria-label="Coordonnées du client"><ClientContactBlock client={contactClient} />
         {addressFields}

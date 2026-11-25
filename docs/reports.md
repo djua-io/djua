@@ -16,13 +16,13 @@ Each distribution has independent Colonnes / Circulaire controls, defaulting to 
 
 ## Access and territory
 
-Reports receive the active demo role from the app shell. The repository applies organization, shop, portfolio or assignment scope before returning records. The view reapplies that scope before geography, filters, options, KPI calculations, charts, comparisons and exports. Changing role remounts the report and clears previous criteria and open export menus. Report models are namespaced by organization, user and role, and loaded activity choices are intersected with permitted modules.
+Reports derive the principal from the signed-in account. The repository checks organization, shop membership, portfolio and work assignments before the report applies filters or calculates KPIs, charts, comparisons and exports. Changing role remounts the report and clears previous criteria and open export menus. Report models are namespaced by organization, user and role, and loaded activity choices are intersected with permitted modules.
 
-- Administrator: the Orange RDC directory, province/city filters, multi-shop selection, team filters and territory comparisons.
-- Shop manager: Shop Gombe and its team in the demo; no city or shop selector.
-- Sales: USER-CHRIS's portfolio within Shop Gombe; no team or network selector.
-- Technician: TECH-02's assigned commissioning dossiers/tickets and their linked known installations; no quote metrics or team/network selectors.
+- Organization administrator: the organization directory, province and city filters, multi-shop selection, team filters and territory comparisons.
+- Shop administrator: activity and team statistics for assigned shops. Accounts with multiple assignments can pick a shop in Reports.
+- Salesperson: own quotes and permitted work and installations within assigned shops.
+- Technician: assigned commissioning dossiers, interventions and linked installations within assigned shops.
 
-Demo ownership is explicit in report-directory.ts. Newly created commissioning dossiers inherit ownership from a known quote; tickets inherit from their installation. An unrecognized record has no shop and is excluded from restricted roles. Administrators can still see such records within their organization. Shops are never assigned from customer communes. Province and city identify the owning shop, while zone describes the customer/site location. The shared directory matches Settings; Kisangani has no report records yet and therefore shows an empty result.
+Demo ownership uses stable record IDs. New commissioning dossiers inherit the shop from their quote and tickets inherit it from their installation. Records with no shop are visible only to organization administrators in that organization. Province and city identify the owning shop, while zone describes the customer/site location. Shops without records show zero counts.
 
 This repository remains a local frontend demonstration with a role simulator. It is not an authenticated security boundary: the future API must derive the principal from the authenticated session, enforce the same authorization predicates server-side on queries and exports, and return only authorized directory options. Other demo module repositories have not been converted to tenant-aware APIs by this report change.

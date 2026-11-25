@@ -4,12 +4,11 @@ import { ArrowRight, BarChart3, CalendarDays, ClipboardCheck, FileText, Info, Ma
 import { calculateReportMetrics, emptyReportFilters, filterReportRows, reportBreakdown, reportModuleLabels, reportTimeline, ticketIsOpen, type ReportFilters, type ReportMetric, type ReportModule, type ReportRow } from '../../domain/reports'
 import { Badge, BarChart, Button, Card, ChartViewSwitch, DataTable, DonutChart, ExportMenu, FilterPopover, FilterTabs, Input, KpiCard, KpiGrid, Select, TableEmptyState, type ChartView, type KpiTone } from '../../shared/ui'
 import { browserStorage } from '../../shared/lib/browser-storage'
-import { fieldTeam } from '../operations'
+import { readFieldTeam, technicianName } from '../operations'
 import { readReportRows } from './reports-data'
-import { authorizeReportRows, authorizedReportShops, emptyReportTerritory, filterReportTerritory, reportPermissions, type ReportRole, type ReportTerritoryFilters } from '../../domain/report-access'
+import { authorizedReportShops, emptyReportTerritory, filterReportTerritory, reportPermissions, type ReportRole, type ReportTerritoryFilters } from '../../domain/report-access'
 import {readWorkspaceSettings} from '../settings/data'
-import {shopDirectory} from '../settings/directory'
-import { demoReportPrincipal } from './report-directory'
+import { reportPrincipal } from './report-directory'
 import { ReportScope, ReportTerritoryComparison } from './ReportScope'
 import './reports.css'
 
@@ -21,7 +20,7 @@ const overviewIds = ['quotes-total', 'commissioning-total', 'installations-total
 const number = (value: number) => value.toLocaleString('fr-FR', { maximumFractionDigits: 1 })
 const metricValue = (metric: ReportMetric) => metric.value === null ? 'Non mesuré' : number(metric.value) + ({ number: '', percent: ' %', usd: ' $', hours: ' h' }[metric.unit])
 const dateLabel = (value: string) => value ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value + 'T12:00:00')) : 'Instantané actuel'
-const owner = (id: string) => fieldTeam.find(person => person.id === id)?.name || (id ? 'Responsable inconnu' : 'Non affecté')
+const owner = technicianName
 const recordRoute = (row: ReportRow) => row.module === 'commissioning' ? `/mise-en-service?dossier=${encodeURIComponent(row.id)}` : row.module === 'interventions' ? `/interventions?ticket=${encodeURIComponent(row.id)}` : `${moduleUI[row.module].route}/${encodeURIComponent(row.id)}`
 type ReportTab = 'overview' | ReportModule | 'custom'
 type Template = { name: string; modules: ReportModule[]; metricIds: string[] }
@@ -66,15 +65,17 @@ function Workload({ rows }: { rows: ReportRow[] }) {
 }
 
 export function ReportsPage({ role }: { role: ReportRole }) {
-  const principal = useMemo(() => demoReportPrincipal(role), [role])
+  const principal = useMemo(reportPrincipal, [])
   const permissions = reportPermissions(principal)
   const modules = permissions.modules
-  const [snapshot, setSource] = useState(() => readReportRows(principal))
+  const [snapshot, setSource] = useState(readReportRows)
   const [territory, setTerritory] = useState<ReportTerritoryFilters>(emptyReportTerritory)
-  const scopedShops = authorizedReportShops(shopDirectory, principal)
-  const source = filterReportTerritory(authorizeReportRows(snapshot, principal), permissions.network ? territory : emptyReportTerritory)
+  const { organization, directory } = readWorkspaceSettings()
+  const scopedShops = authorizedReportShops(directory.shops, principal)
+  const fieldTeam = readFieldTeam()
+  const source = filterReportTerritory(snapshot, territory)
   const templateStoreKey = templateKey + ':' + principal.organizationId + ':' + principal.userId + ':' + role
-  const refresh = useCallback(() => setSource(readReportRows(principal)), [principal])
+  const refresh = useCallback(() => setSource(readReportRows()), [])
   useEffect(() => { const timer = window.setInterval(refresh, 60000); window.addEventListener('focus', refresh); window.addEventListener('storage', refresh); return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh); window.removeEventListener('storage', refresh) } }, [refresh])
   const [tab, setTab] = useState<ReportTab>('overview')
   const [filters, setFilters] = useState<ReportFilters>(() => { const period = readWorkspaceSettings().reports.period; if (period === 'all') return emptyReportFilters; const end = new Date(), start = new Date(end); if (period === 'year') start.setMonth(0,1); else start.setDate(start.getDate() - (period === '30' ? 29 : 89)); return { ...emptyReportFilters, start: start.toLocaleDateString('en-CA'), end: end.toLocaleDateString('en-CA') } })
@@ -106,7 +107,10 @@ export function ReportsPage({ role }: { role: ReportRole }) {
   const statuses = [...new Set(beforeStatus.map(row => row.status))].sort((a, b) => a.localeCompare(b, 'fr'))
   const zones = [...new Set(source.map(row => row.zone))].sort((a, b) => a.localeCompare(b, 'fr'))
   const periodLabel = filters.start || filters.end ? `${filters.start ? dateLabel(filters.start) : 'Début'} – ${filters.end ? dateLabel(filters.end) : 'Aujourd’hui'}` : 'Toutes les dates'
-  const territoryLabel = permissions.network ? [territory.province, territory.city, ...(territory.shopIds.length ? scopedShops.filter(shop => territory.shopIds.includes(shop.id)).map(shop => shop.name) : [])].filter(Boolean).join(' · ') || 'Réseau Orange RDC' : role === 'technician' ? 'Mes affectations terrain' : scopedShops.map(shop => shop.name).join(', ') + (role === 'sales' ? ' · Mon portefeuille' : '')
+  const selectedShops = scopedShops.filter(shop => !territory.shopIds.length || territory.shopIds.includes(shop.id)).map(shop => shop.name).join(', ')
+  const territoryLabel = permissions.network
+    ? [territory.province, territory.city, territory.shopIds.length ? selectedShops : ''].filter(Boolean).join(' · ') || organization.name
+    : [selectedShops || 'Aucun shop rattaché', role === 'technician' ? 'Mes affectations terrain' : role === 'sales' ? 'Mon portefeuille' : ''].filter(Boolean).join(' · ')
   const scopeLabel = `${periodLabel} · ${territoryLabel} · ${filters.zone || 'Toutes les zones autorisées'}`
   const metadata = [['Accès', role], ['Périmètre autorisé', territoryLabel], ['Période', periodLabel], ['Zone', filters.zone || 'Toutes les zones'], ['Responsable', filters.technician ? owner(filters.technician === 'unassigned' ? '' : filters.technician) : permissions.team ? 'Tous dans le périmètre' : role === 'technician' ? owner(principal.technicianId || '') : 'Mon portefeuille'], ['Statut', filters.status || 'Tous'], ['Recherche', filters.search || 'Aucune'], ['Priorité', filters.priority || 'Toutes'], ['Incident', filters.category || 'Tous'], ['Kit', filters.kit || 'Tous'], ['Source', 'Données de démonstration · statuts actuels'], ['Parc solaire', 'Instantané actuel, hors filtre de dates']]
   const exportRows = exportMode === 'summary' ? [...metadata.map(([label, value]) => ['Périmètre', label, value, '']), ...selectedMetrics.map(metric => [reportModuleLabels[metric.module], metric.label, metricValue(metric), metric.detail])] : rows.map(row => [row.id, reportModuleLabels[row.module], row.client, row.province || 'Non renseignée', row.city || 'Non renseignée', row.shopName || 'Non rattaché', row.zone, row.status, row.technicianId ? owner(row.technicianId) : ['commissioning', 'interventions'].includes(row.module) ? 'Non affecté' : 'Non renseigné', dateLabel(row.date), row.detail])
@@ -118,7 +122,7 @@ export function ReportsPage({ role }: { role: ReportRole }) {
   }
   return <section className="workspacePage analyticsPage">
     <header className="analyticsHeading"><div><h1>Rapports</h1><p>Du devis à la résolution : mesurez vos activités commerciales et terrain.</p></div><div className="analyticsActions"><Button secondary aria-label="Actualiser les rapports" onClick={refresh}><RefreshCw size={16} /></Button><Select aria-label="Contenu de l’export" value={exportMode} onChange={event => setExportMode(event.target.value)}><option value="summary">Exporter la synthèse</option><option value="details">Exporter les dossiers</option></Select><ExportMenu title={`Rapport Djúa · ${scopeLabel}${exportMode === 'details' ? ' · ' + (filters.status || 'Tous statuts') : ''}`} fileName={`rapport-djua-${tab}-${exportMode}`} columns={exportMode === 'summary' ? ['Activité', 'Indicateur', 'Valeur', 'Définition'] : ['Référence', 'Activité', 'Client', 'Province', 'Ville', 'Shop', 'Zone', 'Statut', 'Responsable', 'Date de création / détection', 'Détail']} rows={exportRows} /></div></header>
-    <ReportScope principal={principal} shops={scopedShops} value={territory} onChange={value => { setTerritory(value); update('zone', ''); update('technician', '') }} />
+    <ReportScope principal={principal} organization={organization.name} shops={scopedShops} value={territory} onChange={value => { setTerritory(value); update('zone', ''); update('technician', '') }} />
     <div className="analyticsScope"><label><CalendarDays size={16} /><Select aria-label="Période du rapport" value={period} onChange={event => choosePeriod(event.target.value)}><option value="all">Toutes les dates</option><option value="30">30 derniers jours</option><option value="90">90 derniers jours</option><option value="year">Cette année</option><option value="custom">Période personnalisée</option></Select></label><label><MapPin size={16} /><Select aria-label="Zone du rapport" value={filters.zone} onChange={event => update('zone', event.target.value)}><option value="">Toutes les zones autorisées</option>{zones.map(zone => <option key={zone}>{zone}</option>)}</Select></label><FilterPopover title="Filtrer les rapports" open={filtersOpen} onOpenChange={setFiltersOpen}
       value={{ start: filters.start, end: filters.end, technician: filters.technician, priority: filters.priority, category: filters.category, kit: filters.kit }}
       defaults={{ start: '', end: '', technician: '', priority: '', category: '', kit: '' }}

@@ -1,14 +1,21 @@
 import { BrowserRouter } from 'react-router-dom'
 import { BuildingSizingPage, SizingCustomerDetailsPage, SizingProjectTypePage } from '../features/sizing'
 import { CommissioningPage, InterventionsPage } from '../features/operations'
+import { assignWorkspaceWork, readWorkspaceWork } from '../features/operations/data'
 import { DjuaApp } from './legacy/DjuaApp'
 import { useWorkspaceProfile } from './WorkspaceShell'
-import { profileCanAccessPath } from './navigation'
+import { AccessRoutes, connectWorkspaceWork } from '../features/access'
+import { WorkspaceRoutes } from './WorkspaceRoutes'
+import { SettingsPage } from '../features/settings'
+
+connectWorkspaceWork({ read: readWorkspaceWork, assign: assignWorkspaceWork })
 
 function CommissioningRoute() {
   const role = useWorkspaceProfile()
-  return <CommissioningPage canValidate={profileCanAccessPath(role, '/mise-en-service')} />
+  return <CommissioningPage canValidate={role === 'admin' || role === 'shop-admin'} />
 }
+
+function SettingsRoute() { return <SettingsPage role={useWorkspaceProfile()} /> }
 
 /**
  * Application composition root. Providers and application-wide boundaries
@@ -17,7 +24,7 @@ function CommissioningRoute() {
 export function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
-      <DjuaApp newSizingEntry={<SizingProjectTypePage />} buildingSizingEntry={<BuildingSizingPage />} customerDetailsEntry={<SizingCustomerDetailsPage />} commissioningEntry={<CommissioningRoute />} interventionsEntry={<InterventionsPage />} />
+      <AccessRoutes><WorkspaceRoutes><DjuaApp newSizingEntry={<SizingProjectTypePage />} buildingSizingEntry={<BuildingSizingPage />} customerDetailsEntry={<SizingCustomerDetailsPage />} commissioningEntry={<CommissioningRoute />} interventionsEntry={<InterventionsPage />} settingsEntry={<SettingsRoute />} /></WorkspaceRoutes></AccessRoutes>
     </BrowserRouter>
   )
 }

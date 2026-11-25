@@ -1,25 +1,56 @@
 import { canManageOrganizationSettings, defaultPersonalSettings, defaultWorkspaceSettings, mergeSettings, workspaceSettingsError, settingsShapeError, personalSettingsError, type PersonalSettings, type SettingsRole, type WorkspaceSettings } from '../../domain/settings'
-import { browserStorage } from '../../shared/lib/browser-storage'
+import { identityName } from '../../domain/identity-access'
+import { demoOrganizationId, workspaceShopId } from '../../domain/workspace-access'
+import { isExploringDemo, isDemoWorkspace, workspaceActor, workspaceName, workspaceShops, workspaceStorage as browserStorage } from '../access/workspace'
 const workspaceKey = 'djua-settings-orange-cd-v1'
 const personalKey = (role: SettingsRole) => `djua-preferences-chris-${role}-v1`
 export const settingsChanged = 'djua-settings-changed'
 const notify = () => { if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') window.dispatchEvent(new Event(settingsChanged)) }
-export function readWorkspaceSettings(): WorkspaceSettings {
-  try {
-    const value = mergeSettings(defaultWorkspaceSettings, browserStorage.get<unknown>(workspaceKey, {}))
-    return workspaceSettingsError(value) ? structuredClone(defaultWorkspaceSettings) : value
-  } catch { return structuredClone(defaultWorkspaceSettings) }
+function workspaceDefaults(): WorkspaceSettings {
+ const defaults = structuredClone(defaultWorkspaceSettings)
+ if (isDemoWorkspace()) return defaults
+ defaults.organization = { ...defaults.organization, name: workspaceName() || 'Djúa', email: '', address: '', phone: '', website: '', legalName: '' }
+ defaults.directory = { members: [], shops: [], team: [], devices: [] }
+ return defaults
 }
+
+export function readWorkspaceSettings(): WorkspaceSettings {
+ const defaults = workspaceDefaults(), actor = workspaceActor()
+ let value: WorkspaceSettings
+ try {
+  value = mergeSettings(defaults, browserStorage.get<unknown>(workspaceKey, {}))
+  if (workspaceSettingsError(value, Boolean(actor))) value = defaults
+ } catch { value = defaults }
+ if (actor) {
+  const storedShops = value.directory.shops
+  value.directory.members = []
+  value.directory.shops = workspaceShops(actor, true).map(shop => {
+   const previous = storedShops.find(item => workspaceShopId(item.id) === shop.id)
+   return { manager: '', commercials: 0, technicians: 0, ...previous, ...shop, code: shop.code || previous?.code || shop.id.slice(0, 8).toUpperCase(), province: shop.province || previous?.province || shop.city, address: shop.address || '', phone: shop.phone || '', email: shop.email || '', hours: shop.hours || '' }
+  })
+  value.directory.team = value.directory.team.map(person => ({ ...person, shopId: workspaceShopId(person.shopId) }))
+ }
+ return value
+}
+const preferencesId = (role: SettingsRole) => workspaceActor()?.id ?? role
+type PreferenceRoot = { personalPreferences?: Partial<Record<string, PersonalSettings>> }
 export function readPersonalSettings(role: SettingsRole): PersonalSettings {
-  try {
-    const root = browserStorage.get<{ personalPreferences?: Partial<Record<SettingsRole,PersonalSettings>> }>(workspaceKey,{})
-    const value = mergeSettings(defaultPersonalSettings, root?.personalPreferences?.[role] || browserStorage.get<unknown>(personalKey(role), {}))
-    return personalSettingsError(value) ? structuredClone(defaultPersonalSettings) : value
-  } catch { return structuredClone(defaultPersonalSettings) }
+ const actor = workspaceActor()
+ const defaults = actor ? { ...defaultPersonalSettings, name: identityName(actor), email: actor.email, phone: actor.phone } : defaultPersonalSettings
+ try {
+  const root = browserStorage.get<PreferenceRoot>(workspaceKey, {})
+  const previous = !actor || isExploringDemo() && actor.organizationId === demoOrganizationId
+   ? root?.personalPreferences?.[role] || browserStorage.get<unknown>(personalKey(role), {})
+   : {}
+  const value = mergeSettings(defaults, root?.personalPreferences?.[preferencesId(role)] || previous)
+  if (actor) Object.assign(value, { name: defaults.name, email: defaults.email, phone: defaults.phone })
+  return personalSettingsError(value, Boolean(actor)) ? structuredClone(defaults) : value
+ } catch { return structuredClone(defaults) }
 }
 function prepareWorkspaceSettings(role: SettingsRole, settings: WorkspaceSettings) {
-  if (!canManageOrganizationSettings(role)) throw new Error('Seul l’administrateur peut modifier les règles de l’organisation.')
-  const error = workspaceSettingsError(settings)
+  const actor = workspaceActor()
+  if (actor ? actor.role !== 'admin' : !canManageOrganizationSettings(role)) throw new Error('Seul l’administrateur peut modifier les règles de l’organisation.')
+  const error = workspaceSettingsError(settings, Boolean(actor))
   if (error) throw new Error(error)
   const previous = readWorkspaceSettings()
   const sections = (Object.keys(settings) as (keyof WorkspaceSettings)[]).filter(key => key !== 'audit' && JSON.stringify(settings[key]) !== JSON.stringify(previous[key]))
@@ -32,19 +63,19 @@ export function saveWorkspaceSettings(role: SettingsRole,settings:WorkspaceSetti
  browserStorage.set(workspaceKey,{...next,...(root?.personalPreferences?{personalPreferences:root.personalPreferences}:{})});notify()
 }
 export function savePersonalSettings(role: SettingsRole, settings: PersonalSettings) {
- const issue=personalSettingsError(settings);if(issue)throw new Error(issue)
- const root=browserStorage.get<{personalPreferences?:Partial<Record<SettingsRole,PersonalSettings>>}>(workspaceKey,{})
- if(root?.personalPreferences) browserStorage.set(workspaceKey,{...readWorkspaceSettings(),personalPreferences:{...root.personalPreferences,[role]:settings}})
+ const issue=personalSettingsError(settings, Boolean(workspaceActor()));if(issue)throw new Error(issue)
+ const root=browserStorage.get<PreferenceRoot>(workspaceKey,{})
+ if(root?.personalPreferences || workspaceActor()) browserStorage.set(workspaceKey,{...browserStorage.get<object>(workspaceKey,{}),personalPreferences:{...root?.personalPreferences,[preferencesId(role)]:settings}})
  else browserStorage.set(personalKey(role), settings)
  notify()
 }
 /** One browser write commits workspace and account drafts together, including images and audit. */
 export function saveSettingsBundle(role:SettingsRole, drafts:{workspace?:WorkspaceSettings;personal:PersonalSettings}) {
- const personalIssue=personalSettingsError(drafts.personal);if(personalIssue)throw new Error(personalIssue)
+ const personalIssue=personalSettingsError(drafts.personal, Boolean(workspaceActor()));if(personalIssue)throw new Error(personalIssue)
  if(drafts.workspace && JSON.stringify(drafts.workspace.audit)!==JSON.stringify(readWorkspaceSettings().audit)) throw new Error('La configuration a changé dans un autre onglet. Annulez vos modifications pour charger la dernière version avant de réessayer.')
- const workspace=drafts.workspace?prepareWorkspaceSettings(role,drafts.workspace):readWorkspaceSettings()
- const root=browserStorage.get<{personalPreferences?:Partial<Record<SettingsRole,PersonalSettings>>}>(workspaceKey,{})
- browserStorage.set(workspaceKey,{...workspace,personalPreferences:{...root?.personalPreferences,[role]:structuredClone(drafts.personal)}})
+ const workspace=drafts.workspace?prepareWorkspaceSettings(role,drafts.workspace):browserStorage.get<object>(workspaceKey,{})
+ const root=browserStorage.get<PreferenceRoot>(workspaceKey,{})
+ browserStorage.set(workspaceKey,{...workspace,personalPreferences:{...root?.personalPreferences,[preferencesId(role)]:structuredClone(drafts.personal)}})
  notify()
 }
 export function parseSettingsImport(text: string) {
@@ -52,9 +83,11 @@ export function parseSettingsImport(text: string) {
   if (!parsed || typeof parsed !== 'object' || !('organization' in parsed) || !('quotes' in parsed)) throw new Error('Ce fichier n’est pas une configuration Djúa.')
   const shape = settingsShapeError(defaultWorkspaceSettings, parsed)
   if(shape) throw new Error(shape)
-  const value = mergeSettings(defaultWorkspaceSettings, parsed)
-  value.audit = readWorkspaceSettings().audit
-  const issue = workspaceSettingsError(value)
+  const current = readWorkspaceSettings()
+  const value = mergeSettings(workspaceDefaults(), parsed)
+  value.audit = current.audit
+  if (workspaceActor()) value.directory = current.directory
+  const issue = workspaceSettingsError(value, Boolean(workspaceActor()))
   if (issue) throw new Error(issue)
   return value
 }

@@ -346,6 +346,19 @@ test('Technician reports exclude quotes and unrelated installations even in thei
   assert.ok(!reportAccess.reportPermissions({...principal,role:'technician'}).modules.includes('quotes'))
   assert.deepEqual(reportAccess.authorizeReportRows(accessRows,{...principal,role:'technician',technicianId:''}),[])
 })
+test('Reports include assigned work and linked installations only inside the member’s shops', () => {
+  const dossier = { ...accessRows.find(row => row.id === 'C1'), technicianId: 'U1', installerId: 'T1', salesRepresentativeId: 'U2' }
+  const installation = { ...accessRows.find(row => row.id === 'I1'), salesRepresentativeId: 'U2' }
+  const otherShop = { ...dossier, id: 'C3', shopId: 'LIMETE' }
+  const rows = [...accessRows.filter(row => !['C1', 'I1'].includes(row.id)), dossier, installation, otherShop]
+  for (const role of ['sales', 'technician']) {
+    const visible = reportAccess.authorizeReportRows(rows, { ...principal, role })
+    assert.ok(visible.some(row => row.id === 'C1'))
+    assert.ok(visible.some(row => row.id === 'I1'))
+    assert.ok(!visible.some(row => row.id === 'C3' || row.id === 'I2'))
+    assert.equal(reports.calculateReportMetrics(visible).find(metric => metric.id === 'commissioning-total').value, 1)
+  }
+})
 test('Territory filters and resets cannot broaden an already authorized report scope',()=>{
   const visible=reportAccess.authorizeReportRows(accessRows,principal)
   assert.deepEqual(reportAccess.filterReportTerritory(visible,{province:'',city:'',shopIds:['LIMETE']}),[])

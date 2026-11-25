@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { commissioningDelayDays, commissioningStatus, normalizeCommissioningRecord, type CommissioningRecord } from '../../domain/commissioning'
 import { Button, PersonAvatar, WorkflowSummary } from '../../shared/ui'
 import { formatOperationDate } from './operations-data'
-import { fieldTeam, technicianName } from './field-team'
+import { readFieldTeam, technicianName } from './field-team'
 import fieldTeamPortrait from '../../assets/field-team-demo.png'
 
 export function CommissioningFollowup({ record, today, canValidate, onEdit, onAdvance }: { record: CommissioningRecord; today: string; canValidate: boolean; onEdit: () => void; onAdvance: () => void }) {
@@ -18,7 +18,7 @@ export function CommissioningFollowup({ record, today, canValidate, onEdit, onAd
     iconTone={late ? 'warning' : toPlan ? 'accent' : 'success'} icon={late ? <ClockAlert size={23} /> : <Check size={23} />}
     items={[
       { label: late ? 'Rendez-vous dépassé' : 'Rendez-vous prévu', value: formatOperationDate(record.scheduledDate), detail: workflow.timeSlot || 'Créneau non renseigné', icon: <CalendarClock size={17} />, complete: Boolean(record.scheduledDate && workflow.timeSlot), showStatusIcon: false },
-      { label: 'Installateur affecté', value: technicianName(record.technicianId), detail: 'Responsable du passage sur site', icon: <Wrench size={17} />, complete: Boolean(record.technicianId), avatar: <PersonAvatar key={record.technicianId} name={record.technicianId ? technicianName(record.technicianId) : ''} src={record.technicianId ? fieldTeam.find(t=>t.id===record.technicianId)?.photo || fieldTeamPortrait : undefined} /> },
+      { label: 'Installateur affecté', value: technicianName(record.technicianId), detail: 'Responsable du passage sur site', icon: <Wrench size={17} />, complete: Boolean(record.technicianId), avatar: <PersonAvatar key={record.technicianId} name={record.technicianId ? technicianName(record.technicianId) : ''} src={record.technicianId ? readFieldTeam(record.shopId).find(t=>t.id===record.technicianId)?.photo || fieldTeamPortrait : undefined} /> },
       { label: 'Client', value: record.client, detail: record.phone || 'Téléphone non renseigné', icon: <UserRound size={17} />, complete: Boolean(record.client), showStatusIcon: false },
       { label: 'Site d’installation', value: record.zone, detail: record.address || 'Adresse non renseignée', icon: <MapPin size={17} />, complete: Boolean(record.address), showStatusIcon: false },
     ]}

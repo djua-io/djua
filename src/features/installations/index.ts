@@ -6,5 +6,5 @@ export { InstallationPeriodFilter, useInstallationPeriod } from './InstallationP
 export { InstallationListPage } from './InstallationListPage'
 export { InstallationStatusBadge } from './InstallationStatusBadge'
 export { installationRecords } from './installation-records'
-export { readInstallationRecords, readCommissionedInstallations, saveCommissionedInstallations, findCommissionedInstallation } from './commissioned-installations'
+export { readInstallationRecords, readCommissionedInstallations, saveCommissionedInstallations, findCommissionedInstallation, installationShop } from './commissioned-installations'
 export { CommissionedInstallationPage } from './CommissionedInstallationPage'

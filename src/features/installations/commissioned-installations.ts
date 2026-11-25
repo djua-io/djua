@@ -1,9 +1,46 @@
 import type { CommissionedInstallation } from '../../domain/commissioned-installations'
+import { canViewShop, demoOrganizationId, demoRecordShop, workspaceManager, workspaceShopId } from '../../domain/workspace-access'
 import { browserStorage } from '../../shared/lib/browser-storage'
+import { isDemoWorkspace, organizationStorageKey, workspaceActor, workspaceShops } from '../access/workspace'
+import { readAssignedInstallationIds } from '../operations/data'
 import { installationRecords } from './installation-records'
 
 const key = 'djua-commissioned-installations-v1'
-export const readCommissionedInstallations = () => browserStorage.get<CommissionedInstallation[]>(key, [])
-export const saveCommissionedInstallations = (records: CommissionedInstallation[]) => browserStorage.set(key, records)
-export const findCommissionedInstallation = (id: string) => readCommissionedInstallations().find(record => record.summary.id === id)
-export const readInstallationRecords = () => [...readCommissionedInstallations().map(record => record.summary).filter(record => !installationRecords.some(existing => existing.id === record.id)), ...installationRecords]
+const organization = () => workspaceActor()?.organizationId || demoOrganizationId
+export const readCommissionedInstallations = (organizationId = organization()) => browserStorage.get<CommissionedInstallation[]>(organizationStorageKey(organizationId, key), [])
+export const saveCommissionedInstallations = (records: CommissionedInstallation[]) => browserStorage.set(organizationStorageKey(organization(), key), records)
+
+export function installationShop(id: string, organizationId = organization()) {
+  const record = readCommissionedInstallations(organizationId).find(item => item.summary.id === id)
+  return workspaceShopId(record?.shopId) || (organizationId === demoOrganizationId ? demoRecordShop(id) || demoRecordShop(record?.quoteId || '') : '')
+}
+
+function hasInstallationAccess(id: string, owned: Set<string>) {
+  const actor = workspaceActor()
+  if (!actor) return true
+  if (!canViewShop(actor, installationShop(id))) return false
+  if (actor.role === 'admin' || actor.role === 'shop-admin' || owned.has(id)) return true
+  return actor.role === 'sales' && (readCommissionedInstallations().some(item => item.summary.id === id && item.ownerId === actor.id) || (isDemoWorkspace() && installationShop(id) === 'demo-gombe' && actor.id === 'sales'))
+}
+
+export const findCommissionedInstallation = (id: string) => readInstallationRecords().some(record => record.id === id) ? readCommissionedInstallations().find(record => record.summary.id === id) : undefined
+
+export function readInstallationRecords() {
+  const fixtures = isDemoWorkspace() ? installationRecords : []
+  const saved = readCommissionedInstallations().map(record => record.summary).filter(record => !fixtures.some(existing => existing.id === record.id))
+  const assigned = workspaceActor() ? readAssignedInstallationIds() : new Set<string>()
+  return [...saved, ...fixtures].filter(record => hasInstallationAccess(record.id, assigned))
+}
+
+export function addInstallation({ client, site, location, shopId }: { client: string; site: string; location: string; shopId: string }) {
+  const actor = workspaceActor(), shop = workspaceShops(actor).find(item => item.id === shopId)
+  if (!workspaceManager(actor) || (actor && !shop)) throw new Error('Sélectionnez un shop autorisé pour ajouter cette installation.')
+  const existing = readCommissionedInstallations()
+  const id = `INS-${crypto.randomUUID().slice(0, 8).toUpperCase()}`
+  const record: CommissionedInstallation = {
+    summary: { id, client: client.trim(), site, location: location.trim(), address: location.trim(), production: 'Données indisponibles', consumption: 'Données indisponibles', boxPosition: 'Position indisponible', positionNeedsCheck: false, boxIntegrity: 'Données indisponibles', integrityNeedsCheck: false, global: 'Sans données', last: 'Aucune donnée reçue', lastDataAgeMinutes: 1441, status: 'watch' },
+    commissioningId: '', quoteId: '', shopId: shop?.id, ownerId: actor?.id, kit: '', hasBox: false, boxId: '', latitude: '', longitude: '', validatedAt: '', readings: null,
+  }
+  saveCommissionedInstallations([record, ...existing])
+  return record.summary
+}

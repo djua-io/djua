@@ -6,7 +6,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, CalendarDays, CreditCard, SolarPanel } from 'lucide-react'
 import { type PaymentMode } from '../../../domain/financing'
 import { sizingSystemSummary, type Appliance } from '../../../domain/sizing'
-import { browserStorage } from '../../../shared/lib/browser-storage'
+import { sizingDraftStorage } from '../../../features/access/workspace'
 import { Button, ChoiceGroup, DetailCard, DetailLayout, Page } from '../../../shared/ui'
 import { readSizingPaymentMode, saveSizingPaymentMode } from './payment-repository'
 import './sizing-payment.css'
@@ -20,7 +20,7 @@ export function SizingPaymentPage({role = 'sales'}: {role?:SettingsRole}) {
   const settings = useWorkspaceSettings()
   const [error, setError] = useState('')
   const [payment, setPayment] = useState<PaymentMode>(() => { const mode=readSizingPaymentMode(); return mode==='cash' && settings.quotes.cashEnabled || mode==='plan' && settings.quotes.planEnabled ? mode : settings.quotes.cashEnabled ? 'cash' : 'plan' })
-  const [items] = useState(() => browserStorage.get<Appliance[]>('djua-items', []))
+  const [items] = useState(() => sizingDraftStorage.get<Appliance[]>('djua-items', []))
   const { daily, solarKw, batteryCapacity, inverterKva } = sizingSystemSummary(items, settings.sizing)
   const number = (value: number) => value.toLocaleString('fr-FR', { maximumFractionDigits: 2 })
   const selectPayment = (value: string) => {

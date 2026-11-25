@@ -26,7 +26,7 @@ export const commissioningChecks = [
 ] as const
 export type CommissioningRecord = {
   id: string; installationId: string; quoteId: string; client: string; phone: string; address: string; zone: string; kit: string
-  status: CommissioningStatus; technicianId: string; scheduledDate: string; latitude: string; longitude: string
+  status: CommissioningStatus; technicianId: string; assigneeId?: string; shopId?: string; scheduledDate: string; latitude: string; longitude: string
   hasBox: boolean; boxId: string; checks: string[]; note: string; holdReason: string; evidence: OperationEvidence[]; history: OperationsHistoryEntry[]
   workflow?: CommissioningWorkflow
   acceptedQuote?: QuoteDirectoryEntry

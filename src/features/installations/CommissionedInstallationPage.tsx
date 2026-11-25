@@ -1,6 +1,8 @@
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowRight, ClipboardCheck, House, MapPin, Phone, Radio, ShieldCheck, UserRound, Wrench } from 'lucide-react'
 import { DetailCard, DetailLayout, TableEmptyState } from '../../shared/ui'
+import { workspaceActor } from '../access/workspace'
+import { workspaceManager } from '../../domain/workspace-access'
 import { findCommissionedInstallation } from './commissioned-installations'
 import { InstallationPeriodFilter, useInstallationPeriod } from './InstallationPeriodFilter'
 import './commissioned-installation.css'
@@ -20,7 +22,7 @@ export function CommissionedInstallationPage({ tab = 'overview' }: { tab?: keyof
   const view = views[tab]
   const dossierUrl = '/mise-en-service?dossier=' + record.commissioningId
   return <section className="workspacePage installationDetailPage commissionedInstallationPage">
-    <div className="workspaceHeading installationDetailHead"><div><span><h1>{record.summary.client}</h1><span className="commissionedWaiting">En attente de données</span></span><p>{id}<b>•</b>{record.summary.address}<b>•</b>Dernière donnée : aucune donnée reçue</p></div><div><InstallationPeriodFilter period={period} onChange={setPeriod} /><Link className="button" to={'/interventions?installation=' + encodeURIComponent(id)}><Wrench size={16} />Créer une intervention</Link></div></div>
+    <div className="workspaceHeading installationDetailHead"><div><span><h1>{record.summary.client}</h1><span className="commissionedWaiting">En attente de données</span></span><p>{id}<b>•</b>{record.summary.address}<b>•</b>Dernière donnée : aucune donnée reçue</p></div><div><InstallationPeriodFilter period={period} onChange={setPeriod} />{workspaceManager(workspaceActor()) && <Link className="button" to={'/interventions?installation=' + encodeURIComponent(id)}><Wrench size={16} />Créer une intervention</Link>}</div></div>
     <nav className="installationTabs" aria-label="Navigation de l’installation">{Object.entries(views).map(([key, item]) => <button type="button" key={key} className={key === tab ? 'active' : ''} aria-current={key === tab ? 'page' : undefined} onClick={() => navigate({ pathname: '/installations/' + id + item.path, search })}>{item.label}</button>)}</nav>
     <DetailLayout sidebarLabel="Résumé et actions de l’installation" sidebar={<>
       <DetailCard title="Résumé installation"><dl className="detailFacts">
@@ -28,9 +30,9 @@ export function CommissionedInstallationPage({ tab = 'overview' }: { tab?: keyof
         <dt><House size={16} />Installation</dt><dd>{id}</dd>
         <dt><MapPin size={16} />Adresse</dt><dd>{record.summary.address}</dd>
         <dt><Radio size={16} />Box</dt><dd>{record.hasBox ? record.boxId : 'Sans box IoT'}</dd>
-        <dt><ClipboardCheck size={16} />Mise en service</dt><dd>Validée</dd>
+        <dt><ClipboardCheck size={16} />Mise en service</dt><dd>{record.commissioningId ? 'Validée' : 'Non renseignée'}</dd>
       </dl></DetailCard>
-      <DetailCard title="Actions rapides"><div className="commissionedActions"><Link to={dossierUrl}><ClipboardCheck size={17} />Voir le dossier de mise en service<ArrowRight size={16} /></Link>{record.summary.phone && <a href={'tel:' + record.summary.phone.replace(/[^\d+]/g, '')}><Phone size={17} />Contacter le client<ArrowRight size={16} /></a>}</div></DetailCard>
+      <DetailCard title="Actions rapides"><div className="commissionedActions">{record.commissioningId && <Link to={dossierUrl}><ClipboardCheck size={17} />Voir le dossier de mise en service<ArrowRight size={16} /></Link>}{record.summary.phone && <a href={'tel:' + record.summary.phone.replace(/[^\d+]/g, '')}><Phone size={17} />Contacter le client<ArrowRight size={16} /></a>}</div></DetailCard>
     </>}>
       <DetailCard title={view.title} className="commissionedMonitoring"><TableEmptyState title={view.emptyTitle} description={view.description} icon={view.icon} /></DetailCard>
     </DetailLayout>

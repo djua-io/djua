@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, Clock3, Lightbulb, ListChecks, MapPin } from 'lucide-react'
-import { Button, Page } from '../../../shared/ui'
+import { Button, Page, Select } from '../../../shared/ui'
+import { selectedWorkspaceShop, selectWorkspaceShop, workspaceActor, workspaceShops } from '../../access/workspace'
 import sizingProjectBusiness from '../../../assets/sizing-project-business.png'
 import sizingProjectHouse from '../../../assets/sizing-project-house.png'
 import sizingProjectResidence from '../../../assets/sizing-project-residence.png'
@@ -56,10 +57,15 @@ const previewPoints = [
 /** First step of a new sizing flow. The current appliance flow is reused for homes. */
 export function SizingProjectTypePage() {
   const navigate = useNavigate()
+  const actor = workspaceActor()
+  const shops = workspaceShops(actor)
   const [selectedType, setSelectedType] = useState<SizingProjectType>('home')
-  const canContinue = selectedType !== 'business'
+  const [shopId, setShopId] = useState(() => selectedWorkspaceShop(actor)?.id ?? '')
+  const canContinue = selectedType !== 'business' && shops.some(shop => shop.id === shopId)
 
   const continueSizing = () => {
+    if (!actor || !canContinue) return
+    selectWorkspaceShop(actor, shopId)
     navigate(selectedType === 'residence'
       ? '/dimensionnements/nouveau/immeuble'
       : '/dimensionnements/nouveau/appareils')
@@ -105,11 +111,18 @@ export function SizingProjectTypePage() {
             </span>
           </aside>
 
-          {selectedType && !canContinue && (
+          {selectedType === 'business' && (
             <p className="sizingProjectTypeUnavailable" role="status">
               Le parcours commerce sera bientôt disponible. Pour l’instant, vous pouvez préparer un devis pour une maison individuelle ou un immeuble / une résidence.
             </p>
           )}
+
+          {shops.length > 1 && <label className="sizingProjectShop">Shop du devis
+            <Select value={shopId} onChange={event => setShopId(event.target.value)}>
+              {shops.map(shop => <option key={shop.id} value={shop.id}>{shop.name}</option>)}
+            </Select>
+          </label>}
+          {!shops.length && <p className="sizingProjectTypeUnavailable" role="status">Un shop actif est nécessaire pour créer un devis.</p>}
 
           <footer>
             <Button secondary onClick={() => navigate('/devis')}>Annuler</Button>

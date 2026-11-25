@@ -1,3 +1,4 @@
+import { workspacePersonName } from '../access/workspace'
 import {readWorkspaceSettings} from '../settings/data'
 import type { CommissioningRecord, CommissioningStatus } from '../../domain/commissioning'
 import type { InterventionTicket, MonitoringIncident } from '../../domain/interventions'
@@ -11,7 +12,7 @@ export function operationDate(offset = 0) {
 export function formatOperationDate(value: string) {
   return value ? new Intl.DateTimeFormat('fr-FR', readWorkspaceSettings().organization.dateFormat==='long'?{day:'numeric',month:'long',year:'numeric',timeZone:readWorkspaceSettings().organization.timezone}:{day:'2-digit',month:'2-digit',year:'numeric',timeZone:readWorkspaceSettings().organization.timezone}).format(new Date(value.length === 10 ? value + 'T12:00:00' : value)) : 'À définir'
 }
-export const historyEntry = (action: string) => ({ at: new Date().toISOString(), author: 'Chris M.', action })
+export const historyEntry = (action: string, author = workspacePersonName()) => ({ at: new Date().toISOString(), author, action })
 
 export function demoCommissions(): CommissioningRecord[] {
   const rows: [string, string, string, string, CommissioningStatus, string, number][] = [

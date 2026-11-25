@@ -2,14 +2,16 @@ import type { QuoteDirectoryEntry, QuoteStatus, QuoteLineItem } from '../../doma
 import type { SizingCustomerContext } from '../../domain/sizing-customer'
 import { sizingCustomerName, sizingCustomerError } from '../../domain/sizing-customer'
 import {financePayment, paymentExample } from '../../domain/settings'
-import { browserStorage } from '../../shared/lib/browser-storage'
+import { sizingDraftStorage, selectedWorkspaceShop, workspaceActor, workspaceStorage } from '../access/workspace'
+import { canReadDemoQuote, canReadQuote, quoteShop } from './quote-access'
 import { nextDocumentReference, readWorkspaceSettings, readPersonalSettings } from '../settings/data'
 import { quoteRecords } from './quote-records'
 
 const key = 'djua-configured-quotes-v1'
 export const quotesChanged = 'djua-quotes-changed'
-export const readConfiguredQuotes = (): QuoteDirectoryEntry[] => { const value = browserStorage.get<unknown>(key, []); return Array.isArray(value) ? value.filter(q => q && typeof q.id === 'string' && q.policy) : [] }
-const writeQuotes = (quotes: QuoteDirectoryEntry[]) => { browserStorage.set(key, quotes); if (typeof window !== 'undefined') window.dispatchEvent(new Event(quotesChanged)) }
+const readAllConfiguredQuotes = (): QuoteDirectoryEntry[] => { const value = workspaceStorage.get<unknown>(key, []); return Array.isArray(value) ? value.filter(q => q && typeof q.id === 'string' && q.policy) : [] }
+export const readConfiguredQuotes = () => readAllConfiguredQuotes().filter(canReadQuote)
+const writeQuotes = (quotes: QuoteDirectoryEntry[]) => { workspaceStorage.set(key, quotes); if (typeof window !== 'undefined') window.dispatchEvent(new Event(quotesChanged)) }
 export function effectiveQuote(quote: QuoteDirectoryEntry, now = new Date()) {
   const days = (now.getTime() - Date.parse(quote.updatedAt || quote.createdAt || '')) / 86400000
   if (quote.status === 'Refusé' && quote.policy?.quotes.archiveRefusedDays && days >= quote.policy.quotes.archiveRefusedDays) return { ...quote, archived: true }
@@ -19,10 +21,10 @@ export function effectiveQuote(quote: QuoteDirectoryEntry, now = new Date()) {
   return expiredDraft || expired ? { ...quote, status: 'Expiré' as const, action: 'Renouveler le devis', actionCopy: 'Validité expirée' } : quote
 }
 export function changeConfiguredQuote(id: string, patch: Partial<QuoteDirectoryEntry>) {
-  const quotes = readConfiguredQuotes(), previous = quotes.find(q => q.id === id)
+  const quotes = readAllConfiguredQuotes(), previous = editableQuote(id)
   if (!previous) throw new Error('Devis introuvable.')
   if (previous.status === 'Accepté' && patch.status !== 'Accepté') throw new Error('Un devis accepté conserve son contenu et son statut.')
-  const { id: _id, policy: _policy, ...safePatch } = patch
+  const { id: _id, policy: _policy, shopId: _shop, salesRepresentativeId: _owner, ...safePatch } = patch
   const next = { ...previous, ...safePatch, updatedAt: new Date().toISOString() }
   writeQuotes(quotes.map(q => q.id === id ? next : q)); return next
 }
@@ -33,27 +35,39 @@ export function setConfiguredQuoteStatus(id: string, status: QuoteStatus) {
   if (status !== current.status && !transitions[effectiveQuote(current).status].includes(status)) throw new Error('Finalisez le devis avant de le partager ou d’enregistrer la décision du client.')
   return changeConfiguredQuote(id, { status, action: status === 'Accepté' ? 'Créer le dossier' : status === 'Brouillon' ? 'Terminer le devis' : status === 'Finalisé' ? 'Partager au client' : 'Consulter le devis', actionCopy: '' })
 }
+function editableQuote(id: string) {
+  return workspaceActor()?.role === 'technician' ? undefined : readConfiguredQuotes().find(quote => quote.id === id)
+}
+
+function quoteCreationShop() {
+  const actor = workspaceActor(), shop = selectedWorkspaceShop(actor)
+  if (actor && (actor.role === 'technician' || !shop)) throw new Error('Sélectionnez un shop autorisé pour préparer un devis.')
+  return shop?.id || 'shop-gombe'
+}
+
 type Recommendation = { system: string; basePrice: number; panelCount: number; panelWatts: number; batteryKwh: number; inverterKva: number }
 export function createConfiguredQuote(payment: 'cash' | 'plan', role: 'admin'|'shop-admin'|'sales'|'technician' = 'sales', sourceId?: string) {
+  const shopId = quoteCreationShop(), actor = workspaceActor()
   const settings = readWorkspaceSettings(), q = settings.quotes
   if (payment === 'cash' ? !q.cashEnabled : !q.planEnabled) throw new Error('Ce mode de paiement est désactivé par l’organisation.')
-  const source = sourceId === 'jean' ? quoteRecords['OE-2026-00847'] : sourceId === 'kivu' ? quoteRecords['OE-2026-00851'] : undefined
-  const customer = source ? { firstName: source.client.split(' ')[0], lastName: source.client.split(' ').slice(1).join(' '), phone: source.phone, email: source.email, commune: 'Gombe', neighborhood: source.address, address: source.address, locationLabel: source.city } as SizingCustomerContext : browserStorage.get<SizingCustomerContext | null>('djua-sizing-customer-context-v1', null)
-  const system = browserStorage.get<Recommendation | null>('djua-recommendation', null)
+  const demoId = sourceId === 'jean' ? 'OE-2026-00847' : sourceId === 'kivu' ? 'OE-2026-00851' : ''
+  const source = canReadDemoQuote(demoId) ? quoteRecords[demoId] : undefined
+  const customer = source ? { firstName: source.client.split(' ')[0], lastName: source.client.split(' ').slice(1).join(' '), phone: source.phone, email: source.email, commune: 'Gombe', neighborhood: source.address, address: source.address, locationLabel: source.city } as SizingCustomerContext : sizingDraftStorage.get<SizingCustomerContext | null>('djua-sizing-customer-context-v1', null)
+  const system = sizingDraftStorage.get<Recommendation | null>('djua-recommendation', null)
   if (!customer || !system || !Number.isFinite(system.basePrice) || system.basePrice <= 0) throw new Error('Complétez les coordonnées du client et choisissez un système avant de créer le devis.')
   const customerIssue = sizingCustomerError(customer)
   if (customerIssue) throw new Error(customerIssue)
   if (![system.panelCount,system.panelWatts,system.batteryKwh,system.inverterKva].every(n=>Number.isFinite(n)&&n>0)) throw new Error('Vérifiez la recommandation technique avant de préparer le devis.')
   const date = new Date(), now = date.toISOString(), expires = new Date(date); expires.setDate(expires.getDate() + q.validityDays)
-  const records = readConfiguredQuotes(), id = nextDocumentReference('quote', [...Object.keys(quoteRecords),...records.map(r => r.id)])
-  const audience = /entreprise|commerce/i.test(browserStorage.get<{ locationType?: string }>('djua-project-nouveau', {}).locationType || '') ? 'business' : 'individual'
+  const records = readAllConfiguredQuotes(), id = nextDocumentReference('quote', [...Object.keys(quoteRecords),...records.map(r => r.id)], undefined, shopId)
+  const audience = /entreprise|commerce/i.test(sizingDraftStorage.get<{ locationType?: string }>('djua-project-nouveau', {}).locationType || '') ? 'business' : 'individual'
   const candidates = settings.templates.filter(t => t.active && t.publishedVersion && t.kind === 'quote' && (t.audience === 'all' || t.audience === audience) && (t.payment === 'all' || t.payment === payment))
   const template = candidates.sort((a,b) => Number(b.audience !== 'all') + Number(b.payment !== 'all') - Number(a.audience !== 'all') - Number(a.payment !== 'all'))[0]
   if (!template) throw new Error('Aucun modèle de devis publié ne correspond à ce client et à ce paiement.')
   const base = system.basePrice - (q.accessoriesIncluded ? 0 : 50), price = paymentExample(base,settings)
   const amount = payment === 'cash' ? price.total : price.totalPayable
   const money = (n: number) => new Intl.NumberFormat('fr-FR',{style:'currency',currency:settings.documents.currency}).format(n)
-  const quote: QuoteDirectoryEntry = { id, date: date.toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}), validUntil: expires.toLocaleDateString('fr-FR'), expiresAt: expires.toISOString(), createdAt: now, updatedAt: now, client:sizingCustomerName(customer), phone:customer.phone || "",email:customer.email || "",address:customer.address || "",city:customer.commune || "",type:audience === 'business'?'Entreprise':'Maison individuelle',salesRepresentative:readPersonalSettings(role).name,shopId:'shop-gombe',amount,payment:payment === 'cash'?'Comptant':price.duration+' mois',monthly:payment === 'cash'?'Paiement unique':money(price.monthly)+' / mois',status:'Brouillon',action:'Terminer le devis',actionCopy:'Configuration enregistrée',tone:'',system:system.system,
+  const quote: QuoteDirectoryEntry = { id, date: date.toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}), validUntil: expires.toLocaleDateString('fr-FR'), expiresAt: expires.toISOString(), createdAt: now, updatedAt: now, client:sizingCustomerName(customer), phone:customer.phone || "",email:customer.email || "",address:customer.address || "",city:customer.commune || "",type:audience === 'business'?'Entreprise':'Maison individuelle',salesRepresentative:readPersonalSettings(role).name,shopId,salesRepresentativeId:actor?.id,amount,payment:payment === 'cash'?'Comptant':price.duration+' mois',monthly:payment === 'cash'?'Paiement unique':money(price.monthly)+' / mois',status:'Brouillon',action:'Terminer le devis',actionCopy:'Configuration enregistrée',tone:'',system:system.system,
     items:[{kind:'panels',name:'Panneaux solaires',details:system.panelWatts+' W',description:'Production solaire',quantity:system.panelCount,unitPrice:320*settings.documents.exchangeRate},{kind:'battery',name:'Batterie LiFePO₄',details:system.batteryKwh+' kWh',description:'Stockage d’énergie',quantity:1,unitPrice:Math.ceil(system.batteryKwh/5)*950*settings.documents.exchangeRate},{kind:'inverter',name:'Onduleur hybride',details:system.inverterKva+' kVA',description:'Alimentation des appareils',quantity:1,unitPrice:(system.inverterKva<=2?420:system.inverterKva<=3?600:780)*settings.documents.exchangeRate},{kind:'installation',name:'Installation et mise en service',description:'Pose et raccordement',quantity:1,unitPrice:200*settings.documents.exchangeRate+(q.installationIncluded?0:q.installationFee)+(q.deliveryIncluded?0:q.deliveryFee)},...(q.accessoriesIncluded?[{kind:'cables' as const,name:'Câbles, connectique et supports',description:'Accessoires de pose',quantity:1,unitPrice:50*settings.documents.exchangeRate}]:[])],
     policy:{documents:structuredClone(settings.documents),quotes:structuredClone(q),organization:structuredClone(settings.organization),templateName:template.name,templateVersion:template.publishedVersion,templateFields:[...template.publishedFields],deposit:payment === 'cash'?price.total:price.deposit,monthlyAmount:payment === 'cash'?0:price.monthly,cashTotal:price.total,monthlyBudget:customer.budget?.amount || 0} }
   writeQuotes([quote,...records]); return quote
@@ -69,7 +83,7 @@ export function extendConfiguredQuote(id: string, days: number) {
 
 
 export function updateConfiguredQuoteItems(id: string, items: QuoteLineItem[]) {
- const all=readConfiguredQuotes(),previous=all.find(q=>q.id===id)
+ const all=readAllConfiguredQuotes(),previous=editableQuote(id)
  if(!previous?.policy)throw new Error('Devis introuvable.')
  if(previous.status==='Accepté'||previous.status!=='Brouillon'&&previous.policy.quotes.finalizedLocked)throw new Error('Ce document est verrouillé.')
  if(!items.length||items.some(i=>!Number.isInteger(i.quantity)||i.quantity<1||!Number.isFinite(i.unitPrice)||i.unitPrice<0))throw new Error('Vérifiez les quantités et les prix.')
@@ -79,9 +93,10 @@ export function updateConfiguredQuoteItems(id: string, items: QuoteLineItem[]) {
  writeQuotes(all.map(q=>q.id===id?next:q));return next
 }
 export function duplicateConfiguredQuote(id:string,role:'admin'|'shop-admin'|'sales'|'technician'='sales') {
- const original=readConfiguredQuotes().find(q=>q.id===id),settings=readWorkspaceSettings()
+ const original=editableQuote(id),settings=readWorkspaceSettings()
  if(!original?.policy?.quotes.duplicateAllowed)throw new Error('La duplication n’est pas autorisée pour ce document.')
- const q=settings.quotes,all=readConfiguredQuotes(),date=new Date(),expires=new Date(date);expires.setDate(expires.getDate()+q.validityDays)
+ const shopId=quoteShop(original) || quoteCreationShop(), actor=workspaceActor()
+ const q=settings.quotes,all=readAllConfiguredQuotes(),date=new Date(),expires=new Date(date);expires.setDate(expires.getDate()+q.validityDays)
  const mode=original.payment==='Comptant'?(q.cashEnabled?'cash':'plan'):(q.planEnabled?'plan':'cash')
  const audience=original.type==='Maison individuelle'?'individual':'business'
  const template=settings.templates.filter(t=>t.kind==='quote'&&t.active&&t.publishedVersion&&(t.audience==='all'||t.audience===audience)&&(t.payment==='all'||t.payment===mode)).sort((a,b)=>Number(b.audience!=='all')-Number(a.audience!=='all'))[0]
@@ -89,7 +104,7 @@ export function duplicateConfiguredQuote(id:string,role:'admin'|'shop-admin'|'sa
  const rate=settings.documents.exchangeRate/(original.policy.documents.exchangeRate||1)
  const items=(original.items||[]).map(item=>({...item,unitPrice:Math.round(item.unitPrice*rate*100)/100}))
  const amounts=financePayment(items.reduce((sum,item)=>sum+item.quantity*item.unitPrice,0),q)
- const reference=nextDocumentReference('quote',[...Object.keys(quoteRecords),...all.map(q=>q.id)])
- const next:QuoteDirectoryEntry={...original,id:reference,status:'Brouillon',createdAt:date.toISOString(),updatedAt:date.toISOString(),expiresAt:expires.toISOString(),date:date.toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}),validUntil:expires.toLocaleDateString('fr-FR'),archived:false,revisions:[],items,amount:mode==='cash'?amounts.total:amounts.totalPayable,payment:mode==='cash'?'Comptant':q.defaultDuration+' mois',monthly:mode==='cash'?'Paiement unique':new Intl.NumberFormat('fr-FR',{style:'currency',currency:settings.documents.currency}).format(amounts.monthly)+' / mois',action:'Terminer le devis',actionCopy:'Vérifiez les prix copiés du devis d’origine.',salesRepresentative:readPersonalSettings(role).name,policy:{documents:structuredClone(settings.documents),quotes:structuredClone(q),organization:structuredClone(settings.organization),templateName:template.name,templateVersion:template.publishedVersion,templateFields:[...template.publishedFields],deposit:mode==='cash'?amounts.total:amounts.deposit,monthlyAmount:mode==='cash'?0:amounts.monthly,cashTotal:amounts.total,monthlyBudget:original.policy.monthlyBudget}}
+ const reference=nextDocumentReference('quote',[...Object.keys(quoteRecords),...all.map(q=>q.id)],undefined,shopId)
+ const next:QuoteDirectoryEntry={...original,id:reference,shopId,salesRepresentativeId:actor?.id,status:'Brouillon',createdAt:date.toISOString(),updatedAt:date.toISOString(),expiresAt:expires.toISOString(),date:date.toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}),validUntil:expires.toLocaleDateString('fr-FR'),archived:false,revisions:[],items,amount:mode==='cash'?amounts.total:amounts.totalPayable,payment:mode==='cash'?'Comptant':q.defaultDuration+' mois',monthly:mode==='cash'?'Paiement unique':new Intl.NumberFormat('fr-FR',{style:'currency',currency:settings.documents.currency}).format(amounts.monthly)+' / mois',action:'Terminer le devis',actionCopy:'Vérifiez les prix copiés du devis d’origine.',salesRepresentative:readPersonalSettings(role).name,policy:{documents:structuredClone(settings.documents),quotes:structuredClone(q),organization:structuredClone(settings.organization),templateName:template.name,templateVersion:template.publishedVersion,templateFields:[...template.publishedFields],deposit:mode==='cash'?amounts.total:amounts.deposit,monthlyAmount:mode==='cash'?0:amounts.monthly,cashTotal:amounts.total,monthlyBudget:original.policy.monthlyBudget}}
  writeQuotes([next,...all]);return next
 }

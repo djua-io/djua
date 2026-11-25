@@ -1,5 +1,5 @@
 import type { CatalogueCategory, CatalogueProduct } from '../../domain/catalogue'
-import { browserStorage as store } from '../../shared/lib/browser-storage'
+import { isDemoWorkspace, workspaceStorage as store } from '../access/workspace'
 import solarPanelsProduct from '../../assets/solar-panels-product.png'
 import batteryProduct from '../../assets/battery-product.png'
 import inverterProduct from '../../assets/inverter-product.png'
@@ -21,7 +21,7 @@ type CatalogueProductState=Pick<CatalogueProduct,'active'|'used'>
 const catalogueProductStateKey='djua-catalogue-product-state'
 export const getCatalogueProducts=():CatalogueProduct[]=>{
   const states=store.get<Record<string,Partial<CatalogueProductState>>>(catalogueProductStateKey,{})
-  return [...catalogueProducts,...store.get<CatalogueProduct[]>('djua-catalogue-products',[])].map(product=>({...product,...states[product.name]}))
+  return [...(isDemoWorkspace() ? catalogueProducts : []),...store.get<CatalogueProduct[]>('djua-catalogue-products',[])].map(product=>({...product,...states[product.name]}))
 }
 export const setCatalogueProductState=(name:string,changes:Partial<CatalogueProductState>)=>{
   const states=store.get<Record<string,Partial<CatalogueProductState>>>(catalogueProductStateKey,{})

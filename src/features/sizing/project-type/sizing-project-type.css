@@ -137,6 +137,14 @@
   font-size: 12px;
 }
 
+.sizingProjectShop {
+  display: grid;
+  gap: 8px;
+  max-width: 300px;
+  margin-top: 20px;
+  font-weight: 600;
+}
+
 .sizingProjectTypeCard > footer {
   display: flex;
   justify-content: space-between;

@@ -6,7 +6,9 @@ import { Button, DetailCard, DetailLayout, FilterTabs, Input, PersonAvatar, Sele
 import { ClientContactBlock } from '../client-contact'
 import {ConfiguredDocumentExport} from '../settings/documents'
 import {readWorkspaceSettings} from '../settings/data'
-import { fieldTeam, technicianName } from './field-team'
+import { workspaceActor } from '../access/workspace'
+import { workspaceManager } from '../../domain/workspace-access'
+import { readFieldTeam, technicianName } from './field-team'
 import { formatOperationDate } from './operations-data'
 import { OperationsBadge, OperationsEvidence, OperationsHistory } from './OperationsUI'
 import fieldTeamPortrait from '../../assets/field-team-demo.png'
@@ -29,6 +31,7 @@ export function InterventionDetailPage({ ticket, tickets, onBack, onSave }: {
   const capacity = policy.maximumTickets
   const targetHours = ticket.priority === 'Critique' ? policy.criticalHours : ticket.priority === 'Haute' ? policy.highHours : policy.normalHours
   const overdue = !['Résolu','Clôturé'].includes(ticket.status) && Date.now() - Date.parse(ticket.detectedAt) > targetHours * 3600000
+  const canAssign = workspaceManager(workspaceActor()), fieldTeam = readFieldTeam(ticket.shopId)
   const candidates = matchingTechnicians(ticket, fieldTeam, tickets.filter(item => item.ticketId !== ticket.ticketId), capacity)
   useEffect(() => { setDraft(ticket) }, [ticket])
   useEffect(() => { document.querySelector('main')?.scrollTo(0, 0); window.scrollTo(0, 0) }, [ticket.ticketId])
@@ -90,9 +93,9 @@ export function InterventionDetailPage({ ticket, tickets, onBack, onSave }: {
           </DetailCard>
           <DetailCard title="Affectation et planification">
             <div className="interventionFields"><label>Priorité<Select disabled={locked} value={draft.priority} onChange={event => update('priority', event.target.value as InterventionPriority)}><option>Critique</option><option>Haute</option><option>Normale</option></Select></label><label>Mode de traitement<Select disabled={locked} value={draft.mode} onChange={event => update('mode', event.target.value as 'Sur site' | 'À distance')}><option>Sur site</option><option>À distance</option></Select></label></div>
-            <label>Technicien responsable<Select disabled={locked} value={draft.technicianId} onChange={event => update('technicianId', event.target.value)}><option value="">Non affecté</option>{fieldTeam.filter(person => candidates.some(candidate => candidate.id === person.id) || person.id === ticket.technicianId).map(person => <option key={person.id} value={person.id}>{person.name} · {technicianLoad(tickets, person.id)} ticket(s)</option>)}</Select></label>
-            {!locked && <><Button secondary type="button" onClick={proposeAssignment}><Sparkles size={16} />Proposer une affectation</Button><p className="detailCardNote">Critères : {ticket.zone}, {skillNames[ticket.category]}, disponibilité et charge inférieure à {capacity} ticket(s).</p>{assignmentNote && <p className="opsInfo" role="status">{assignmentNote}</p>}</>}
-            <div className="interventionFields"><label>Date d’intervention<Input disabled={locked} type="date" value={draft.scheduledDate} onInput={event => update('scheduledDate', event.currentTarget.value)} /></label><label>Statut<Select disabled={locked} value={draft.status} onChange={event => update('status', event.target.value as InterventionStatus)}>{interventionStatuses.filter(status => status === ticket.status || interventionTransitions[ticket.status].includes(status)).map(status => <option key={status}>{status}</option>)}</Select></label></div>
+            <label>Technicien responsable<Select disabled={locked || !canAssign} value={draft.technicianId} onChange={event => update('technicianId', event.target.value)}><option value="">Non affecté</option>{fieldTeam.filter(person => candidates.some(candidate => candidate.id === person.id) || person.id === ticket.technicianId).map(person => <option key={person.id} value={person.id}>{person.name} · {technicianLoad(tickets, person.id)} ticket(s)</option>)}</Select></label>
+            {!locked && canAssign && <><Button secondary type="button" onClick={proposeAssignment}><Sparkles size={16} />Proposer une affectation</Button><p className="detailCardNote">Critères : {ticket.zone}, {skillNames[ticket.category]}, disponibilité et charge inférieure à {capacity} ticket(s).</p>{assignmentNote && <p className="opsInfo" role="status">{assignmentNote}</p>}</>}
+            <div className="interventionFields"><label>Date d’intervention<Input disabled={locked} type="date" value={draft.scheduledDate} onInput={event => update('scheduledDate', event.currentTarget.value)} /></label><label>Statut<Select disabled={locked} value={draft.status} onChange={event => update('status', event.target.value as InterventionStatus)}>{interventionStatuses.filter(status => status === ticket.status || (canAssign || status !== 'Clôturé') && interventionTransitions[ticket.status].includes(status)).map(status => <option key={status}>{status}</option>)}</Select></label></div>
             {draft.status === 'En attente' && <label>Motif de mise en attente<textarea required disabled={locked} rows={3} value={draft.holdReason} onChange={event => update('holdReason', event.target.value)} /></label>}
             {['Résolu', 'Clôturé'].includes(draft.status) && !locked && <p className="detailCardNote">Complétez le compte rendu et vérifiez la résolution avant d’enregistrer.</p>}
           </DetailCard>

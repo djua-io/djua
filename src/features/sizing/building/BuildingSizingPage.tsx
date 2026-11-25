@@ -9,7 +9,7 @@ import buildingCounterFloors from '../../../assets/building-counter-floors.png'
 import buildingCounterHomes from '../../../assets/building-counter-homes.png'
 import buildingProfileEssential from '../../../assets/building-profile-essential.png'
 import buildingProfileStandard from '../../../assets/building-profile-standard.png'
-import { browserStorage } from '../../../shared/lib/browser-storage'
+import { sizingDraftStorage } from '../../../features/access/workspace'
 import { ApplianceVisual } from '../appliances/ApplianceVisual'
 import { BuildingProfileId, buildingCommonAppliancesStorageKey, readBuildingProfileAppliances, readBuildingSizingConfiguration, saveBuildingSizingConfiguration } from './building-storage'
 import './building-sizing.css'
@@ -51,7 +51,7 @@ export function BuildingSizingPage() {
   const [sameProfile, setSameProfile] = useState(initialConfiguration.sameProfile)
   const [singleProfile, setSingleProfile] = useState<ProfileId>(initialConfiguration.singleProfile)
   const [distribution, setDistribution] = useState<Record<ProfileId, number>>(initialConfiguration.distribution)
-  const [commonAppliances, setCommonAppliances] = useState<Appliance[]>(() => initialConfiguration.commonAppliances?.length ? initialConfiguration.commonAppliances : browserStorage.get(buildingCommonAppliancesStorageKey, commonBuildingAppliancesForFloors(1)))
+  const [commonAppliances, setCommonAppliances] = useState<Appliance[]>(() => initialConfiguration.commonAppliances?.length ? initialConfiguration.commonAppliances : sizingDraftStorage.get(buildingCommonAppliancesStorageKey, commonBuildingAppliancesForFloors(1)))
   const [profileAppliances] = useState<Record<ProfileId, Appliance[]>>(() => ({
     essential: readBuildingProfileAppliances('essential'),
     standard: readBuildingProfileAppliances('standard'),
@@ -59,7 +59,7 @@ export function BuildingSizingPage() {
   }))
   const [commonEquipmentOpen, setCommonEquipmentOpen] = useState(false)
   const persistConfiguration = () => saveBuildingSizingConfiguration({ floors, homes, sameProfile, singleProfile, distribution, commonAppliances })
-  useEffect(() => browserStorage.set(buildingCommonAppliancesStorageKey, commonAppliances), [commonAppliances])
+  useEffect(() => sizingDraftStorage.set(buildingCommonAppliancesStorageKey, commonAppliances), [commonAppliances])
   useEffect(() => { persistConfiguration() }, [floors, homes, sameProfile, singleProfile, distribution, commonAppliances])
   const configuredHomes = Object.values(distribution).reduce((total, value) => total + value, 0)
   const difference = homes - configuredHomes
@@ -148,7 +148,7 @@ export function BuildingSizingPage() {
           period: 'Les deux' as const,
         }]
       })
-    browserStorage.set('djua-items', [...commonAppliances.map(item => ({ ...item })), ...housingLoads])
+    sizingDraftStorage.set('djua-items', [...commonAppliances.map(item => ({ ...item })), ...housingLoads])
     persistConfiguration()
     navigate('/dimensionnements/nouveau/coordonnees?flow=building')
   }

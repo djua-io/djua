@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, UserRound } from 'lucide-react'
 import { Button, DetailLayout, Page } from '../../../shared/ui'
-import { browserStorage } from '../../../shared/lib/browser-storage'
+import { sizingDraftStorage } from '../../../features/access/workspace'
 import { kinshasaCommunes } from '../../../domain/commissioning-address'
 import { sizingCustomerError, type SizingCustomerContext } from '../../../domain/sizing-customer'
 import { SizingCustomerRecap } from './SizingCustomerRecap'
@@ -35,7 +35,7 @@ export function SizingCustomerDetailsPage() {
     }
     const issue = sizingCustomerError(customer)
     if (issue) { setError(issue); return }
-    browserStorage.set(SIZING_CUSTOMER_CONTEXT_KEY, customer)
+    sizingDraftStorage.set(SIZING_CUSTOMER_CONTEXT_KEY, customer)
     navigate('/dimensionnements/nouveau/recommandation' + (buildingFlow ? '?flow=building' : ''))
   }
 

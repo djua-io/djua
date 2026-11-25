@@ -6,14 +6,14 @@ import { ArrowRight, CalendarDays, CheckCircle2, ClipboardCheck, FileText, Refre
 import { getDashboardOverview, installationHasMissingData, type DashboardRecords } from '../../domain/dashboard'
 import { commissioningDate, type CommissioningRecord } from '../../domain/commissioning'
 import { Badge, Card, type KpiTone } from '../../shared/ui'
-import { installationRecords } from '../installations'
+import { readInstallationRecords } from '../installations'
 import { readCommissions, readTickets } from '../operations'
 import { readQuotesForOverview } from '../quotes'
 import { DashboardMetrics } from './DashboardMetrics'
 import './dashboard.css'
 
 function readDashboardRecords(): DashboardRecords {
-  return { quotes: readQuotesForOverview(), commissions: readCommissions(), installations: installationRecords, tickets: readTickets() }
+  return { quotes: readQuotesForOverview(), commissions: readCommissions(), installations: readInstallationRecords(), tickets: readTickets() }
 }
 type FocusItem = { id: string; title: string; client: string; detail: string; status: string; tone: 'warning' | 'critical' | 'info'; to: string; action: string }
 

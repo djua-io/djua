@@ -26,11 +26,11 @@ const basePersonalSettings: BasePersonalSettings = {
 }
 export const canManageOrganizationSettings = (role: SettingsRole) => role === 'admin'
 /** Validate both edited data and persisted demo configuration before it is used. */
-function baseSettingsError(settings: WorkspaceSettings): string | undefined {
+function baseSettingsError(settings: WorkspaceSettings, managed: boolean): string | undefined {
   if (typeof settings.commissioning.defaultHasBox !== 'boolean' || typeof settings.interventions.autoAssign !== 'boolean') return 'Vérifiez les règles de mise en service et d’affectation.'
   if (!['Africa/Kinshasa', 'Africa/Lubumbashi'].includes(settings.organization.timezone)) return 'Sélectionnez un fuseau horaire proposé.'
   if (!settings.organization.name.trim()) return 'Renseignez le nom de l’organisation.'
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(settings.organization.email)) return 'Renseignez une adresse e-mail valide.'
+  if ((!managed || settings.organization.email) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(settings.organization.email)) return 'Renseignez une adresse e-mail valide.'
   const ranges: [number, number, number, string][] = [
     [settings.interventions.maximumTickets, 1, 20, 'La capacité par technicien doit être comprise entre 1 et 20 tickets.'],
     [settings.monitoring.productionDrop, 1, 100, 'La baisse de production doit être comprise entre 1 et 100 %.'],
@@ -77,10 +77,10 @@ export function mergeSettings<T>(defaults: T, value: unknown): T {
 }
 const emailValid = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
 const imageValid = (value: string) => !value || /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value) && value.length <= 2_800_000
-export function workspaceSettingsError(settings: WorkspaceSettings): string | undefined {
+export function workspaceSettingsError(settings: WorkspaceSettings, managed = false): string | undefined {
   const shape = settingsShapeError(defaultWorkspaceSettings, settings)
   if (shape) return shape
-  const base = baseSettingsError(settings)
+  const base = baseSettingsError(settings, managed)
   if (base) return base
   const numeric: [number, number, number, string][] = [
     [settings.sizing.solarHours, 1, 12, 'Heures solaires'], [settings.sizing.performanceRatio, 10, 100, 'Rendement solaire'], [settings.sizing.batteryUsable, 10, 100, 'Capacité utile de la batterie'], [settings.sizing.panelWatts, 50, 1000, 'Puissance du panneau'], [settings.sizing.inverterMargin, 0, 100, 'Marge onduleur'],
@@ -109,7 +109,7 @@ export function workspaceSettingsError(settings: WorkspaceSettings): string | un
   if (slots.some((slot,index) => index > 0 && slot.slice(0,5) < slots[index-1].slice(-5))) return 'Les créneaux de rendez-vous ne doivent pas se chevaucher.'
   for (const value of [settings.notifications.dailyTime, settings.notifications.quietStart, settings.notifications.quietEnd]) if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return 'Vérifiez les horaires des notifications.'
   if (settings.notifications.quiet && settings.notifications.quietStart === settings.notifications.quietEnd) return 'La période de silence doit avoir un début et une fin différents.'
-  if (!settings.directory.members.some(m => m.role === 'admin' && m.status === 'active')) return 'Conservez au moins un administrateur actif.'
+  if (!managed && !settings.directory.members.some(m => m.role === 'admin' && m.status === 'active')) return 'Conservez au moins un administrateur actif.'
   const unique = (values: string[]) => new Set(values.map(v => v.trim().toLowerCase())).size === values.length
   if (!unique(settings.directory.members.map(m => m.email))) return 'Chaque membre doit avoir une adresse e-mail unique.'
   if (settings.directory.members.some(m => !m.name.trim() || !emailValid(m.email) || !['admin', 'shop-admin', 'sales', 'technician', 'reader'].includes(m.role) || !['active', 'suspended', 'pending'].includes(m.status) || !['organization', 'shop', 'assigned'].includes(m.scope) || m.role !== 'admin' && m.scope === 'organization' || !settings.directory.shops.some(s => s.id === m.shopId))) return 'Vérifiez le nom, le contact, le rôle et le shop de chaque membre. Le périmètre organisation est réservé aux administrateurs.'
@@ -166,10 +166,10 @@ export function settingsShapeError(defaults: unknown, value: unknown, path = '')
   if (typeof value !== typeof defaults || typeof value === 'number' && !Number.isFinite(value)) return `Valeur invalide : ${path}.`
 }
 
-export function personalSettingsError(value: PersonalSettings) {
+export function personalSettingsError(value: PersonalSettings, managed = false) {
   const shape = settingsShapeError(defaultPersonalSettings,value)
   if (shape) return shape
-  if (!value.name.trim() || !emailValid(value.email)) return 'Renseignez un nom et un e-mail valides dans Mon compte.'
+  if (!value.name.trim() || (!managed || value.email) && !emailValid(value.email)) return 'Renseignez un nom et un e-mail valides dans Mon compte.'
   if (!imageValid(value.photo)) return 'Photo invalide : PNG, JPEG ou WebP de 2 Mo maximum.'
   if (!['Africa/Kinshasa','Africa/Lubumbashi'].includes(value.timezone) || !['W','kW'].includes(value.powerUnit) || !['Wh','kWh'].includes(value.energyUnit) || !['short','long'].includes(value.dateFormat) || value.language !== 'fr') return 'Vérifiez vos préférences personnelles.'
 }

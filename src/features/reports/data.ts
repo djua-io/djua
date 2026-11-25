@@ -1,2 +1,2 @@
 export { readReportRows } from './reports-data'
-export { demoReportPrincipal } from './report-directory'
+export { reportPrincipal } from './report-directory'

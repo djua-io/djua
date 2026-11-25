@@ -36,5 +36,6 @@ export type QuoteDirectoryEntry = {
   expiresAt?: string
   archived?: boolean
   shopId?: string
+  salesRepresentativeId?: string
   policy?: Pick<import('./settings').WorkspaceSettings, 'documents' | 'quotes' | 'organization'> & { templateName: string; templateVersion: number; templateFields: string[]; deposit: number; monthlyAmount: number; cashTotal: number; monthlyBudget: number }
 }

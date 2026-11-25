@@ -3,13 +3,13 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CloudSun, Droplets, MapPin, Pencil, Sun, Thermometer, Zap } from 'lucide-react'
 import { sizing, type Appliance } from '../../../domain/sizing'
-import { browserStorage } from '../../../shared/lib/browser-storage'
+import { sizingDraftStorage } from '../../../features/access/workspace'
 import { Button, DetailCard } from '../../../shared/ui'
 import { loadSizingWeather, type SizingWeather } from './sizing-weather-api'
 
 const number = (value: number, digits = 1) => value.toLocaleString('fr-FR', { maximumFractionDigits: digits })
 export function SizingCustomerRecap({ commune, neighborhood, backRoute, buildingFlow }: { commune: string; neighborhood: string; backRoute: string; buildingFlow: boolean }) {
-  const [items] = useState(() => browserStorage.get<Appliance[]>('djua-items', []))
+  const [items] = useState(() => sizingDraftStorage.get<Appliance[]>('djua-items', []))
   const display=useDisplayPreferences()
   const totals = sizing(items)
   const count = items.reduce((total, item) => total + item.quantity, 0)

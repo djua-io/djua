@@ -8,7 +8,7 @@ export type MonitoringIncident = {
   category: Exclude<FieldSkill, 'installation'>; problem: string; measurement: string; hypothesis: string; priority: InterventionPriority; detectedAt: string
 }
 export type InterventionTicket = MonitoringIncident & {
-  ticketId: string; status: InterventionStatus; technicianId: string; mode: 'Sur site' | 'À distance'; scheduledDate: string
+  ticketId: string; shopId?: string; status: InterventionStatus; technicianId: string; mode: 'Sur site' | 'À distance'; scheduledDate: string
   note: string; cause: string; solution: string; holdReason: string; closureVerified: boolean; evidence: OperationEvidence[]; history: OperationsHistoryEntry[]
 }
 export function openIncidentTicket(tickets: InterventionTicket[], incident: Pick<MonitoringIncident, 'installationId' | 'category'>) {

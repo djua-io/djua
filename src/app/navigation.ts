@@ -1,4 +1,5 @@
 import * as I from 'lucide-react'
+import type { IdentityRole } from '../domain/identity-access'
 
 export const names = { 'Tableau de bord': I.LayoutDashboard, Clients: I.UsersRound, Devis: I.Calculator, 'Mise en service': I.ClipboardCheck, 'Parc solaire': I.SolarPanel, Interventions: I.Wrench, Catalogue: I.Lightbulb, Rapports: I.Image, Paramètres: I.Settings }
 export const workspaceProfiles = [
@@ -27,4 +28,18 @@ export function profileCanAccessPath(profileId: WorkspaceProfileId, pathname: st
   if (profileId === 'technician' && ((pathname === '/dimensionnements' || pathname.startsWith('/dimensionnements/')) || /^\/devis\/[^/]+\/(?:edit|preview|share)$/.test(pathname))) return false
   if ((profileId === 'sales' || profileId === 'technician') && (pathname.startsWith('/produits'))) return false
   return true
+}
+
+const settingsNavigation: WorkspaceNavigationItem = { label: 'Paramètres', to: '/parametres' }
+export function signedInNavigation(role: IdentityRole): WorkspaceNavigationItem[] {
+  if (role === 'platform-admin') return [settingsNavigation]
+  if (role === 'admin') return [{ label: 'Tableau de bord', to: '/dashboard' }, ...workspaceNavigation.admin]
+  if (role === 'shop-admin') return workspaceNavigation[role]
+  if (role === 'technician') return [workspaceNavigation.technician[0], { label: 'Devis', to: '/devis' }, ...workspaceNavigation.technician.slice(1), settingsNavigation]
+  return [...workspaceNavigation[role], settingsNavigation]
+}
+
+export function signedInCanAccessPath(role: IdentityRole, pathname: string) {
+  if (role === 'platform-admin') return pathname === '/parametres'
+  return role === 'admin' || profileCanAccessPath(role, pathname)
 }

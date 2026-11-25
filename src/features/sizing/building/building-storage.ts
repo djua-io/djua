@@ -1,5 +1,5 @@
 import type { Appliance } from '../../../domain/sizing'
-import { browserStorage } from '../../../shared/lib/browser-storage'
+import { sizingDraftStorage } from '../../../features/access/workspace'
 
 export type BuildingProfileId = 'essential' | 'standard' | 'comfort'
 export type BuildingProfileDistribution = Record<BuildingProfileId, number>
@@ -18,6 +18,6 @@ export const buildingSizingConfigurationStorageKey = 'djua-building-sizing-confi
 
 export const buildingProfileAppliancesStorageKey = (profile: BuildingProfileId) => `djua-building-profile-${profile}-items`
 
-export const readBuildingSizingConfiguration = () => browserStorage.get<BuildingSizingConfiguration | null>(buildingSizingConfigurationStorageKey, null)
-export const saveBuildingSizingConfiguration = (configuration: BuildingSizingConfiguration) => browserStorage.set(buildingSizingConfigurationStorageKey, configuration)
-export const readBuildingProfileAppliances = (profile: BuildingProfileId) => browserStorage.get<Appliance[]>(buildingProfileAppliancesStorageKey(profile), [])
+export const readBuildingSizingConfiguration = () => sizingDraftStorage.get<BuildingSizingConfiguration | null>(buildingSizingConfigurationStorageKey, null)
+export const saveBuildingSizingConfiguration = (configuration: BuildingSizingConfiguration) => sizingDraftStorage.set(buildingSizingConfigurationStorageKey, configuration)
+export const readBuildingProfileAppliances = (profile: BuildingProfileId) => sizingDraftStorage.get<Appliance[]>(buildingProfileAppliancesStorageKey(profile), [])

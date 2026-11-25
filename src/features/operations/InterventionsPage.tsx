@@ -3,12 +3,14 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, CalendarClock, CircleAlert, CircleCheck, ClipboardList, Plus, Radio, Sparkles, UserRound, UsersRound, Wrench, X } from 'lucide-react'
 import { interventionTransitionError, matchingTechnicians, openIncidentTicket, technicianLoad, type InterventionPriority, type InterventionTicket, type MonitoringIncident } from '../../domain/interventions'
 import { Button, DataTable, Drawer, ExportMenu, FilterPopover, FilterTabs, Input, KpiCard, KpiGrid, Select, TableEmptyState } from '../../shared/ui'
-import { getKnownInstallationCoordinates, readInstallationRecords } from '../installations'
-import { fieldTeam, technicianName } from './field-team'
+import { isDemoWorkspace, workspaceActor } from '../access/workspace'
+import { workspaceManager } from '../../domain/workspace-access'
+import { getKnownInstallationCoordinates, installationShop, readInstallationRecords } from '../installations'
+import { readFieldTeam, technicianName } from './field-team'
 import { nextDocumentReference } from '../settings/data'
 import { readWorkspaceSettings } from '../settings/data'
 import { demoIncidents, formatOperationDate, historyEntry } from './operations-data'
-import { readTickets, saveTickets } from './operations-repository'
+import { readTickets, saveTicket } from './operations-repository'
 import { InterventionDetailPage } from './InterventionDetailPage'
 import { OperationsBadge, OperationsPagination, OperationsSearch, OperationsSection } from './OperationsUI'
 
@@ -17,23 +19,23 @@ const priorityOrder: Record<InterventionPriority, number> = { Critique: 0, Haute
 
 function InterventionCreate({ incidents, tickets, initialInstallation, onClose, onCreate }: { incidents: MonitoringIncident[]; tickets: InterventionTicket[]; initialInstallation: string; onClose: () => void; onCreate: (incident: MonitoringIncident, mode: 'Sur site' | 'À distance') => void }) {
   const [installationRecords] = useState(readInstallationRecords)
-  const [manual, setManual] = useState(!!initialInstallation && !incidents.some(item => item.installationId === initialInstallation))
-  const [incidentId, setIncidentId] = useState((incidents.find(item => item.installationId === initialInstallation && !openIncidentTicket(tickets, item)) || incidents.find(item => item.installationId === initialInstallation) || incidents.find(item => !openIncidentTicket(tickets, item)) || incidents[0]).id)
-  const [installationId, setInstallationId] = useState(initialInstallation || installationRecords[0].id)
+  const [manual, setManual] = useState(!incidents.length || !!initialInstallation && !incidents.some(item => item.installationId === initialInstallation))
+  const [incidentId, setIncidentId] = useState((incidents.find(item => item.installationId === initialInstallation && !openIncidentTicket(tickets, item)) || incidents.find(item => item.installationId === initialInstallation) || incidents.find(item => !openIncidentTicket(tickets, item)) || incidents[0])?.id || '')
+  const [installationId, setInstallationId] = useState(installationRecords.find(item => item.id === initialInstallation)?.id || installationRecords[0].id)
   const [category, setCategory] = useState<MonitoringIncident['category']>('production')
   const [problem, setProblem] = useState('')
   const [measurement, setMeasurement] = useState('')
   const [priority, setPriority] = useState<InterventionPriority>('Normale')
   const [mode, setMode] = useState<'Sur site' | 'À distance'>('Sur site')
-  const source = incidents.find(item => item.id === incidentId)!
+  const source = incidents.find(item => item.id === incidentId)
   const installation = installationRecords.find(item => item.id === installationId) || installationRecords[0]
   const position = getKnownInstallationCoordinates(installation.id)
-  const incident: MonitoringIncident = manual ? { id: `MAN-${installation.id}-${category}`, installationId: installation.id, client: installation.client, phone: installation.phone || '', address: installation.address, zone: installation.location, latitude: position ? String(position[0]) : '', longitude: position ? String(position[1]) : '', category, problem, measurement, hypothesis: 'Signalement manuel : diagnostic à qualifier.', priority, detectedAt: new Date().toISOString() } : source
+  const incident: MonitoringIncident = manual || !source ? { id: `MAN-${installation.id}-${category}`, installationId: installation.id, client: installation.client, phone: installation.phone || '', address: installation.address, zone: installation.location, latitude: position ? String(position[0]) : '', longitude: position ? String(position[1]) : '', category, problem, measurement, hypothesis: 'Signalement manuel : diagnostic à qualifier.', priority, detectedAt: new Date().toISOString() } : source
   const existing = openIncidentTicket(tickets, incident)
   const policy = readWorkspaceSettings().interventions
-  const matches = policy.autoAssign ? matchingTechnicians(incident, fieldTeam, tickets, policy.maximumTickets) : []
+  const matches = policy.autoAssign ? matchingTechnicians(incident, readFieldTeam(installationShop(incident.installationId)), tickets, policy.maximumTickets) : []
   return <Drawer title="Nouveau ticket" subtitle="Qualifier une anomalie et organiser sa prise en charge" onClose={onClose}><form className="opsDrawerForm" onSubmit={event => { event.preventDefault(); onCreate(incident, mode) }}>
-    <div className="opsDrawerBody"><OperationsSection title="Origine du signalement"><div className="opsSegmented"><button type="button" className={!manual ? 'selected' : ''} aria-pressed={!manual} onClick={() => setManual(false)}><Radio size={15} />Alerte du parc</button><button type="button" className={manual ? 'selected' : ''} aria-pressed={manual} onClick={() => setManual(true)}><UserRound size={15} />Signalement manuel</button></div>
+    <div className="opsDrawerBody"><OperationsSection title="Origine du signalement"><div className="opsSegmented"><button type="button" className={!manual ? 'selected' : ''} aria-pressed={!manual} disabled={!incidents.length} onClick={() => setManual(false)}><Radio size={15} />Alerte du parc</button><button type="button" className={manual ? 'selected' : ''} aria-pressed={manual} onClick={() => setManual(true)}><UserRound size={15} />Signalement manuel</button></div>
       {manual ? <><label>Installation<Select value={installationId} onChange={event => setInstallationId(event.target.value)}>{installationRecords.map(item => <option key={item.id} value={item.id}>{item.id} · {item.client}</option>)}</Select></label><label>Type de problème<Select value={category} onChange={event => setCategory(event.target.value as MonitoringIncident['category'])}>{Object.entries(skillNames).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</Select></label><label>Problème signalé<Input required value={problem} onChange={event => setProblem(event.target.value)} placeholder="Décrire le problème rencontré" /></label><label>Observations et données<textarea required rows={3} value={measurement} onChange={event => setMeasurement(event.target.value)} placeholder="Symptômes, durée, impact sur le client…" /></label><label>Priorité<Select value={priority} onChange={event => setPriority(event.target.value as InterventionPriority)}><option>Normale</option><option>Haute</option><option>Critique</option></Select></label></> : <><label>Alerte à traiter<Select value={incidentId} onChange={event => setIncidentId(event.target.value)}>{incidents.map(item => <option key={item.id} value={item.id}>{item.installationId} · {item.problem}{openIncidentTicket(tickets, item) ? ' · Ticket existant' : ''}</option>)}</Select></label><div className="opsContextCard"><b>{incident.client} · {incident.installationId}</b><span>{incident.problem}</span><span>{incident.measurement}</span><OperationsBadge text={incident.priority} /></div></>}
       {existing && <p className="opsInfo"><ClipboardList size={17} />Le ticket {existing.ticketId} suit déjà ce problème. Il sera ouvert pour éviter un doublon.</p>}
     </OperationsSection>{!existing && <><OperationsSection title="Mode de traitement"><label>Prise en charge<Select value={mode} onChange={event => setMode(event.target.value as 'Sur site' | 'À distance')}><option>Sur site</option><option>À distance</option></Select></label><p className="opsHint">Choisissez un traitement à distance si les vérifications avec le client sont suffisantes.</p></OperationsSection><OperationsSection title="Affectation proposée"><div className="opsAssignment"><Sparkles size={19} /><div><b>{matches[0] ? technicianName(matches[0].id) : 'À affecter par le responsable'}</b><p>{matches[0] ? `${incident.zone} · ${skillNames[incident.category]} · Disponible · ${technicianLoad(tickets, matches[0].id)} ticket(s) en cours` : policy.autoAssign ? `Aucun technicien compatible disponible à ${incident.zone}. Le ticket restera dans la file À affecter.` : 'Affectation manuelle configurée. Le ticket sera placé dans la file À affecter.'}</p></div></div><p className="opsHint">Zone, compétence, disponibilité, puis charge de travail la plus faible.</p></OperationsSection></>}
@@ -48,7 +50,9 @@ function inTab(ticket: InterventionTicket, tab: string) {
 export function InterventionsPage() {
   const [params, setParams] = useSearchParams()
   const [tickets, setTickets] = useState(readTickets)
-  const [incidents] = useState(demoIncidents)
+  const installations = readInstallationRecords()
+  const canManage = workspaceManager(workspaceActor()), fieldTeam = readFieldTeam()
+  const incidents = isDemoWorkspace() ? demoIncidents().filter(incident => installations.some(item => item.id === incident.installationId)) : []
   const [creating, setCreating] = useState(params.has('installation'))
   const selectedId = params.get('ticket') || ''
   const openTicket = (ticketId: string) => { const next = new URLSearchParams(params); next.delete('installation'); next.set('ticket', ticketId); setParams(next) }
@@ -58,6 +62,11 @@ export function InterventionsPage() {
   const [technician, setTechnician] = useState('Tous')
   const [page, setPage] = useState(1)
   const [notice, setNotice] = useState('')
+  useEffect(() => {
+    const refresh = () => setTickets(readTickets())
+    window.addEventListener('storage', refresh)
+    return () => window.removeEventListener('storage', refresh)
+  }, [])
   useEffect(() => { setPage(1) }, [query, tab, priority, technician])
   const filtered = tickets.filter(ticket => inTab(ticket, tab) && (priority === 'Toutes' || ticket.priority === priority) && (technician === 'Tous' || ticket.technicianId === technician) && `${ticket.ticketId} ${ticket.installationId} ${ticket.client} ${ticket.problem} ${ticket.zone}`.toLowerCase().includes(query.toLowerCase())).sort((a, b) => priorityOrder[a.priority] - priorityOrder[b.priority] || a.detectedAt.localeCompare(b.detectedAt))
   const selected = tickets.find(ticket => ticket.ticketId === selectedId)
@@ -65,7 +74,7 @@ export function InterventionsPage() {
   const opened = tickets.filter(ticket => !['Clôturé', 'Résolu'].includes(ticket.status))
   const closeCreation = () => { setCreating(false); if (params.has('installation')) { const next = new URLSearchParams(params); next.delete('installation'); setParams(next, { replace: true }) } }
   const closeSelected = () => { const next = new URLSearchParams(params); next.delete('ticket'); setParams(next) }
-  const persist = (next: InterventionTicket[]) => { try { saveTickets(next); setTickets(next); return true } catch { setNotice('Enregistrement impossible. Réduisez la taille des justificatifs et réessayez.'); return false } }
+  const persist = (next: InterventionTicket) => { try { saveTicket(next); setTickets(readTickets()); return true } catch (error) { setNotice(error instanceof Error ? error.message : 'Enregistrement impossible.'); return false } }
   if (selected) return <InterventionDetailPage key={selected.ticketId} ticket={selected} tickets={tickets} onBack={closeSelected} onSave={draft => {
       if (selected.status === 'Clôturé') return 'Ce ticket est clôturé.'
       const error = interventionTransitionError({ ...draft, status: selected.status }, draft.status, readWorkspaceSettings().interventions)
@@ -74,11 +83,11 @@ export function InterventionsPage() {
       const actions = [historyEntry(draft.status !== selected.status ? `Statut : ${draft.status}${draft.status === 'Clôturé' ? ' · résolution vérifiée et clôture validée' : ''}.` : 'Compte rendu mis à jour.')]
       if (draft.technicianId !== selected.technicianId) actions.push(historyEntry(`Responsable : ${technicianName(draft.technicianId)}.`))
       const next = { ...draft, history: [...selected.history, ...actions] }
-      if (!persist(tickets.map(ticket => ticket.ticketId === next.ticketId ? next : ticket))) return 'Le ticket n’a pas pu être enregistré.'
+      if (!persist(next)) return 'Le ticket n’a pas pu être enregistré.'
       setNotice(draft.status === 'Clôturé' ? 'Clôture validée. Le ticket et son historique sont conservés.' : 'Ticket enregistré.')
     }} />
   if (selectedId) return <section className="workspacePage opsPage"><TableEmptyState icon={Wrench} title="Ticket introuvable" description="Ce ticket n’est pas disponible dans ce navigateur." resetLabel="Retour aux interventions" onReset={closeSelected} /></section>
-  return <section className="workspacePage opsPage"><div className="workspaceHeading opsPageHeading"><div><h1>Interventions</h1><p>Qualifiez les anomalies, affectez les techniciens et suivez la résolution.</p></div><div className="workspaceActions"><ExportMenu title="Tickets d’intervention" fileName="interventions" columns={['Ticket', 'Installation', 'Client', 'Problème', 'Priorité', 'Technicien', 'Mode', 'Statut', 'Date prévue']} rows={filtered.map(ticket => [ticket.ticketId, ticket.installationId, ticket.client, ticket.problem, ticket.priority, technicianName(ticket.technicianId), ticket.mode, ticket.status, formatOperationDate(ticket.scheduledDate)])} /><Button onClick={() => setCreating(true)}><Plus size={17} />Nouveau ticket</Button></div></div>
+  return <section className="workspacePage opsPage"><div className="workspaceHeading opsPageHeading"><div><h1>Interventions</h1><p>Qualifiez les anomalies, affectez les techniciens et suivez la résolution.</p></div><div className="workspaceActions"><ExportMenu title="Tickets d’intervention" fileName="interventions" columns={['Ticket', 'Installation', 'Client', 'Problème', 'Priorité', 'Technicien', 'Mode', 'Statut', 'Date prévue']} rows={filtered.map(ticket => [ticket.ticketId, ticket.installationId, ticket.client, ticket.problem, ticket.priority, technicianName(ticket.technicianId), ticket.mode, ticket.status, formatOperationDate(ticket.scheduledDate)])} />{canManage && <Button disabled={!installations.length} onClick={() => setCreating(true)}><Plus size={17} />Nouveau ticket</Button>}</div></div>
     <KpiGrid label="Indicateurs des interventions"><KpiCard icon={ClipboardList} tone="orange" label="Tickets ouverts" value={opened.length} description={`${opened.filter(ticket => ticket.priority === 'Critique').length} en priorité critique`} /><KpiCard icon={UsersRound} tone="amber" label="À affecter" value={opened.filter(ticket => !ticket.technicianId).length} description="En attente d’un responsable" /><KpiCard icon={Wrench} tone="blue" label="En cours" value={tickets.filter(ticket => ticket.status === 'En cours').length} description="Prises en charge actives" /><KpiCard icon={CircleCheck} tone="green" label="À clôturer" value={tickets.filter(ticket => ticket.status === 'Résolu').length} description="Résolutions à vérifier" /></KpiGrid>
     {notice && <div className="opsNotice" role="status">{notice}<button type="button" onClick={() => setNotice('')} aria-label="Masquer le message"><X size={15} /></button></div>}
     <section className="opsListPanel"><div className="opsListHeading"><div><h2>Tous les tickets <span>({tickets.length})</span></h2><small className="opsDemoLabel">Données de démonstration</small></div><div className="opsListTools"><OperationsSearch value={query} onChange={setQuery} placeholder="Rechercher un ticket, une installation…" /><FilterPopover title="Filtrer les interventions" value={{ priority, technician }} defaults={{ priority: 'Toutes', technician: 'Tous' }} onApply={draft => { setPriority(draft.priority); setTechnician(draft.technician) }} activeCount={Number(priority !== 'Toutes') + Number(technician !== 'Tous')}>{(draft, setDraft) => <><label>Priorité<Select value={draft.priority} onChange={event => setDraft(current => ({ ...current, priority: event.target.value }))}><option value="Toutes">Toutes les priorités</option><option>Critique</option><option>Haute</option><option>Normale</option></Select></label><label>Technicien<Select value={draft.technician} onChange={event => setDraft(current => ({ ...current, technician: event.target.value }))}><option value="Tous">Tous les techniciens</option><option value="">Non affecté</option>{fieldTeam.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</Select></label></>}</FilterPopover></div></div>
@@ -88,14 +97,14 @@ export function InterventionsPage() {
       {filtered.length === 0 && <TableEmptyState icon={Wrench} title="Aucun ticket trouvé" description="Modifiez les filtres ou ouvrez un ticket depuis une alerte." onReset={() => {setQuery('');setTab('Tous');setPriority('Toutes');setTechnician('Tous')}} />}
       <OperationsPagination count={filtered.length} page={Math.min(page, Math.max(1, Math.ceil(filtered.length / 6)))} pageSize={6} onChange={setPage} noun="tickets" />
     </section><p className="opsPageFoot"><Radio size={15} />Les tickets sont triés par priorité. Une même anomalie ouverte conserve son ticket.<Link to="/installations">Voir le parc<ArrowRight size={14} /></Link></p>
-    {creating && <InterventionCreate incidents={incidents} tickets={tickets} initialInstallation={params.get('installation') || ''} onClose={closeCreation} onCreate={(incident, mode) => {
+    {creating && canManage && installations.length > 0 && <InterventionCreate incidents={incidents} tickets={tickets} initialInstallation={installations.some(item => item.id === params.get('installation')) ? params.get('installation')! : ''} onClose={closeCreation} onCreate={(incident, mode) => {
       const existing = openIncidentTicket(tickets, incident)
       if (existing) { closeCreation(); openTicket(existing.ticketId); setNotice('Le ticket existant a été ouvert. Aucun doublon créé.'); return }
       const policy = readWorkspaceSettings().interventions
-      const person = policy.autoAssign ? matchingTechnicians(incident, fieldTeam, tickets, policy.maximumTickets)[0] : undefined
+      const person = policy.autoAssign ? matchingTechnicians(incident, readFieldTeam(installationShop(incident.installationId)), tickets, policy.maximumTickets)[0] : undefined
       const reference = nextDocumentReference('intervention', tickets.map(t => t.ticketId))
       const ticket: InterventionTicket = { ...incident, ticketId: reference, mode, status: person ? 'Affecté' : 'En attente', technicianId: person?.id || '', scheduledDate: '', note: '', cause: '', solution: '', holdReason: person ? '' : policy.autoAssign ? `Aucun technicien compatible disponible dans la zone ${incident.zone}.` : 'Affectation manuelle configurée : technicien à sélectionner.', closureVerified: false, evidence: [], history: [historyEntry(`Ticket créé depuis ${incident.id.startsWith('MAN-') ? 'un signalement manuel' : 'l’alerte ' + incident.id}.`), historyEntry(person ? `Affectation : ${person.name}. Zone, compétence et disponibilité compatibles ; charge de ${technicianLoad(tickets, person.id)} ticket(s).` : 'Ticket placé dans la file À affecter, visible par le responsable.')] }
-      if (persist([ticket, ...tickets])) { closeCreation(); openTicket(ticket.ticketId); setNotice(person ? `Ticket créé et affecté à ${person.name}.` : 'Ticket créé dans la file À affecter.') }
+      if (persist(ticket)) { closeCreation(); openTicket(ticket.ticketId); setNotice(person ? `Ticket créé et affecté à ${person.name}.` : 'Ticket créé dans la file À affecter.') }
     }} />}
 
   </section>
