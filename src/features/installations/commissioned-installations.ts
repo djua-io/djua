@@ -27,7 +27,7 @@ export const findCommissionedInstallation = (id: string) => readInstallationReco
 
 export function readInstallationRecords() {
   const fixtures = isDemoWorkspace() ? installationRecords : []
-  const saved = readCommissionedInstallations().map(record => record.summary).filter(record => !fixtures.some(existing => existing.id === record.id))
+  const saved = readCommissionedInstallations().map(record => ({ ...record.summary, addedAt: record.summary.addedAt || record.validatedAt || undefined })).filter(record => !fixtures.some(existing => existing.id === record.id))
   const assigned = workspaceActor() ? readAssignedInstallationIds() : new Set<string>()
   return [...saved, ...fixtures].filter(record => hasInstallationAccess(record.id, assigned))
 }
@@ -38,7 +38,7 @@ export function addInstallation({ client, site, location, shopId }: { client: st
   const existing = readCommissionedInstallations()
   const id = `INS-${crypto.randomUUID().slice(0, 8).toUpperCase()}`
   const record: CommissionedInstallation = {
-    summary: { id, client: client.trim(), site, location: location.trim(), address: location.trim(), production: 'Données indisponibles', consumption: 'Données indisponibles', boxPosition: 'Position indisponible', positionNeedsCheck: false, boxIntegrity: 'Données indisponibles', integrityNeedsCheck: false, global: 'Sans données', last: 'Aucune donnée reçue', lastDataAgeMinutes: 1441, status: 'watch' },
+    summary: { id, addedAt: new Date().toISOString(), client: client.trim(), site, location: location.trim(), address: location.trim(), production: 'Données indisponibles', consumption: 'Données indisponibles', boxPosition: 'Position indisponible', positionNeedsCheck: false, boxIntegrity: 'Données indisponibles', integrityNeedsCheck: false, global: 'Sans données', last: 'Aucune donnée reçue', lastDataAgeMinutes: 1441, status: 'watch' },
     commissioningId: '', quoteId: '', shopId: shop?.id, ownerId: actor?.id, kit: '', hasBox: false, boxId: '', latitude: '', longitude: '', validatedAt: '', readings: null,
   }
   saveCommissionedInstallations([record, ...existing])

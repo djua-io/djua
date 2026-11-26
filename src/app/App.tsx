@@ -1,10 +1,10 @@
-import { BrowserRouter } from 'react-router-dom'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { BuildingSizingPage, SizingCustomerDetailsPage, SizingProjectTypePage } from '../features/sizing'
 import { CommissioningPage, InterventionsPage } from '../features/operations'
 import { assignWorkspaceWork, readWorkspaceWork } from '../features/operations/data'
 import { DjuaApp } from './legacy/DjuaApp'
-import { useWorkspaceProfile } from './WorkspaceShell'
-import { AccessRoutes, connectWorkspaceWork } from '../features/access'
+import { useWorkspaceProfile, WorkspaceShell } from './WorkspaceShell'
+import { AccessRoutes, connectWorkspaceWork, ShopManagementPage } from '../features/access'
 import { WorkspaceRoutes } from './WorkspaceRoutes'
 import { SettingsPage } from '../features/settings'
 
@@ -24,7 +24,10 @@ function SettingsRoute() { return <SettingsPage role={useWorkspaceProfile()} /> 
 export function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
-      <AccessRoutes><WorkspaceRoutes><DjuaApp newSizingEntry={<SizingProjectTypePage />} buildingSizingEntry={<BuildingSizingPage />} customerDetailsEntry={<SizingCustomerDetailsPage />} commissioningEntry={<CommissioningRoute />} interventionsEntry={<InterventionsPage />} settingsEntry={<SettingsRoute />} /></WorkspaceRoutes></AccessRoutes>
+      <AccessRoutes><WorkspaceRoutes><Routes>
+        <Route path="/shops/:shopId?" element={<WorkspaceShell><ShopManagementPage /></WorkspaceShell>} />
+        <Route path="*" element={<DjuaApp newSizingEntry={<SizingProjectTypePage />} buildingSizingEntry={<BuildingSizingPage />} customerDetailsEntry={<SizingCustomerDetailsPage />} commissioningEntry={<CommissioningRoute />} interventionsEntry={<InterventionsPage />} settingsEntry={<SettingsRoute />} />} />
+      </Routes></WorkspaceRoutes></AccessRoutes>
     </BrowserRouter>
   )
 }

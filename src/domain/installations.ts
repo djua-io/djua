@@ -2,6 +2,7 @@ export type InstallationConnection = 'online' | 'offline'
 
 export type InstallationSummary = {
   id: string
+  addedAt?: string
   client: string
   site: string
   location: string

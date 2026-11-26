@@ -35,8 +35,6 @@
 .installationListTable .installationLastDataColumn { width: 12%; }
 .installationListTable th { padding: 13px 10px; border-bottom: 1px solid #e8e8e8; background: #f8fafc; color: #53617a; font-size: 12px; font-weight: 650; text-align: left; }
 .installationListTable td { padding: 14px 10px; border-bottom: 1px solid #e8e8e8; vertical-align: middle; overflow-wrap: anywhere; }
-.installationListTable tbody tr { cursor: pointer; }
-.installationListTable tbody tr:hover { background: #fffaf6; }
 .installationListTable tbody tr:last-child td { border-bottom: 0; }
 .installationListIdentity, .installationListClient { display: grid; gap: 5px; color: #26324a; text-decoration: none; }
 .installationListIdentity b, .installationListClient b { color: #172238; font-size: 13px; }

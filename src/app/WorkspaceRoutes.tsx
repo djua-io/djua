@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
-import { useAccessSession } from '../features/access'
+import { signedInHome, useAccessSession } from '../features/access'
 import { sizingDraftStorage } from '../features/access/workspace'
 import { canReadDemoQuote, readConfiguredQuotes } from '../features/quotes'
 import { readInstallationRecords } from '../features/installations'
@@ -10,7 +10,7 @@ import { signedInCanAccessPath } from './navigation'
 export function WorkspaceRoutes({ children }: { children: ReactNode }) {
   const { pathname } = useLocation(), { user } = useAccessSession()
   if (!user) return null
-  const home = user.role === 'platform-admin' ? '/parametres' : '/dashboard'
+  const home = signedInHome(user.role)
   let segments: string[]
   try { segments = pathname.replace(/\/+$/, '').split('/').slice(1).map(decodeURIComponent) }
   catch { return <Navigate to={home} replace /> }

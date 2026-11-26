@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight, Search, SolarPanel } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { InstallationSummary } from '../../domain/installations'
 import { defaultInstallationFilters, type InstallationListFilters } from '../../domain/installation-filters'
-import { ExportMenu, FilterTabs, TableEmptyState, type FilterTab } from '../../shared/ui'
+import { activatableRow, ExportMenu, FilterTabs, PhoneLink, TableEmptyState, type FilterTab } from '../../shared/ui'
 import { InstallationStatusBadge } from './InstallationStatusBadge'
 import { ActiveInstallationFilters, InstallationFilters } from './InstallationFilters'
 import './installation-list.css'
@@ -17,9 +17,10 @@ type InstallationListTableProps = {
   onQueryChange: (query: string) => void
   filters: InstallationListFilters
   onFiltersChange: (filters: InstallationListFilters) => void
+  onResetScope: () => void
 }
 
-export function InstallationListTable({ installations, allInstallations, status, onStatusChange, total, query, onQueryChange, filters, onFiltersChange }: InstallationListTableProps) {
+export function InstallationListTable({ installations, allInstallations, status, onStatusChange, total, query, onQueryChange, filters, onFiltersChange, onResetScope }: InstallationListTableProps) {
   const navigate = useNavigate()
   const statusTabs: FilterTab<typeof status>[] = [
     {value:'all',label:'Toutes',count:allInstallations.length},
@@ -44,9 +45,10 @@ export function InstallationListTable({ installations, allInstallations, status,
         <thead><tr><th scope="col">Installation</th><th scope="col">Client</th><th scope="col">Production</th><th scope="col">Consommation</th><th scope="col">Intégrité</th><th scope="col">Dernière donnée</th></tr></thead>
         <tbody>{installations.map(item => {
           const needsCheck = item.positionNeedsCheck || item.integrityNeedsCheck
-          return <tr key={item.id} onClick={() => navigate('/installations/' + item.id)}>
-            <td><Link className="installationListIdentity" to={'/installations/' + item.id} onClick={event => event.stopPropagation()}><b>{item.id}</b><small>{item.address}</small></Link></td>
-            <td><div className="installationListClient"><b>{item.client}</b>{item.phone ? <a href={'tel:' + item.phone.replace(/[^\d+]/g, '')} onClick={event => event.stopPropagation()}>{item.phone}</a> : <small>Téléphone non renseigné</small>}</div></td>
+          const path = '/installations/' + encodeURIComponent(item.id)
+          return <tr key={item.id} aria-label={`Ouvrir ${item.id} · ${item.client}`} {...activatableRow(() => navigate(path))}>
+            <td><Link className="installationListIdentity" to={path}><b>{item.id}</b><small>{item.address}</small></Link></td>
+            <td><div className="installationListClient"><b>{item.client}</b>{item.phone ? <PhoneLink phone={item.phone} /> : <small>Téléphone non renseigné</small>}</div></td>
             <td><InstallationStatusBadge text={item.production} kind={item.production === 'Apprentissage' ? 'offline' : item.production === 'Normale' ? 'normal' : item.production === 'Plus élevée' ? 'high' : 'low'} /></td>
             <td><InstallationStatusBadge text={item.consumption} kind={item.consumption === 'Apprentissage' ? 'offline' : item.consumption === 'Normale' ? 'normal' : item.consumption === 'Plus faible' ? 'low' : 'high'} /></td>
             <td><InstallationStatusBadge text={needsCheck ? 'À vérifier' : 'Confirmée'} kind={needsCheck ? 'watch' : 'secure'} /></td>
@@ -55,7 +57,7 @@ export function InstallationListTable({ installations, allInstallations, status,
         })}</tbody>
       </table>
     </div>
-    {installations.length===0&&<TableEmptyState icon={SolarPanel} title="Aucune installation trouvée" description="Modifiez les filtres ou recherchez un autre client ou identifiant d’installation." onReset={()=>{onQueryChange('');onFiltersChange(defaultInstallationFilters);onStatusChange('all')}}/>}
+    {installations.length===0&&<TableEmptyState icon={SolarPanel} title="Aucune installation trouvée" description="Modifiez les filtres ou recherchez un autre client ou identifiant d’installation." onReset={()=>{onQueryChange('');onFiltersChange(defaultInstallationFilters);onStatusChange('all');onResetScope()}}/>}
     <footer><span>Affichage de {installations.length} sur {total.toLocaleString('fr-FR')} installations</span><nav aria-label="Pagination"><button type="button" aria-label="Page précédente"><ChevronLeft size={17} /></button><button type="button" className="current" aria-current="page">1</button><button type="button">2</button><button type="button">3</button><button type="button">4</button><button type="button">5</button><span>…</span><button type="button">858</button><button type="button" aria-label="Page suivante"><ChevronRight size={17} /></button></nav></footer>
   </section>
 }

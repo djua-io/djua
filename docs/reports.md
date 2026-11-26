@@ -8,7 +8,7 @@ Dates select quote/dossier creation and ticket detection cohorts, inclusive of b
 
 Acceptance rate uses accepted / (accepted + rejected). Commissioning validation rate uses validated / all filtered dossiers. Remote resolution rate uses remotely resolved or closed / all resolved or closed. Resolution duration requires an explicit `Statut : Résolu` history event and uses the latest such event minus detection time. Missing denominators and timestamps display `Non mesuré`. Fresh telemetry is a latest measurement within 24 hours, distinct from current GSM connectivity or confirmed kit integrity.
 
-Exports include the selected metrics or all matching dossiers, not just the visible page. CSV escapes spreadsheet formulas; Excel is an XML workbook with string cells. PDF tables wrap cells, repeat headers and paginate. Custom models save activity and metric choices on this device; period and geography remain explicit report filters.
+Exports include the selected metrics or all matching dossiers. CSV escapes spreadsheet formulas; Excel is an XML workbook with string cells. PDF tables wrap cells, repeat headers and paginate. Custom models save activity and metric choices on this device; period and geography remain explicit report filters.
 
 No monetary collections, operational cost, historical availability, alert accuracy or unrecorded energy totals are inferred. These require backend instrumentation and timestamped IoT data. Demo data is visibly labelled throughout the screen.
 
@@ -23,6 +23,6 @@ Reports derive the principal from the signed-in account. The repository checks o
 - Salesperson: own quotes and permitted work and installations within assigned shops.
 - Technician: assigned commissioning dossiers, interventions and linked installations within assigned shops.
 
-Demo ownership uses stable record IDs. New commissioning dossiers inherit the shop from their quote and tickets inherit it from their installation. Records with no shop are visible only to organization administrators in that organization. Province and city identify the owning shop, while zone describes the customer/site location. Shops without records show zero counts.
+Demo ownership uses stable record IDs. New commissioning dossiers inherit the shop from their quote and tickets inherit it from their installation. Records with no shop are visible only to organization administrators in that organization. Province and city identify the owning shop, while zone describes the customer/site location. The territory table compares the active view’s indicators or the metrics selected in a custom report. Each row recalculates the indicators for its shop, city or province. Territories without records show zero counts.
 
 This repository remains a local frontend demonstration with a role simulator. It is not an authenticated security boundary: the future API must derive the principal from the authenticated session, enforce the same authorization predicates server-side on queries and exports, and return only authorized directory options. Other demo module repositories have not been converted to tenant-aware APIs by this report change.

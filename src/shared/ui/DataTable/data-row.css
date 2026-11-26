@@ -1,0 +1,12 @@
+[data-activatable-row] { cursor: pointer; }
+[data-activatable-row]:focus-visible { outline: 2px solid #ff5a00; outline-offset: -2px; }
+[data-activatable-row]:is(:focus-visible, :has(:focus-visible)),
+tr[data-activatable-row]:is(:focus-visible, :has(:focus-visible)) > :is(th, td) { background-color: #fffaf6; }
+
+@media (hover: hover) {
+  tbody > tr:hover > :is(th, td),
+  [data-activatable-row]:hover { background-color: #fffaf6; }
+}
+
+.tablePhoneLink { color: #526681; text-decoration: underline; text-decoration-color: #acb7c7; text-underline-offset: 2px; }
+.tablePhoneLink:hover, .tablePhoneLink:focus-visible { color: #b84600; text-decoration-color: currentColor; }

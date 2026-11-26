@@ -4,6 +4,7 @@ export { InstallationBoxDetails } from './InstallationBoxDetails'
 export { InstallationPeriodFilter, useInstallationPeriod } from './InstallationPeriodFilter'
 
 export { InstallationListPage } from './InstallationListPage'
+export { InstallationKpis } from './InstallationKpis'
 export { InstallationStatusBadge } from './InstallationStatusBadge'
 export { installationRecords } from './installation-records'
 export { readInstallationRecords, readCommissionedInstallations, saveCommissionedInstallations, findCommissionedInstallation, installationShop } from './commissioned-installations'

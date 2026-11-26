@@ -39,3 +39,7 @@ export type QuoteDirectoryEntry = {
   salesRepresentativeId?: string
   policy?: Pick<import('./settings').WorkspaceSettings, 'documents' | 'quotes' | 'organization'> & { templateName: string; templateVersion: number; templateFields: string[]; deposit: number; monthlyAmount: number; cashTotal: number; monthlyBudget: number }
 }
+
+export function quoteAmountInUsd({ amount, policy }: Pick<QuoteDirectoryEntry, 'amount' | 'policy'>) {
+  return amount / (policy?.documents.exchangeRate || 1)
+}

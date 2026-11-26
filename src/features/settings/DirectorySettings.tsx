@@ -3,7 +3,7 @@ import { Pencil, Wrench } from 'lucide-react'
 import type { FieldTechnician } from '../../domain/field-operations'
 import { demoTechnicianIdentity } from '../../domain/workspace-access'
 import type { WorkspaceSettings } from '../../domain/settings'
-import { Button, DataTable, Input, Select, TableEmptyState } from '../../shared/ui'
+import { activatableRow, Button, DataTable, Input, Select, TableEmptyState } from '../../shared/ui'
 import { readFieldTeam } from '../operations'
 import { isDemoWorkspace } from '../access/workspace'
 import { ImageSetting, SettingsPanel, SettingsToggle, type SettingsUpdate } from './SettingsPanels'
@@ -37,7 +37,7 @@ export function DirectorySettings({ settings, update }: { settings: WorkspaceSet
         <Input aria-label="Rechercher dans les équipes terrain" type="search" placeholder="Rechercher un technicien ou une zone…" value={query} onChange={event => { setQuery(event.target.value); setPage(1) }} />
         <Select aria-label="Filtrer les techniciens" value={filter} onChange={event => { setFilter(event.target.value); setPage(1) }}><option value="all">Tous</option><option value="true">Disponibles</option><option value="false">Indisponibles</option></Select>
       </div>
-      <div className="configurationTableScroll"><DataTable aria-label="Équipes terrain"><thead><tr><th>Nom</th><th>Couverture / compétences</th><th>État</th><th>Action</th></tr></thead><tbody>{rows.map(member => <tr key={member.id}>
+      <div className="configurationTableScroll"><DataTable aria-label="Équipes terrain"><thead><tr><th>Nom</th><th>Couverture / compétences</th><th>État</th><th>Action</th></tr></thead><tbody>{rows.map(member => <tr key={member.id} aria-label={`Modifier ${member.name}`} {...activatableRow(() => { setDraft(member); setError('') })}>
         <td><b>{member.name}</b></td><td>{member.zones.join(' · ')}<small>{member.skills.map(skill => skills[skill]).join(' · ')}</small></td><td><span className="configurationTag">{member.available ? 'Disponible' : 'Indisponible'}</span></td>
         <td><Button secondary aria-label={'Modifier ' + member.name} onClick={() => { setDraft(member); setError('') }}><Pencil size={15} /></Button></td>
       </tr>)}</tbody></DataTable></div>

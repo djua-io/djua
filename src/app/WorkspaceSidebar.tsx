@@ -1,4 +1,4 @@
-import { isExploringDemo, signOut } from '../features/access'
+import { isExploringDemo, signedInHome, signOut } from '../features/access'
 import { workspaceShops } from '../features/access/workspace'
 import { identityName, identityRoleLabels, type IdentityUser } from '../domain/identity-access'
 import { useWorkspaceSettings, usePersonalSettings } from '../features/settings/preferences'
@@ -38,7 +38,7 @@ export function WorkspaceSidebar({ user, role, collapsed, onCollapseChange }: { 
   const brand = user.organizationId ? settings.organization.name : 'Djúa'
   const profileName = identityName(user)
   const profilePhoto = personal.photo || (user.id === 'org' ? chrisPortrait : undefined)
-  const home = user.organizationId ? '/dashboard' : '/parametres'
+  const home = signedInHome(user.role)
   const navigation = signedInNavigation(user.role)
   const canStartQuote = role !== 'technician' && workspaceShops(user).length > 0
   const [accountOpen, setAccountOpen] = useState(false)

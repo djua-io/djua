@@ -53,9 +53,6 @@
 .commissionConfirm p { font-size:15px; color:#657695; line-height:1.6; }
 .commissionConfirm>div { display:flex; justify-content:flex-end; gap:10px; margin-top:24px; }
 .commissioningDetailPage button:focus-visible,.commissioningDetailPage a:focus-visible,.commissioningDetailPage input:focus-visible,.commissioningDetailPage select:focus-visible,.commissioningDetailPage textarea:focus-visible { outline:2px solid #ff5a00; outline-offset:2px; }
-.opsTable .commissioningRow { cursor:pointer; }
-.opsTable .commissioningRow:hover { background:#fffaf6; }
-.opsTable .commissioningRow:focus-visible { outline:2px solid #ff5a00; outline-offset:-2px; }
 
 .commissioningDetailPage .schedulePanel .scheduleDates label,.commissioningDetailPage .schedulePanel .scheduleChannels label { flex-direction:row; justify-content:flex-start; align-items:center; }
 .commissionContactBlock { display:grid; gap:20px; min-width:0; scroll-margin-top:90px; }

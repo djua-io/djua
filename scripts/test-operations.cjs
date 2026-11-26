@@ -10,6 +10,7 @@ function loadTypescript(filename) {
   return require(path.resolve(filename))
 }
 const commissioning = loadTypescript('src/domain/commissioning.ts')
+const operational = loadTypescript('src/domain/operational-filters.ts')
 const interventions = loadTypescript('src/domain/interventions.ts')
 const navigation = loadTypescript('src/app/navigation.ts')
 const dashboard = loadTypescript('src/domain/dashboard.ts')
@@ -36,6 +37,27 @@ test('Kinshasa calendar boundaries are independent of the browser timezone, incl
   assert.equal(commissioning.commissioningDate('2026-11-05T23:00:00Z'), '2026-11-06')
   assert.equal(commissioning.commissioningDelayDays({ ...ready, scheduledDate: '2028-02-28' }, '2028-03-01'), 2)
   assert.equal(commissioning.commissioningStatus({ ...ready, scheduledDate: '' }, '2026-11-09'), 'Planifiée')
+})
+test('Operational filters combine territory, shop name and inclusive dates, including as-of park counts', () => {
+  const shops = [
+    { id: 'k', name: 'Shop Gombe', city: 'Kinshasa', province: 'Kinshasa' },
+    { id: 'l', name: 'Shop Énergie', city: 'Lubumbashi', province: 'Haut-Katanga' },
+    { id: 's', name: 'Shop Kipushi', city: 'Kipushi', province: 'haut-katanga' },
+  ]
+  const records = [
+    { id: 'old', shopId: 'l', at: '2026-11-07' }, { id: 'new', shopId: 'l', at: '2026-11-09' },
+    { id: 'kin', shopId: 'k', at: '2026-11-07' }, { id: 'kip', shopId: 's', at: '2026-11-07' }, { id: 'unknown', shopId: 'l' },
+  ]
+  const timeZone = 'Africa/Lubumbashi'
+  const results = patch => operational.filterOperationalRecords(records, shops, { ...operational.defaultOperationalFilters, ...patch }, row => row.shopId, row => operational.operationalDateKey(row.at, timeZone)).map(row => row.id)
+  assert.deepEqual(results({}), ['old', 'new', 'kin', 'kip', 'unknown'])
+  assert.deepEqual(results({ province: 'Haut-Katanga', end: '2026-11-07' }), ['old', 'kip'])
+  assert.deepEqual(results({ province: 'Haut-Katanga', city: 'Lubumbashi', shopId: 'l', shopName: ' energie ', start: '2026-11-07', end: '2026-11-07' }), ['old'])
+  assert.deepEqual(results({ shopId: 'k', shopName: 'energie' }), [])
+  assert.equal(operational.operationalLocationOptions(shops, 'province').length, 2)
+  assert.equal(operational.operationalDateKey('2026-11-07T22:00:00Z', timeZone), '2026-11-08')
+  assert.equal(operational.operationalDateKey('2026-02-30', timeZone), '')
+  assert.equal(operational.commissioningCreationDate({ history: [{ at: '2026-11-07' }, { at: '2026-11-10' }] }, timeZone), '2026-11-07')
 })
 const parkProjection = loadTypescript('src/domain/commissioned-installations.ts')
 const dossier = () => commissioning.normalizeCommissioningRecord({ ...ready, status: 'À planifier', installationId: 'INS-1', quoteId: 'Q1', client: 'Client test', phone: '+243 00', address: 'Site test', zone: 'Gombe', technicianId: '', scheduledDate: '', checks: [], note: '', evidence: [], history: [] })
@@ -368,10 +390,39 @@ test('Territory filters and resets cannot broaden an already authorized report s
 test('Directory options and network comparisons honor organization and selected territories',()=>{
   const shops=[{id:'GOMBE',organizationId:'ORANGE',name:'Shop Gombe',city:'Kinshasa',province:'Kinshasa'},{id:'LIMETE',organizationId:'ORANGE',name:'Shop Limete',city:'Kinshasa',province:'Kinshasa'},{id:'OTHER',organizationId:'OTHER',name:'Other',city:'Other',province:'Other'}]
   assert.equal(reportAccess.authorizedReportShops(shops,principal).length,1)
-  assert.equal(reportAccess.authorizedReportShops(shops,{...principal,role:'admin'}).length,2)
-  const selected=reportAccess.filterReportTerritory(reportAccess.authorizeReportRows(accessRows,{...principal,role:'admin'}),{province:'Kinshasa',city:'Kinshasa',shopIds:['GOMBE','LIMETE']})
-  assert.equal(selected.length,3); assert.equal(reportAccess.reportTerritorySummary(selected,'city')[0].quotes,3)
-  assert.equal(reportAccess.reportTerritorySummary(selected,'shopName').length,2)
+  const admin = { ...principal, role: 'admin' }
+  const available = reportAccess.authorizedReportShops(shops, admin)
+  assert.equal(available.length, 2)
+  const filters = { province: 'Kinshasa', city: 'Kinshasa', shopIds: ['GOMBE', 'LIMETE'] }
+  const selected = reportAccess.filterReportTerritory(reportAccess.authorizeReportRows(accessRows, admin), filters)
+  const matching = reportAccess.filterReportShops(available, filters)
+  assert.equal(selected.length,3)
+  assert.equal(reportAccess.reportTerritorySummary(selected, matching, 'city')[0].metrics.find(metric => metric.id === 'quotes-total').value,3)
+  assert.equal(reportAccess.reportTerritorySummary(selected, matching, 'shopName').length,2)
+})
+test('Territory comparisons calculate rates from grouped dossiers and retain scoped shops without activity',()=>{
+  const shops = [
+    { id: 'A', organizationId: 'ORANGE', name: 'Shop A', city: 'Kinshasa', province: 'Kinshasa' },
+    { id: 'B', organizationId: 'ORANGE', name: 'Shop B', city: 'Kinshasa', province: 'Kinshasa' },
+    { id: 'C', organizationId: 'ORANGE', name: 'Shop C', city: 'Lubumbashi', province: 'Haut-Katanga' },
+  ]
+  const rowAt = (row, shop, status) => ({ ...row, status, shopId: shop.id, shopName: shop.name, city: shop.city, province: shop.province })
+  const rows = [rowAt(reportRows[0], shops[0], 'Accepté'), ...['Accepté', 'Accepté', 'Refusé'].map(status => rowAt(reportRows[0], shops[1], status)),
+    ...['À planifier', 'Planifiée', 'En retard', 'Terminée'].map(status => rowAt(reportRows[2], shops[0], status))]
+  const value = (territory, id) => territory.metrics.find(metric => metric.id === id).value
+  const grouped = reportAccess.reportTerritorySummary(rows, shops, 'shopName')
+  assert.deepEqual(grouped.map(territory => territory.label), ['Shop A', 'Shop B', 'Shop C'])
+  assert.deepEqual(grouped.map(territory => value(territory, 'quotes-total')), [1, 3, 0])
+  assert.deepEqual(grouped.map(territory => value(territory, 'quotes-conversion')), [100, 2 / 3 * 100, null])
+  for (const id of ['unplanned', 'planned', 'ready', 'completed']) assert.equal(value(grouped[0], 'commissioning-' + id), 1)
+  const city = reportAccess.reportTerritorySummary(rows, shops, 'city')[0]
+  assert.equal(city.label, 'Kinshasa')
+  assert.equal(value(city, 'quotes-conversion'), 75)
+  assert.equal(value(city, 'commissioning-success'), 25)
+  const territory = { ...reportAccess.emptyReportTerritory, province: 'Haut-Katanga' }
+  const provinces = reportAccess.reportTerritorySummary(reportAccess.filterReportTerritory(rows, territory), reportAccess.filterReportShops(shops, territory), 'province')
+  assert.deepEqual(provinces.map(row => row.label), ['Haut-Katanga'])
+  assert.equal(value(provinces[0], 'quotes-accepted'), 0)
 })
 const configuration = loadTypescript('src/domain/settings.ts')
 test('Settings reject invalid operational limits and preserve required workflow rules', () => {

@@ -1,5 +1,6 @@
 export { canReadDemoQuote } from './quote-access'
 export { QuoteListPage } from './QuoteListPage'
+export { QuoteKpis } from './QuoteKpis'
 export { quoteRecords } from './quote-records'
 export { getAcceptedQuotes } from './accepted-quotes'
 export { readQuotesForOverview } from './quote-overview'

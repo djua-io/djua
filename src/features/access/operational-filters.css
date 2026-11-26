@@ -1,0 +1,66 @@
+.workspacePage > .workspaceHeading:has(+ .operationalFilters) { margin-bottom: 20px; }
+.operationalFilters {
+  min-width: 0;
+  margin: 0 0 18px;
+  padding: 8px 18px 10px;
+  border: 1px solid #e8e8e8;
+  border-radius: 12px;
+  background: #fff;
+  color: #172238;
+}
+.operationalFilters legend { padding: 0 6px; font-size: 14px; font-weight: 650; }
+.operationalFilterFields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 133px), 1fr)); gap: 12px; }
+.operationalFilterFields label { display: grid; gap: 5px; min-width: 0; font-size: 12px; font-weight: 650; }
+.operationalFilterFields input, .operationalFilterFields select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 8px;
+  border: 1px solid #dce4ee;
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+}
+.operationalFilterFields :is(input, select):focus-visible { outline: 2px solid #ff5a00; outline-offset: 2px; }
+.operationalShopPicker { position: relative; display: grid; gap: 5px; min-width: 0; }
+.operationalShopControl { position: relative; }
+.operationalFilterFields .operationalShopControl input { padding-right: 34px; }
+.operationalShopControl input::placeholder { color: #172238; opacity: 1; }
+.operationalShopControl button {
+  position: absolute;
+  inset: 1px 1px 1px auto;
+  display: grid;
+  width: 32px;
+  place-items: center;
+  border: 0;
+  border-radius: 0 7px 7px 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.operationalShopControl button:hover { background: #f7f8fa; }
+.operationalShopMenu {
+  position: absolute;
+  z-index: 5;
+  inset: calc(100% + 5px) 0 auto;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid #dce4ee;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 4px 12px #17223814;
+  font-size: 13px;
+}
+.operationalShopMenu [role="option"] { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 9px 8px; border-radius: 5px; cursor: pointer; overflow-wrap: anywhere; }
+.operationalShopMenu [role="option"] svg { flex-shrink: 0; }
+.operationalShopMenu [aria-selected="true"] { color: #b34204; }
+.operationalShopMenu [role="option"]:hover, .operationalShopMenu .is-active { background: #fff1e8; }
+.operationalShopMenu p { margin: 8px; color: #526681; }
+.operationalFilterFooter { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.operationalFilterFooter small { color: #526681; font-size: 12px; }
+.operationalFilterFooter .button.secondary { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 8px; font-size: 12px; }
+.operationalFilterError { color: #9d2a16; margin: 8px 0 0; font-size: 12px; }

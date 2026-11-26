@@ -1,7 +1,8 @@
 import { commissioningStatus } from './commissioning'
 import type { DashboardRecords } from './dashboard'
 import { installationHasMissingData } from './dashboard'
-import { getInstallationHeader } from './installations'
+import { getInstallationHeader, type InstallationSummary } from './installations'
+import { quoteAmountInUsd } from './quotes'
 
 export type ReportModule = 'quotes' | 'commissioning' | 'installations' | 'interventions'
 export const reportModuleLabels: Record<ReportModule, string> = { quotes: 'Devis', commissioning: 'Mise en service', installations: 'Parc solaire', interventions: 'Interventions' }
@@ -9,7 +10,7 @@ export type ReportRow = {
   id: string; module: ReportModule; client: string; zone: string; status: string; technicianId: string; date: string; detail: string
   organizationId?: string; shopId?: string; shopName?: string; city?: string; province?: string; salesRepresentativeId?: string; installerId?: string; installationId?: string; quoteId?: string
   amount?: number; checks?: number; hasBox?: boolean; boxAssociated?: boolean; priority?: string; category?: string; mode?: string; kit?: string
-  missingData?: boolean; productionIssue?: boolean; consumptionIssue?: boolean; integrityIssue?: boolean; resolutionHours?: number; connection?: 'online' | 'offline'
+  missingData?: boolean; productionIssue?: boolean; consumptionIssue?: boolean; integrityIssue?: boolean; resolutionHours?: number; connection?: 'online' | 'offline'; installationStatus?: InstallationSummary['status']
 }
 export type ReportFilters = { start: string; end: string; zone: string; technician: string; search: string; status: string; priority: string; category: string; kit: string }
 export const emptyReportFilters: ReportFilters = { start: '', end: '', zone: '', technician: '', search: '', status: '', priority: '', category: '', kit: '' }
@@ -23,9 +24,9 @@ export function quoteDateKey(value: string) {
 export function buildReportRows(data: DashboardRecords, today: string, graceDays = 0): ReportRow[] {
   const zones = [...new Set([...data.commissions.map(row => row.zone), ...data.installations.map(row => row.location), 'Lingwala'])].filter(Boolean)
   return [
-    ...data.quotes.map(row => ({ id: row.id, quoteId: row.id, shopId: row.shopId, salesRepresentativeId: row.salesRepresentativeId, module: 'quotes' as const, client: row.client, zone: zones.find(zone => fold(row.address).includes(fold(zone))) || row.city.split(',')[0], status: row.status, technicianId: '', date: quoteDateKey(row.date), detail: row.type, amount: row.amount / (row.policy?.documents.exchangeRate || 1) })),
+    ...data.quotes.map(row => ({ id: row.id, quoteId: row.id, shopId: row.shopId, salesRepresentativeId: row.salesRepresentativeId, module: 'quotes' as const, client: row.client, zone: zones.find(zone => fold(row.address).includes(fold(zone))) || row.city.split(',')[0], status: row.status, technicianId: '', date: quoteDateKey(row.date), detail: row.type, amount: quoteAmountInUsd(row) })),
     ...data.commissions.map(row => ({ id: row.id, installationId: row.installationId, quoteId: row.quoteId, shopId: row.shopId || row.acceptedQuote?.shopId, salesRepresentativeId: row.acceptedQuote?.salesRepresentativeId, installerId: row.technicianId, module: 'commissioning' as const, client: row.client, zone: row.zone, status: commissioningStatus(row, today, graceDays), technicianId: row.assigneeId || row.technicianId, date: row.history.map(entry => entry.at).sort()[0]?.slice(0, 10) || '', detail: `${row.scheduledDate || 'Date à définir'} · ${row.kit}`, kit: row.kit, checks: row.checks.length, hasBox: row.hasBox, boxAssociated: !!row.boxId })),
-    ...data.installations.map(row => ({ id: row.id, module: 'installations' as const, client: row.client, zone: row.location, status: installationHasMissingData(row) ? 'Sans données' : row.global, technicianId: '', date: '', detail: row.last, connection: getInstallationHeader(row.id).connection, missingData: installationHasMissingData(row), productionIssue: !installationHasMissingData(row) && row.production !== 'Normale', consumptionIssue: !installationHasMissingData(row) && row.consumption !== 'Normale', integrityIssue: !installationHasMissingData(row) && row.integrityNeedsCheck })),
+    ...data.installations.map(row => ({ id: row.id, module: 'installations' as const, client: row.client, zone: row.location, status: installationHasMissingData(row) ? 'Sans données' : row.global, installationStatus: row.status, technicianId: '', date: '', detail: row.last, connection: getInstallationHeader(row.id).connection, missingData: installationHasMissingData(row), productionIssue: !installationHasMissingData(row) && row.production !== 'Normale', consumptionIssue: !installationHasMissingData(row) && row.consumption !== 'Normale', integrityIssue: !installationHasMissingData(row) && row.integrityNeedsCheck })),
     ...data.tickets.map(row => {
       const resolvedAt = row.history.filter(entry => entry.action.startsWith('Statut : Résolu')).map(entry => entry.at).sort().slice(-1)[0]
       const hours = resolvedAt ? (Date.parse(resolvedAt) - Date.parse(row.detectedAt)) / 3600000 : NaN
@@ -60,14 +61,18 @@ export function calculateReportMetrics(rows: ReportRow[]): ReportMetric[] {
     { id: 'quotes-conversion', module: 'quotes', label: 'Taux d’acceptation', value: ratio(count(q, 'Accepté'), count(q, 'Accepté') + count(q, 'Refusé')), unit: 'percent', detail: 'Acceptés / (acceptés + refusés)' },
     { id: 'quotes-value', module: 'quotes', label: 'Valeur des devis', value: q.reduce((sum, row) => sum + (row.amount || 0), 0), unit: 'usd', detail: 'Montants proposés, hors encaissements' },
     { id: 'commissioning-total', module: 'commissioning', label: 'Dossiers de mise en service', value: c.length, unit: 'number', detail: `${c.filter(row => row.status !== 'Terminée').length} ouverts · ${count(c, 'Terminée')} terminés` },
-    { id: 'commissioning-success', module: 'commissioning', label: 'Mises en service terminées', value: ratio(count(c, 'Terminée'), c.length), unit: 'percent', detail: 'Terminées / dossiers créés sur la période' },
+    { id: 'commissioning-success', module: 'commissioning', label: 'Taux de mise en service', value: ratio(count(c, 'Terminée'), c.length), unit: 'percent', detail: 'Terminées / dossiers créés sur la période' },
+    { id: 'commissioning-unplanned', module: 'commissioning', label: 'À planifier', value: count(c, 'À planifier'), unit: 'number', detail: 'Dossiers à organiser' },
+    { id: 'commissioning-planned', module: 'commissioning', label: 'Planifiées', value: count(c, 'Planifiée'), unit: 'number', detail: 'Rendez-vous aujourd’hui ou à venir' },
     { id: 'commissioning-ready', module: 'commissioning', label: 'En retard', value: count(c, 'En retard'), unit: 'number', detail: 'Date prévue dépassée, fin non confirmée' },
+    { id: 'commissioning-completed', module: 'commissioning', label: 'Terminées', value: count(c, 'Terminée'), unit: 'number', detail: 'Installations confirmées' },
     { id: 'commissioning-box', module: 'commissioning', label: 'Box associées', value: ratio(c.filter(row => row.hasBox && row.boxAssociated).length, c.filter(row => row.hasBox).length), unit: 'percent', detail: 'Parmi les dossiers équipés d’une box' },
     { id: 'installations-total', module: 'installations', label: 'Installations suivies', value: p.length, unit: 'number', detail: `${count(p, 'Critique')} critiques · ${count(p, 'Sans données')} sans données` },
     { id: 'installations-recent', module: 'installations', label: 'Données récentes', value: ratio(p.filter(row => !row.missingData).length, p.length), unit: 'percent', detail: 'Dernière mesure ≤ 24 h · instantané actuel' },
     { id: 'installations-energy', module: 'installations', label: 'Anomalies énergétiques', value: p.filter(row => row.productionIssue || row.consumptionIssue).length, unit: 'number', detail: 'Production ou consommation inhabituelle' },
     { id: 'installations-integrity', module: 'installations', label: 'Intégrité à vérifier', value: p.filter(row => row.integrityIssue).length, unit: 'number', detail: 'Signal exploitable · hors absence de données' },
     { id: 'interventions-total', module: 'interventions', label: 'Tickets détectés', value: t.length, unit: 'number', detail: `${t.filter(ticketIsOpen).length} ouverts · ${count(t, 'Clôturé')} clôturés` },
+    { id: 'interventions-open', module: 'interventions', label: 'Tickets ouverts', value: t.filter(ticketIsOpen).length, unit: 'number', detail: 'Tickets en attente de résolution' },
     { id: 'interventions-unassigned', module: 'interventions', label: 'Tickets à affecter', value: t.filter(row => ticketIsOpen(row) && !row.technicianId).length, unit: 'number', detail: `${t.filter(row => ticketIsOpen(row) && row.priority === 'Critique').length} ouverts en priorité critique` },
     { id: 'interventions-remote', module: 'interventions', label: 'Résolutions à distance', value: ratio(resolved.filter(row => row.mode === 'À distance').length, resolved.length), unit: 'percent', detail: 'Résolus ou clôturés à distance / tous résolus' },
     { id: 'interventions-resolution', module: 'interventions', label: 'Délai moyen de résolution', value: durations.length ? durations.reduce((a, b) => a + b, 0) / durations.length : null, unit: 'hours', detail: `${durations.length}/${resolved.length} résolutions avec horodatage exploitable` },

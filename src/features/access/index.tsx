@@ -8,9 +8,11 @@ import { useAccessSession } from './AccessSession'
 import { selectedWorkspaceShop } from './workspace'
 import './access.css'
 export { AccessSettingsPanel } from './AccessSettingsPanel'
+export { ShopManagementPage } from './ShopManagementPage'
 export { ShopLocationFields } from './ShopLocationFields'
 export { useAccessSession } from './AccessSession'
-export { defaultAccessSection, type AccessSection } from './access-navigation'
+export { defaultSettingsSection, signedInHome, type AccessSection } from './access-navigation'
+export { OperationalShopPicker } from './OperationalShopPicker'
 export { connectWorkspaceWork, isExploringDemo, signOut, updateShopProfile } from './access-repository'
 export function AccessRoutes({ children }: { children: ReactNode }) { return <AccessErrorBoundary><AccessRouteContent>{children}</AccessRouteContent></AccessErrorBoundary> }
 function AccessRouteContent({ children }: { children: ReactNode }) {
