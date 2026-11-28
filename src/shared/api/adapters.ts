@@ -1,7 +1,7 @@
 import type { components } from './schema.js';
 
 /** UI labels stay in the frontend. Backend IDs remain UUIDs; references are display-only. */
-export const roles = { ADMIN: 'admin', SHOP_MANAGER: 'shop-admin', SALES: 'sales', TECHNICIAN: 'technician' } as const;
+export const roles = { PLATFORM_ADMIN: 'platform-admin', ADMIN: 'admin', SHOP_MANAGER: 'shop-admin', SALES: 'sales', TECHNICIAN: 'technician' } as const;
 export const quoteLabels = { DRAFT: 'Brouillon', FINALIZED: 'Finalisé', SHARED: 'Partagé', ACCEPTED: 'Accepté', REFUSED: 'Refusé', EXPIRED: 'Expiré' } as const;
 export const commissioningLabels = { TO_PLAN: 'À planifier', PLANNED: 'Planifiée', OVERDUE: 'En retard', COMPLETED: 'Terminée' } as const;
 export const ticketLabels = { NEW: 'Nouveau', TO_QUALIFY: 'À qualifier', ASSIGNED: 'Affecté', AWAITING_CONTACT: 'En attente de contact', SCHEDULED: 'Intervention planifiée', IN_PROGRESS: 'En cours', ON_HOLD: 'En attente', RESOLVED: 'Résolu', CLOSED: 'Clôturé' } as const;

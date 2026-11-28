@@ -11,6 +11,7 @@ import { InstallationDetail } from './operations'
 import { Account, Directory, Notifications } from './directory'
 import { Catalogue } from './catalogue'
 import { Trade } from './trade'
+import { ActivateInvitation, CustomerQuote, Organizations } from './onboarding'
 import './workspace.css'
 
 function signedInDestination(state: unknown) {
@@ -28,6 +29,15 @@ function WorkspaceApp() {
     window.addEventListener('djua-session-expired',expired)
     return ()=>window.removeEventListener('djua-session-expired',expired)
   },[])
+  useEffect(()=>{
+    if(!identity) return
+    const abort=new AbortController()
+    const refresh=()=>{ void api.GET('/api/v1/workspace',{signal:abort.signal}).then(({data})=>{
+      if(data && !abort.signal.aborted) setIdentity(data)
+    }).catch(()=>{}) }
+    window.addEventListener('djua-directory-updated',refresh)
+    return ()=>{abort.abort();window.removeEventListener('djua-directory-updated',refresh)}
+  },[identity])
   if(!identity) {
     if(location.pathname!=='/connexion')return <Navigate to="/connexion" replace state={{next:location.pathname+location.search}}/>
     return <main className="liveApp liveLogin"><section><div className="liveBrand">Djúa</div><h1>Connexion</h1><Action label="Se connecter" save={async d=>{
@@ -39,6 +49,11 @@ function WorkspaceApp() {
         throw error
       }
     }}><Field label="Adresse e-mail" name="email" type="email" autoComplete="username"/><Field label="Mot de passe" name="password" type="password" autoComplete="current-password"/></Action></section></main>
+  }
+  if(identity.user?.role==='PLATFORM_ADMIN'){
+    return location.pathname==='/organisations'
+      ? <Identity.Provider value={identity}><Organizations logout={logout}/></Identity.Provider>
+      : <Navigate replace to="/organisations"/>
   }
   const can=(key:string)=>identity.permissions?.includes(key)
   const modules=[
@@ -64,4 +79,10 @@ function WorkspaceApp() {
     <Route path="/" element={<Navigate replace to="/dashboard"/>}/><Route path="/connexion" element={<Navigate replace to={signedInDestination(location.state)}/>}/>
     <Route path="*" element={<><h1>Page indisponible</h1><Link to="/dashboard">Retour au tableau de bord</Link></>}/></Routes></div></main></div></Identity.Provider>
 }
-export default function ConnectedApp(){return <BrowserRouter basename={import.meta.env.BASE_URL}><WorkspaceApp/></BrowserRouter>}
+export default function ConnectedApp(){
+  return <BrowserRouter basename={import.meta.env.BASE_URL}><Routes>
+    <Route path="/invitation" element={<ActivateInvitation/>}/>
+    <Route path="/devis-client" element={<CustomerQuote/>}/>
+    <Route path="*" element={<WorkspaceApp/>}/>
+  </Routes></BrowserRouter>
+}

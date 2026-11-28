@@ -38,7 +38,8 @@ export function createDjuaClient(options: ClientOptions) {
   const api = createClient<paths>({ baseUrl: origin.origin, credentials: 'omit', fetch: options.fetch });
   api.use({
     onRequest({ request, schemaPath }) {
-      if (schemaPath !== '/api/v1/auth/login' && token) request.headers.set('Authorization', `Bearer ${token}`);
+      if (schemaPath !== '/api/v1/auth/login' && !schemaPath.startsWith('/api/v1/public/') && token)
+        request.headers.set('Authorization', `Bearer ${token}`);
       request.headers.set('Accept', 'application/json, application/problem+json');
       return request;
     },

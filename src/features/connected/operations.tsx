@@ -8,10 +8,14 @@ import { commissioningChecks } from '../../domain/commissioning'
 
 export function CommissioningDetail({id}:{id:string}) {
   const who=useIdentity(), permissions=who.permissions??[]
-  const source=useRead(id,async signal=>required((await api.GET('/api/v1/workspace/commissioning/{id}',{params:{path:{id}},signal})).data))
-  return <Read source={source}>{r=>{
-    const technicians=(who.technicians??[]).filter(t=>t.available && t.shopId===r.shop?.id && t.skills?.includes('installation') && t.zones?.includes(r.customer?.zone??''))
-    return <><h1>Mise en service {r.reference}</h1><section className="liveCard"><Facts pairs={[['Client',r.customer?.name],['Adresse',r.customer?.address],['Kit',r.kitName],['Statut',r.displayStatus&&commissioningLabels[r.displayStatus]],['Technicien',r.technician?.name],['Rendez-vous',formatDate(r.scheduledDate)],['Créneau',r.timeSlot]]}/>
+  const source=useRead(id,async signal=>{
+    const record=required((await api.GET('/api/v1/workspace/commissioning/{id}',{params:{path:{id}},signal})).data)
+    const roster=permissions.includes('commissioning.plan')?required((await api.GET('/api/v1/workspace',{signal})).data).technicians:[]
+    return {record,roster}
+  })
+  return <Read source={source}>{({record:r,roster})=>{
+    const technicians=(roster??[]).filter(t=>t.available && t.shopId===r.shop?.id && t.skills?.includes('installation') && t.zones?.includes(r.customer?.zone??''))
+    return <><h1>Mise en service {r.reference}</h1><section className="liveCard"><Facts pairs={[['Client',r.customer?.name],['Adresse',r.customer?.address],['Origine',r.kitSaleId?'Vente directe de kit':r.quoteReference],['Kit',r.kitName],['Statut',r.displayStatus&&commissioningLabels[r.displayStatus]],['Technicien',r.technician?.name],['Rendez-vous',formatDate(r.scheduledDate)],['Créneau',r.timeSlot]]}/>
     {r.equipment?.map(i=><p key={i.productId}>{i.quantity} × {i.name}</p>)}
     {r.installationId&&<Link to={'/installations/'+r.installationId}>Ouvrir l’installation</Link>}</section>
     {r.status!=='COMPLETED'&&permissions.includes('commissioning.plan')&&<section className="liveCard"><h2>Planification</h2>{technicians.length?<Action label="Enregistrer le rendez-vous" save={async d=>{

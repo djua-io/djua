@@ -65,11 +65,12 @@ export function SizingDetail() {
     }}><Field label="Valable jusqu’au" name="date" type="date"/>{policy && <Options label="Mode de règlement" name="paymentMode" initial="CASH" options={[{id:'CASH',name:'Comptant'},{id:'MONTHLY',name:'Mensuel · '+policy.months+' mois'}]}/>}</Action>}</>}</Read></section></>
 }
 export function QuoteDetail() {
+  const emailDelivery=useIdentity().features?.outboundMessaging===true
   const id=useParams().id!, nav=useNavigate()
   const source=useRead(id,async signal=>required((await api.GET('/api/v1/workspace/quotes/{id}',{params:{path:{id}},signal})).data))
   return <Read source={source}>{r=>{
     const steps:Record<string,(keyof typeof quoteLabels)[]>={DRAFT:['FINALIZED'],FINALIZED:['SHARED','EXPIRED'],SHARED:['ACCEPTED','REFUSED','EXPIRED']}
-    const next=steps[r.displayStatus??'']??[]
+    const next=(steps[r.displayStatus??'']??[]).filter(status=>!emailDelivery || (status!=='SHARED' && status!=='ACCEPTED'))
     return <><section className="liveCard liveQuoteDocument"><h2>Orange Énergie</h2><h1>Devis {r.reference}</h1><Facts pairs={[['Client',r.customer?.name],['Adresse',r.customer?.address],['Statut',r.displayStatus&&quoteLabels[r.displayStatus]],['Validité',formatDate(r.validUntil)],['Total',money(r.amount,r.currency)]]}/>
     {r.terms?.paymentMode==='MONTHLY'&&<Facts pairs={[
       ['Total au comptant',money(r.terms.cashTotal,r.currency)],['Apport',money(r.terms.deposit,r.currency)],
@@ -77,6 +78,11 @@ export function QuoteDetail() {
     ]}/>}
     <table className="liveTable"><thead><tr><th>Produit</th><th>Quantité</th><th>Prix unitaire</th><th>Montant</th></tr></thead><tbody>{r.items?.map(i=><tr key={i.productId}><td>{i.name}</td><td>{i.quantity}</td><td>{money(i.unitPrice,r.currency)}</td><td>{money(i.lineTotal,r.currency)}</td></tr>)}</tbody></table>
     <div className="liveActions"><Button secondary onClick={()=>window.print()}>Imprimer le devis</Button>{next.map(status=><Action key={status} label={quoteLabels[status]} save={async()=>{await api.POST('/api/v1/quotes/{id}/status',{params:{path:{id}},body:{status}});source.refresh()}}/>)}
+    {emailDelivery && r.displayStatus==='FINALIZED' && <Action label="Envoyer le devis par e-mail" save={async()=>{
+      await api.POST('/api/v1/quotes/{id}/send',{params:{path:{id}}})
+      source.refresh()
+    }}/>}
+    {emailDelivery && r.displayStatus==='SHARED' && <span>En attente de l’acceptation du client.</span>}
     {r.status==='ACCEPTED'&&<Action label="Ouvrir la mise en service" save={async()=>{
       const c=required((await api.POST('/api/v1/commissioning',{body:{quoteId:id}})).data);nav('/mise-en-service?dossier='+c.record?.id)
     }}/>}</div></section><History kind="quote" id={id}/></>

@@ -1,0 +1,53 @@
+name: Deploy the connected acceptance frontend
+on:
+  workflow_dispatch:
+    inputs:
+      api_origin:
+        description: "HTTPS origin of the Render API"
+        required: true
+        type: string
+      base_path:
+        description: "GitHub Pages project path, with leading and trailing slash"
+        required: true
+        default: "/djua/"
+        type: string
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    env:
+      VITE_DJUA_MODE: connected
+      VITE_DJUA_API_URL: ${{ inputs.api_origin }}
+      VITE_DJUA_BASE_PATH: ${{ inputs.base_path }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check public configuration
+        run: |
+          node --input-type=module -e '
+            const url = new URL(process.env.VITE_DJUA_API_URL)
+            if (url.protocol !== "https:" || url.origin !== process.env.VITE_DJUA_API_URL.replace(/\/$/,""))
+              throw Error("Enter an HTTPS API origin without a path or credentials")
+            if (!/^\/(?:[a-zA-Z0-9_-]+\/)*$/.test(process.env.VITE_DJUA_BASE_PATH))
+              throw Error("Enter a Pages base path with leading and trailing slash")
+          '
+      - run: npm ci
+      - run: npm run quality
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deployment
+        uses: actions/deploy-pages@v4

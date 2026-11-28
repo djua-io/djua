@@ -1,6 +1,6 @@
 # Run Djúa with Spring Boot
 
-Run the React frontend and the Spring Boot backend in separate PowerShell terminals. Use a JDK 21 installation and the [matching backend branch](https://github.com/djua-io/djua-backend/tree/codex/full-stack-harmonization).
+Run the React frontend and the Spring Boot backend in separate PowerShell terminals. Use JDK 21 and the [online acceptance backend branch](https://github.com/djua-io/djua-backend/tree/codex/online-acceptance). The [online acceptance guide](https://github.com/djua-io/djua-backend/blob/codex/online-acceptance/docs/online-acceptance.md) covers hosting and the invitation workflow.
 
 ## Backend
 
@@ -37,4 +37,4 @@ Kit sales record payments received by cash, Mobile Money or bank transfer. A sal
 
 Run `npm run quality` from the frontend. Run `.\mvnw.cmd verify` from the backend. With a disposable seeded API running, its `frontend-client/test` scripts cover the field handoff, kit stock and payments, account changes and quote financing.
 
-The connected workspace currently uses email/password, one assigned shop for each non-admin account, server-calculated sizing against the catalogue, and manual or simulated telemetry. Invitation delivery, password recovery, multi-shop account grants, live devices and provider-backed messaging still need their corresponding services and deployment configuration.
+The connected workspace uses email/password, one assigned shop for each non-admin account, server-calculated sizing against the catalogue, and manual or simulated telemetry. Configure the transactional email service to enable invitations and customer quote links. Password recovery, multi-shop account grants and live devices remain separate workflows.

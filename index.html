@@ -1,1 +1,22 @@
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"><script>if(location.search[1]==='/'){const path=location.search.slice(1).split('&').map(part=>part.replace(/~and~/g,'&')).join('?');history.replaceState(null,'',location.pathname.slice(0,-1)+path+location.hash)}</script><div id="root"></div><script type="module" src="/src/main.tsx"></script>
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Djúa</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+      const fallback = new URLSearchParams(location.search).get('__djua_route');
+      if (fallback?.startsWith('/') && !fallback.startsWith('//') && !fallback.includes('\\')) {
+        history.replaceState(null, '', location.pathname.replace(/\/$/, '') + fallback + location.hash);
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
