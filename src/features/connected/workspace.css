@@ -1,0 +1,31 @@
+.liveApp { min-height:100vh; background:#fafaf9; color:#272727; font-family:Inter,Arial,sans-serif }
+.liveGrid { display:grid; grid-template-columns:236px minmax(0,1fr); min-height:100vh }
+.liveRail { padding:28px 18px; background:#fff; border-right:1px solid #e8e8e8; position:sticky; top:0; height:100dvh; overflow-y:auto }
+.liveBrand { font-weight:800; font-size:1.9rem; color:#cf4900; margin-bottom:26px }
+.liveRail nav { display:grid; gap:3px }
+.liveRail nav a { display:flex; align-items:center; gap:12px; text-decoration:none; color:inherit; padding:10px 12px; border-radius:8px; font-weight:550 }
+.liveRail nav a.active { color:#a53a00; background:#fff0e6 }
+.liveTop { min-height:68px; padding:10px 28px; display:flex; justify-content:flex-end; gap:18px; align-items:center; background:#fff; border-bottom:1px solid #e8e8e8 }
+.liveBody { padding:28px; max-width:1500px; margin:auto }
+.liveBody h1,.liveLogin h1 { font-size:1.85rem; margin:0 0 20px }
+.liveCard,.liveLogin form { padding:20px; margin:0 0 18px; background:white; border:1px solid #e4e4e4; border-radius:12px; overflow-x:auto }
+.liveCard h2 { margin:0 0 16px;font-size:1.12rem }
+.liveForm fieldset,.liveToolbar { border:0; padding:0; margin:0; display:flex; flex-wrap:wrap; align-items:end; gap:12px }
+.liveApp label {display:grid;gap:6px;font-size:.91rem}
+.liveApp input,.liveApp select { max-width:100%; border:1px solid #c9c9c9;border-radius:7px;padding:9px;background:#fff;color:#252525 }
+.liveApp input[type=checkbox] {width:auto}
+.liveApp a {color:#9e3800}
+.liveApp [role=alert] { color:#972818 }
+.liveTable {width:100%;border-collapse:collapse;text-align:left}
+.liveTable :is(td,th){border-bottom:1px solid #e8e8e8;padding:12px 8px}
+.liveTable th,.liveFacts dt { color:#535353;font-size:.875rem }
+.livePager,.liveActions {display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px}
+.liveFacts {display:flex;gap:16px 32px;flex-wrap:wrap}
+.liveFacts dd {margin:6px 0;font-weight:600}
+.liveLogin {min-height:100vh;display:grid;place-items:center;padding:20px}
+.liveLogin section {width:min(100%,420px)}
+.liveLogin fieldset {display:grid}
+.liveActions a,.liveLink {display:inline-flex;align-items:center;gap:6px;font-weight:600}
+@media(max-width:850px){.liveGrid{display:block}.liveRail{padding:12px;height:auto;z-index:2}.liveBrand{margin-bottom:8px}.liveRail nav{display:flex;overflow:auto}.liveRail nav a{white-space:nowrap}.liveBody{padding:16px}.liveTop{min-height:48px}}
+@media print{.liveRail,.liveTop,.liveForm,.liveActions,.livePager,button{display:none!important}.liveGrid{display:block}.liveCard{border:none}}
+@media print{.liveBody:has(.liveQuoteDocument)>:not(.liveQuoteDocument){display:none!important}}
