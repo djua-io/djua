@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/api/v1/auth/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["activate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -436,6 +452,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organization/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["profile"];
+        put: operations["updateProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["organizations"];
+        put?: never;
+        post: operations["createOrganization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/quotes/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/quotes/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/quotes": {
         parameters: {
             query?: never;
@@ -478,6 +558,22 @@ export interface paths {
         get: operations["history_2"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quotes/{id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["send"];
         delete?: never;
         options?: never;
         head?: never;
@@ -590,6 +686,38 @@ export interface paths {
         get: operations["get_3"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["inviteStaff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-invitations/{id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resend"];
         delete?: never;
         options?: never;
         head?: never;
@@ -888,6 +1016,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Accepted: {
+            reference?: string;
+        };
+        Activation: {
+            password: string;
+            token: string;
+        };
         Alert: {
             /** @enum {string} */
             category?: "PRODUCTION" | "CONSUMPTION" | "COMMUNICATION" | "INTEGRITY" | "BATTERY";
@@ -936,7 +1071,7 @@ export interface components {
             name?: string;
             organizationId?: string;
             /** @enum {string} */
-            role?: "ADMIN" | "SHOP_MANAGER" | "SALES" | "TECHNICIAN";
+            role?: "ADMIN" | "SHOP_MANAGER" | "SALES" | "TECHNICIAN" | "PLATFORM_ADMIN";
             /** Format: uuid */
             shopId?: string;
             skills?: string;
@@ -1034,6 +1169,8 @@ export interface components {
             id?: string;
             /** Format: uuid */
             installationId?: string;
+            /** Format: uuid */
+            kitSaleId?: string;
             note?: string;
             organizationId?: string;
             /** Format: uuid */
@@ -1193,6 +1330,19 @@ export interface components {
             siteType?: "HOME" | "RESIDENCE" | "BUSINESS";
             zone: string;
         };
+        CustomerQuote: {
+            amount?: number;
+            currency?: string;
+            customer?: string;
+            items?: components["schemas"]["Line"][];
+            kitName?: string;
+            organization?: string;
+            reference?: string;
+            sizing?: components["schemas"]["SizingSummary"];
+            terms?: components["schemas"]["Schedule"];
+            /** Format: date */
+            validUntil?: string;
+        };
         CustomerSummary: {
             address?: string;
             commune?: string;
@@ -1248,6 +1398,8 @@ export interface components {
             /** Format: uuid */
             id?: string;
             kitName?: string;
+            /** Format: uuid */
+            kitSaleId?: string;
             /** Format: double */
             latitude?: number;
             /** Format: double */
@@ -1368,6 +1520,13 @@ export interface components {
             /** Format: double */
             pvWatts?: number;
         };
+        Line: {
+            lineTotal?: number;
+            name?: string;
+            /** Format: int32 */
+            quantity?: number;
+            unitPrice?: number;
+        };
         Load: {
             /** Format: double */
             hours?: number;
@@ -1444,7 +1603,9 @@ export interface components {
             version?: number;
         };
         NewSale: {
-            customer: string;
+            customer?: string;
+            /** Format: uuid */
+            customerId?: string;
             expectedUnitPrice: number;
             /** Format: uuid */
             kitId: string;
@@ -1466,7 +1627,7 @@ export interface components {
             name: string;
             password: string;
             /** @enum {string} */
-            role: "ADMIN" | "SHOP_MANAGER" | "SALES" | "TECHNICIAN";
+            role: "ADMIN" | "SHOP_MANAGER" | "SALES" | "TECHNICIAN" | "PLATFORM_ADMIN";
             /** Format: uuid */
             shopId: string;
             skills: string[];
@@ -1489,6 +1650,19 @@ export interface components {
             updatedAt?: string;
             /** Format: int64 */
             version?: number;
+        };
+        Organization: {
+            id?: string;
+            name?: string;
+        };
+        OrganizationInvite: {
+            adminName: string;
+            /** Format: email */
+            email: string;
+            name: string;
+        };
+        OrganizationProfile: {
+            name: string;
         };
         PageResponseCommissioningRow: {
             content?: components["schemas"]["CommissioningRow"][];
@@ -1658,7 +1832,7 @@ export interface components {
             name?: string;
             organizationId?: string;
             /** @enum {string} */
-            role?: "ADMIN" | "SHOP_MANAGER" | "SALES" | "TECHNICIAN";
+            role?: "ADMIN" | "SHOP_MANAGER" | "SALES" | "TECHNICIAN" | "PLATFORM_ADMIN";
             /** Format: uuid */
             shopId?: string;
             skills?: string[];
@@ -1815,6 +1989,9 @@ export interface components {
             /** Format: date */
             validUntil?: string;
         };
+        QuoteToken: {
+            token: string;
+        };
         QuoteTransition: {
             /** @enum {string} */
             status: "DRAFT" | "FINALIZED" | "SHARED" | "ACCEPTED" | "REFUSED" | "EXPIRED";
@@ -1839,6 +2016,8 @@ export interface components {
         SaleRow: {
             balance?: number;
             cancelled?: boolean;
+            /** Format: uuid */
+            commissioningId?: string;
             currency?: string;
             customer?: string;
             /** Format: uuid */
@@ -1923,10 +2102,31 @@ export interface components {
             recommendedKitId?: string;
             snapshot?: components["schemas"]["Snapshot"];
         };
+        SizingSummary: {
+            /** Format: double */
+            dailyWh?: number;
+            /** Format: double */
+            requiredBatteryWh?: number;
+            /** Format: double */
+            requiredInverterWatts?: number;
+            /** Format: double */
+            requiredPvWatts?: number;
+        };
         Snapshot: {
             loads?: components["schemas"]["Load"][];
             result?: components["schemas"]["Result"];
             warning?: string;
+        };
+        StaffInvite: {
+            /** Format: email */
+            email: string;
+            name: string;
+            /** @enum {string} */
+            role: "ADMIN" | "SHOP_MANAGER" | "SALES" | "TECHNICIAN" | "PLATFORM_ADMIN";
+            /** Format: uuid */
+            shopId: string;
+            skills: string[];
+            zones: string[];
         };
         Status: {
             /** Format: int32 */
@@ -2160,6 +2360,73 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    activate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Activation"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
     login: {
         parameters: {
             query?: never;
@@ -3460,6 +3727,7 @@ export interface operations {
             query?: {
                 page?: number;
                 size?: number;
+                shopId?: string;
             };
             header?: never;
             path?: never;
@@ -4754,6 +5022,412 @@ export interface operations {
             };
         };
     };
+    profile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Organization"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    updateProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationProfile"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Organization"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    organizations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Organization"][];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    createOrganization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationInvite"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Organization"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    accept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuoteToken"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Accepted"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    review: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuoteToken"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CustomerQuote"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
     list_2: {
         parameters: {
             query?: {
@@ -4978,6 +5652,71 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["AuditEvent"][];
                 };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Problem Details; inspect detail and optional field errors */
             400: {
@@ -5659,6 +6398,140 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["SizingResponse"];
                 };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    inviteStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffInvite"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AppUser"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Problem Details; inspect detail and optional field errors */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    resend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Problem Details; inspect detail and optional field errors */
             400: {

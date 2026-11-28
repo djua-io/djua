@@ -1,10 +1,22 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api, money, required, useIdentity, useRead } from './session'
 import { Action, Field, Options, Read, num, val } from './controls'
 
 export function Trade() {
   const who=useIdentity(), shops=who.shops??[], manager=who.user?.role!=='SALES'
   const [shop,setShop]=useState(shops[0]?.id??''),[page,setPage]=useState(0)
+  const customers=useRead(shop,async signal=>{
+    if(!shop)return []
+    const rows:{id?:string;name?:string}[]=[]
+    let total=1
+    for(let page=0;page<total;page++){
+      const result=required((await api.GET('/api/v1/customers',{signal,params:{query:{shopId:shop,page,size:100}}})).data)
+      rows.push(...(result.content??[]))
+      total=result.totalPages??0
+    }
+    return rows
+  })
   const source=useRead(shop+'|'+page,async signal=>{
     if(!shop)return {kits:[],stock:[],sales:[]}
     const params={query:{shopId:shop,page}}
@@ -15,12 +27,14 @@ export function Trade() {
     {kits.filter(k=>k.available).map(k=>{const qty=stock.find(s=>s.kitId===k.id)?.quantity??0
       return <details className="liveCard" key={k.id}><summary>{k.name} · {money(k.price,k.currency)} · Stock {qty}</summary><p>{k.items?.map(i=>i.quantity+' × '+i.name).join(' · ')}</p>
         {manager&&<StockForm kitId={k.id!} shop={shop} quantity={qty} destinations={shops.filter(s=>s.id!==shop)} refresh={source.refresh}/>}
-        {qty>0&&<><h2>Vente</h2><Action label="Enregistrer la vente" save={async d=>{
-          await api.POST('/api/v1/kit-trade/sales',{body:{requestId:val(d,'request'),kitId:k.id!,shopId:shop,customer:val(d,'customer'),quantity:num(d,'quantity'),expectedUnitPrice:k.price!}});source.refresh()
-        }}><RequestId/><Field name="customer" label="Client"/><Field type="number" name="quantity" label="Quantité vendue" min="1" max={qty} defaultValue={1}/></Action></>}</details>})}
+        {qty>0&&<><h2>Vente</h2><Read source={customers}>{clients=>clients.length?<Action label="Enregistrer la vente et ouvrir la mise en service" save={async d=>{
+          await api.POST('/api/v1/kit-trade/sales',{body:{requestId:val(d,'request'),kitId:k.id!,shopId:shop,customerId:val(d,'customer'),quantity:num(d,'quantity'),expectedUnitPrice:k.price!}})
+          source.refresh()
+        }}><RequestId/><Options name="customer" label="Client" options={clients}/><Field type="number" name="quantity" label="Quantité vendue" min="1" max={qty} defaultValue={1}/></Action>:<Link to="/clients">Créer un client pour ce shop</Link>}</Read></>}</details>})}
     <section className="liveCard"><h2>Ventes du shop</h2>{!sales.length&&<p>Aucune vente.</p>}{sales.map(s=><details key={s.id}><summary>{s.customer} · {s.quantity} × {s.kitName} · {s.cancelled?'Annulée':'Solde '+money(s.balance,s.currency)}</summary><p>Payé {money(s.paid,s.currency)}</p>
       {!s.cancelled&&(s.balance??0)>0&&<Action label="Encaisser" save={async d=>{await api.POST('/api/v1/kit-trade/sales/{id}/payments',{params:{path:{id:s.id!}},body:{requestId:val(d,'request'),amount:num(d,'amount'),method:val(d,'method') as 'CASH'|'MOBILE_MONEY'|'BANK',reference:val(d,'reference')}});source.refresh()}}><RequestId/><Field label="Montant (USD)" name="amount" type="number" min=".01" step=".01" max={s.balance}/><Options label="Moyen de paiement" name="method" options={[{id:'CASH',name:'Espèces'},{id:'MOBILE_MONEY',name:'Mobile Money'},{id:'BANK',name:'Virement'}]}/><Field name="reference" label="Référence" required={false}/></Action>}
-      {manager&&!s.cancelled&&!s.paid&&<Action label="Annuler et restituer au stock" save={async d=>{await api.POST('/api/v1/kit-trade/sales/{id}/cancel',{params:{path:{id:s.id!}},body:{requestId:val(d,'request'),reason:val(d,'reason')}});source.refresh()}}><RequestId/><Field label="Motif d’annulation" name="reason"/></Action>}</details>)}
+      {s.commissioningId&&<Link to={'/mise-en-service?dossier='+s.commissioningId}>Dossier de mise en service</Link>}
+      {manager&&!s.cancelled&&!s.paid&&!s.commissioningId&&<Action label="Annuler et restituer au stock" save={async d=>{await api.POST('/api/v1/kit-trade/sales/{id}/cancel',{params:{path:{id:s.id!}},body:{requestId:val(d,'request'),reason:val(d,'reason')}});source.refresh()}}><RequestId/><Field label="Motif d’annulation" name="reason"/></Action>}</details>)}
       <div className="livePager"><button disabled={!page} onClick={()=>setPage(page-1)}>Précédent</button><button disabled={sales.length<25} onClick={()=>setPage(page+1)}>Suivant</button></div></section></>}</Read></>
 }
 function RequestId() {

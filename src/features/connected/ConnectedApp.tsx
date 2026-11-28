@@ -11,6 +11,7 @@ import { InstallationDetail } from './operations'
 import { Account, Directory, Notifications } from './directory'
 import { Catalogue } from './catalogue'
 import { Trade } from './trade'
+import { ActivationPage, CustomerQuotePage, PlatformOrganizations } from './onboarding'
 import './workspace.css'
 
 function signedInDestination(state: unknown) {
@@ -28,9 +29,12 @@ function WorkspaceApp() {
     window.addEventListener('djua-session-expired',expired)
     return ()=>window.removeEventListener('djua-session-expired',expired)
   },[])
+  if(location.pathname==='/activation') return <ActivationPage/>
+  if(location.pathname==='/devis-client') return <CustomerQuotePage/>
   if(!identity) {
     if(location.pathname!=='/connexion')return <Navigate to="/connexion" replace state={{next:location.pathname+location.search}}/>
-    return <main className="liveApp liveLogin"><section><div className="liveBrand">Djúa</div><h1>Connexion</h1><Action label="Se connecter" save={async d=>{
+    return <main className="liveApp liveLogin"><section><div className="liveBrand">Djúa</div><h1>Connexion</h1>
+    {location.state?.activated&&<p role="status">Compte activé. Connectez-vous avec votre adresse e-mail.</p>}<Action label="Se connecter" save={async d=>{
       await client.login(val(d,'email'),String(d.get('password')))
       try {
         setIdentity(required((await api.GET('/api/v1/workspace')).data))
@@ -39,6 +43,13 @@ function WorkspaceApp() {
         throw error
       }
     }}><Field label="Adresse e-mail" name="email" type="email" autoComplete="username"/><Field label="Mot de passe" name="password" type="password" autoComplete="current-password"/></Action></section></main>
+  }
+  if(identity.user?.role==='PLATFORM_ADMIN'){
+    if(location.pathname!=='/organisations'&&location.pathname!=='/parametres') return <Navigate replace to="/organisations"/>
+    return <Identity.Provider value={identity}><main className="liveApp">
+      <header className="liveTop"><Link to="/organisations">Organisations</Link><Link to="/parametres">Mon compte</Link><Button secondary onClick={logout}>Déconnexion</Button></header>
+      <div className="liveBody">{location.pathname==='/parametres'?<Account logout={logout}/>:<PlatformOrganizations/>}</div>
+    </main></Identity.Provider>
   }
   const can=(key:string)=>identity.permissions?.includes(key)
   const modules=[

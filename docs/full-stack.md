@@ -37,4 +37,4 @@ Kit sales record payments received by cash, Mobile Money or bank transfer. A sal
 
 Run `npm run quality` from the frontend. Run `.\mvnw.cmd verify` from the backend. With a disposable seeded API running, its `frontend-client/test` scripts cover the field handoff, kit stock and payments, account changes and quote financing.
 
-The connected workspace currently uses email/password, one assigned shop for each non-admin account, server-calculated sizing against the catalogue, and manual or simulated telemetry. Invitation delivery, password recovery, multi-shop account grants, live devices and provider-backed messaging still need their corresponding services and deployment configuration.
+For online testing, use the Render Blueprint and follow the [hosted acceptance guide](https://github.com/djua-io/djua-backend/blob/codex/full-stack-harmonization/docs/hosted-acceptance.md). The guide covers platform onboarding, invitations, customer quote acceptance, and commissioning for both quotes and kit sales.

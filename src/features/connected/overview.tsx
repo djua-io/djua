@@ -20,7 +20,8 @@ export function Records({module}:{module:Module}) {
 function List({module}:{module:Module}) {
   const who=useIdentity(), [page,setPage]=useState(0),[search,setSearch]=useState(''),[shop,setShop]=useState('')
   const source=useRead(JSON.stringify([module,page,search,shop]),async signal=>{
-    const options={params:{query:{page,size:20,search:search||undefined,shopId:shop||undefined}},signal}
+    const options={params:{query:{page,size:20,search:search||undefined,shopId:shop||undefined,
+      ...(module==='installations'&&{active:true})}},signal}
     const routes={devis:'/api/v1/workspace/quotes','mise-en-service':'/api/v1/workspace/commissioning',installations:'/api/v1/workspace/installations',interventions:'/api/v1/workspace/tickets'} as const
     const data=required((await api.GET(routes[module],options)).data)
     return {total:data.totalPages??0,count:data.totalElements??0,rows:(data.content??[]).map(r=>({

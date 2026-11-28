@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: djua-test-frontend
+    runtime: static
+    branch: codex/full-stack-harmonization
+    buildCommand: npm ci && npm run quality
+    staticPublishPath: dist
+    envVars:
+      - key: NODE_VERSION
+        value: 24.14.0
+      - key: VITE_DJUA_API_URL
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
