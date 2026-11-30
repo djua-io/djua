@@ -4,7 +4,7 @@ import { ArrowRight, CircleCheck, Clock3, Phone, Save, Store } from 'lucide-reac
 import { shopProfile, type IdentityShop, type ShopProfile } from '../../domain/identity-access'
 import { formatShopHours, readShopHours, shopHoursError, type ShopHoursGroup } from '../../domain/shop-hours'
 import { Button, Input, Select, TableEmptyState } from '../../shared/ui'
-import { ShopLocationFields, updateShopProfile } from '../access'
+import { ShopLocationFields, shopUsersPath, updateShopProfile } from '../access'
 import { ShopHoursSettings } from './ShopHoursSettings'
 import { SettingsPanel } from './SettingsPanels'
 
@@ -98,7 +98,7 @@ export function ShopProfileSettings({ title, description, shops }: { title: stri
      <SettingsPanel title="Résumé du shop" icon={Store}>
       <div className="configurationIntegration"><b>{shop.name}</b><small>{shop.active ? 'Actif' : 'Inactif'}</small></div>
       {shop.code && <dl className="configurationSummary"><dt>Code du shop</dt><dd>{shop.code}</dd></dl>}
-      <Link className="button secondary" to={{ pathname: '/parametres', search: new URLSearchParams({ section: 'access', shop: shop.id }).toString() }}>Gérer les membres<ArrowRight size={16} /></Link>
+      <Link className="button secondary" to={{ pathname: shopUsersPath, search: new URLSearchParams({ shop: shop.id }).toString() }}>Gérer les membres<ArrowRight size={16} /></Link>
      </SettingsPanel>
     </aside>
    </div>

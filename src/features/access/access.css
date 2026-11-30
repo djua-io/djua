@@ -6,6 +6,10 @@ main.accessAuth{margin-left:0;width:100%}main.accessFailure{width:auto;min-heigh
 @media(max-width:850px){.accessAuth{grid-template-columns:1fr}.accessAuthBrand{padding:20px 28px;border-right:0;border-bottom:1px solid #e8e8e8;gap:0;background:white}.accessAuthBrand>div,.accessAuthBrand>small{display:none}.accessAuthMain{padding:32px 24px}.accessContentColumns>aside{grid-template-columns:1fr}}
 @media(max-width:550px){.accessFormGrid{grid-template-columns:1fr}.accessDrawerBody{padding:20px 16px}.accessSteps{gap:8px;font-size:11px}.accessSteps li{flex-direction:column;gap:4px}.accessAdminForm{padding:16px}.accessProfileFacts{grid-template-columns:1fr;gap:8px}.accessProfileFacts dd{margin-bottom:12px}.accessOrgSelector{flex-direction:column;align-items:stretch}.accessOrgSelector select{width:100%}}
 
+.shopUsersPage > .workspacePageHeader {
+  margin-bottom: 20px;
+}
+
 .accessSettingsPanel {
   display: grid;
   gap: 16px;

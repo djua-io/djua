@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Button, Drawer, Input, Select } from '../../shared/ui'
+import { Boxes, CreditCard, ShoppingCart, type LucideIcon } from 'lucide-react'
+import { Button, CreationActions, CreationPage, CreationSection, CreationSummary, Drawer, Input, Select } from '../../shared/ui'
 import {
   kitInstallments, kitPaymentMethods, kitSaleBalance, kitSalePaid, kitSaleReference, type Kit, type KitCommand, type KitPaymentMethod, type KitSale,
 } from '../../domain/kits'
@@ -28,18 +29,28 @@ export function useKitCommandForm(run: KitFormProps['run'], command: () => KitCo
   return { submit, pending, error, isSubmitting: () => submitLock.current }
 }
 
-export function CommandForm({ title, subtitle, label, close, run, command, children, disabled = false }: KitFormProps & {
+export function CommandForm({ title, subtitle, label, close, run, command, children, disabled = false, page }: KitFormProps & {
   title: string; subtitle?: string; label: string; command: () => KitCommand; children: ReactNode; disabled?: boolean
+  page?: { section: string; icon: LucideIcon; backLabel: string; summary: ReactNode }
 }) {
   const { submit, pending, error, isSubmitting } = useKitCommandForm(run, command, disabled)
   const dismiss = () => { if (!isSubmitting()) close() }
+  const errorMessage = error && <p className="kitError" role="alert">{error}</p>
+  const save = <Button type="submit" disabled={pending || disabled}>{pending ? 'Enregistrement…' : label}</Button>
+  if (page) return <CreationPage title={title} description={subtitle} backLabel={page.backLabel} onBack={dismiss} summary={page.summary}>
+    <form className="creationForm" onSubmit={submit}>
+      <CreationSection title={page.section} icon={page.icon}><fieldset className="creationFields" disabled={pending}>{children}</fieldset></CreationSection>
+      {errorMessage}
+      <CreationActions onCancel={dismiss} disabled={pending}>{save}</CreationActions>
+    </form>
+  </CreationPage>
   return <Drawer title={title} subtitle={subtitle} onClose={dismiss}>
     <form className="kitForm" onSubmit={submit}>
       <fieldset disabled={pending}>{children}</fieldset>
-      {error && <p className="kitError" role="alert">{error}</p>}
+      {errorMessage}
       <footer className="kitFormActions">
         <Button secondary onClick={dismiss} disabled={pending}>Fermer</Button>
-        <Button type="submit" disabled={pending || disabled}>{pending ? 'Enregistrement…' : label}</Button>
+        {save}
       </footer>
     </form>
   </Drawer>
@@ -88,6 +99,11 @@ export function KitStockForm({ kits, shops, initialKit, initialShop, stock, ...f
   const available = stock(kitId, shopId)
   const [expectedStock, setExpectedStock] = useState(available)
   return <CommandForm {...form} title="Enregistrer un mouvement" label="Enregistrer le mouvement"
+    page={{ section: 'Détails du mouvement', icon: Boxes, backLabel: 'Retour à l’inventaire', summary:
+      <CreationSummary title="Résumé du stock" icon={Boxes} items={[
+        { label: 'Kit', value: kits.find(kit => kit.id === kitId)?.name || '—' },
+        { label: 'Shop', value: shops.find(shop => shop.id === shopId)?.name || '—' },
+      ]} /> }}
     command={() => ({ kind: 'stock', kitId, shopId, mode, quantity: Number(quantity), note, destinationId, expectedStock })}>
     <label>Type de mouvement<Select aria-label="Type de mouvement" value={mode} onChange={event => { setMode(event.target.value as typeof mode); setExpectedStock(available); setQuantity('') }}>
       <option value="receipt">Réception de stock</option>
@@ -124,6 +140,10 @@ export function KitSaleForm({ kits, shops, initialKit, initialShop, stock, ...fo
   const schedule = plan ? kitInstallments(unitPrice, plan, Number(quantity)) : undefined
   const amount = plan ? schedule?.firstPayment ?? NaN : partial ? toCents(deposit) : total
   return <CommandForm {...form} title="Enregistrer une vente" subtitle="Saisissez le paiement reçu et le shop qui remet le kit au client." label="Confirmer la vente"
+    page={{ section: 'Kit, client et paiement', icon: ShoppingCart, backLabel: 'Retour aux kits', summary:
+      <CreationSummary title="Résumé de la vente" icon={ShoppingCart} items={[
+        { label: 'Référence du kit', value: kit?.sku || '—' }, { label: 'Prix unitaire', value: kit ? kitMoney(unitPrice) : '—' },
+      ]} /> }}
     disabled={!kit || !shopId || !available || (partial && !canPayPartially)}
     command={() => ({ kind: 'sale', kitId, shopId, customer, phone, quantity: Number(quantity), unitPrice,
       paymentPlan: plan ?? undefined, payment: { amount, method: payment.method, reference: payment.reference } })}>
@@ -157,6 +177,10 @@ export function KitPaymentForm({ sale, ...form }: KitFormProps & { sale: KitSale
   const [amount, setAmount] = useState(suggested === undefined ? '' : (suggested / 100).toFixed(2))
   const payment = useKitPayment()
   return <CommandForm {...form} title="Enregistrer un versement" subtitle={kitSaleReference(sale.id)} label="Enregistrer le versement"
+    page={{ section: 'Paiement reçu', icon: CreditCard, backLabel: 'Retour à la vente', summary:
+      <CreationSummary title="Résumé de la vente" icon={CreditCard} items={[
+        { label: 'Client', value: sale.customer }, { label: 'Kit', value: sale.kitName },
+      ]} /> }}
     command={() => ({ kind: 'payment', saleId: sale.id, payment: { amount: toCents(amount), method: payment.method, reference: payment.reference } })}>
     <p className="kitFormNote">Solde à régler <strong>{kitMoney(balance)}</strong></p>
     <label>Montant reçu (USD)<Input required inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} /></label>

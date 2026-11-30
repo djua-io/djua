@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AlertCircle, BadgeCheck, Boxes, CircleDollarSign, Package, PackagePlus, Plus, ReceiptText, Search, ShoppingCart } from 'lucide-react'
-import { Button, FilterTabs, Input, KpiCard, KpiGrid, Select, TableEmptyState } from '../../shared/ui'
+import { Button, CreationPage, FilterTabs, Input, KpiCard, KpiGrid, Select, TableEmptyState } from '../../shared/ui'
 import { useAccessSession } from '../access'
 import { canManageKitStock, canOpenKits, kitSaleBalance, kitSaleReference, type Kit, type KitCommand } from '../../domain/kits'
 import { visibleShops, type IdentityShop, type IdentityUser } from '../../domain/identity-access'
@@ -17,8 +17,8 @@ import './kits.css'
 type KitTab = 'offers' | 'stock' | 'sales'
 type Panel =
   | { kind: 'offer'; kit: Kit }
-  | { kind: 'stock' | 'sale'; kitId?: string; shopId?: string }
-  | { kind: 'details' | 'payment' | 'cancel'; saleId: string }
+  | { kind: 'details' | 'cancel'; saleId: string }
+type KitAction = 'stock' | 'vente' | 'versement'
 
 const textKey = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('fr').trim()
 
@@ -96,7 +96,26 @@ function KitsWorkspace({ user, shops }: { user: IdentityUser; shops: IdentitySho
   const inventoryRows = inventory.filter(row => matching(row.kit.name, row.kit.sku, shopName(row.shopId)))
   const statuses = inventory.filter(row => row.activeShop && row.kit.active && row.quantity <= row.kit.lowStock)
   const openSale = (saleId: string) => setPanel({ kind: 'details', saleId })
-  const sellKit = (id: string) => setPanel({ kind: 'sale', kitId: id, shopId: preferredShop })
+  const action = params.get('action')
+  const actionKit = params.get('kit') ?? kitId
+  const actionShop = params.get('boutique') ?? preferredShop
+  const paymentSale = view?.sales.find(item => item.id === params.get('vente') && !item.cancellation && kitSaleBalance(item) > 0)
+  const clearActionParams = (current: URLSearchParams) => {
+    const next = new URLSearchParams(current)
+    for (const param of ['action', 'kit', 'boutique', 'vente']) next.delete(param)
+    return next
+  }
+  const startAction = (name: KitAction, context: { kit?: string; boutique?: string; vente?: string } = {}) => {
+    setPanel(undefined)
+    setParams(current => {
+      const next = clearActionParams(current)
+      next.set('action', name)
+      Object.entries(context).forEach(([key, value]) => { if (value) next.set(key, value) })
+      return next
+    })
+  }
+  const closeAction = () => setParams(clearActionParams, { replace: true })
+  const sellKit = (id: string) => startAction('vente', { kit: id, boutique: preferredShop })
   const sale = panel && 'saleId' in panel ? view?.sales.find(item => item.id === panel.saleId && shops.some(shop => shop.id === item.shopId)) : undefined
   const close = () => setPanel(undefined)
 
@@ -105,31 +124,54 @@ function KitsWorkspace({ user, shops }: { user: IdentityUser; shops: IdentitySho
     setView(next)
     switch (command.kind) {
       case 'offer': setFeedback('Kit enregistré.'); close(); return
-      case 'stock': setFeedback('Mouvement enregistré.'); setTab('stock'); close(); return
+      case 'stock': {
+        const nextParams = clearActionParams(params)
+        nextParams.set('tab', 'stock')
+        setParams(nextParams, { replace: true })
+        setFeedback('Mouvement enregistré.')
+        return
+      }
       case 'sale':
         if (!kitId) {
           const filters = new URLSearchParams({ tab: 'sales' })
           if (selectedShop?.id === command.shopId) filters.set('shop', command.shopId)
-          setParams(filters)
+          setParams(filters, { replace: true })
           setQuery('')
-        }
+        } else closeAction()
         setFeedback('Vente enregistrée. Le stock du shop a été mis à jour.')
         openSale(id)
         return
-      case 'payment': setFeedback('Versement enregistré.'); openSale(command.saleId); return
+      case 'payment': closeAction(); setFeedback('Versement enregistré.'); openSale(command.saleId); return
       case 'cancel': setFeedback('Vente annulée. Les kits ont été remis en stock.'); openSale(command.saleId); return
     }
   }
 
   const form = { close, run }
-  const shopAndKit = panel && (panel.kind === 'sale' || panel.kind === 'stock') ? { initialKit: panel.kitId, initialShop: panel.shopId, shops: activeShops, stock: findStock } : undefined
+  if (action === 'vente' || action === 'stock' || action === 'versement') {
+    const backLabel = action === 'stock' ? 'Retour à l’inventaire' : 'Retour aux kits'
+    if (!view && !error) return <CreationPage title="Chargement des kits…" backLabel={backLabel} onBack={closeAction}>
+      <p role="status">Chargement des données de votre espace…</p>
+    </CreationPage>
+    const validShop = !actionShop || activeShops.some(shop => shop.id === actionShop)
+    const shopAndKit = { initialKit: actionKit, initialShop: actionShop, shops: activeShops, stock: findStock }
+    if (view && validShop && activeShops.length && action === 'stock' && canManageStock && kits.length && (!actionKit || kits.some(kit => kit.id === actionKit))) {
+      return <KitStockForm {...shopAndKit} kits={kits} run={run} close={closeAction} />
+    }
+    if (view && validShop && activeShops.length && action === 'vente' && activeKits.length && (!actionKit || activeKits.some(kit => kit.id === actionKit))) {
+      return <KitSaleForm {...shopAndKit} kits={activeKits} run={run} close={closeAction} />
+    }
+    if (view && action === 'versement' && paymentSale) return <KitPaymentForm sale={paymentSale} run={run} close={() => { closeAction(); openSale(paymentSale.id) }} />
+    return <CreationPage title="Opération indisponible" backLabel={backLabel} onBack={closeAction}>
+      <TableEmptyState icon={Package} title="Impossible d’ouvrir cette opération" description={error || 'Vérifiez que le kit, le shop ou la vente est accessible.'} />
+    </CreationPage>
+  }
   return <section className={'workspacePage kitsPage' + (kitId ? ' productDetailPage' : '')}>
     {!kitId && <><header className="workspaceHeading workspacePageHeader">
       <div><h1>Kits solaires</h1><p>Consultez les offres et enregistrez les ventes de kits par shop.</p></div>
       <div className="workspaceActions">
         {canEditOffers && <Link className="button secondary" to={createPath}><Plus size={17} aria-hidden="true" />Ajouter un kit</Link>}
-        {tab === 'stock' && canManageStock && <Button secondary disabled={!kits.length || !activeShops.length} onClick={() => setPanel({ kind: 'stock', shopId: preferredShop })}><PackagePlus size={17} aria-hidden="true" />Mouvement de stock</Button>}
-        <Button disabled={!activeKits.some(kit => activeQuantity(kit.id) > 0)} onClick={() => setPanel({ kind: 'sale', shopId: preferredShop })}><ShoppingCart size={17} aria-hidden="true" />Nouvelle vente</Button>
+        {tab === 'stock' && canManageStock && <Button secondary disabled={!kits.length || !activeShops.length} onClick={() => startAction('stock', { boutique: preferredShop })}><PackagePlus size={17} aria-hidden="true" />Mouvement de stock</Button>}
+        <Button disabled={!activeKits.some(kit => activeQuantity(kit.id) > 0)} onClick={() => startAction('vente', { boutique: preferredShop })}><ShoppingCart size={17} aria-hidden="true" />Nouvelle vente</Button>
       </div>
     </header>
     {view && <KpiGrid label="Indicateurs des kits">
@@ -159,7 +201,7 @@ function KitsWorkspace({ user, shops }: { user: IdentityUser; shops: IdentitySho
     </div>}
     {view && !kitId && tab === 'stock' && <KitInventory rows={inventoryRows}
       movements={view.movements.filter(movement => inScope(movement.shopId) && inventoryRows.some(row => row.kit.id === movement.kitId && row.shopId === movement.shopId))}
-      shopName={shopName} change={row => setPanel({ kind: 'stock', kitId: row.kit.id, shopId: row.shopId })} />}
+      shopName={shopName} change={row => startAction('stock', { kit: row.kit.id, boutique: row.shopId })} />}
     {view && !kitId && tab === 'sales' && <KitSales sales={sales.filter(item => matching(kitSaleReference(item.id), item.customer, item.phone, item.kitName, item.sku, shopName(item.shopId)))}
       shopName={shopName} open={openSale} />}
     {currentKit && <KitDetails kit={currentKit} quantity={activeQuantity(currentKit.id)}
@@ -172,12 +214,9 @@ function KitsWorkspace({ user, shops }: { user: IdentityUser; shops: IdentitySho
       <Link className="button secondary" to={'/kits' + shopSearch}>Voir les kits</Link>
     </>}
     {panel?.kind === 'offer' && canEditOffers && <KitOfferForm {...form} kit={panel.kit} />}
-    {panel?.kind === 'stock' && canManageStock && shopAndKit && <KitStockForm {...form} {...shopAndKit} kits={kits} />}
-    {panel?.kind === 'sale' && shopAndKit && <KitSaleForm {...form} {...shopAndKit} kits={activeKits} />}
     {sale && panel?.kind === 'details' && <KitSaleDetails sale={sale} shopName={shopName} close={close}
-      pay={() => setPanel({ kind: 'payment', saleId: sale.id })}
+      pay={() => startAction('versement', { vente: sale.id })}
       cancel={canManageStock ? () => setPanel({ kind: 'cancel', saleId: sale.id }) : undefined} />}
-    {sale && panel?.kind === 'payment' && <KitPaymentForm sale={sale} {...form} close={() => openSale(sale.id)} />}
     {sale && panel?.kind === 'cancel' && canManageStock && <KitCancellationForm sale={sale} {...form} close={() => openSale(sale.id)} />}
   </section>
 }

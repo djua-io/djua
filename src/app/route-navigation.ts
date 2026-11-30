@@ -26,6 +26,7 @@ export function quoteBackNavigation(pathname:string):BackNavigation|undefined{
 export function kitBackNavigation(pathname: string, search: string): BackNavigation | undefined {
   if (!/^\/kits\/[^/]+\/?$/.test(pathname)) return undefined
   const current = new URLSearchParams(search)
+  if (['vente', 'stock', 'versement'].includes(current.get('action') || '')) return undefined
   const shop = current.get('shop')
   const tab = current.get('tab')
   const filters = new URLSearchParams(shop ? { shop } : {})

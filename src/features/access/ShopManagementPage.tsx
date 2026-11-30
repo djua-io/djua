@@ -8,6 +8,7 @@ import { activatableRow, Button, DataTable, DetailCard, FilterTabs, Input, KpiCa
 import { ReportActivityKpis, ReportMetricCards } from '../reports'
 import { readReportRows } from '../reports/data'
 import { ShopEditor } from './AccessForms'
+import { shopCreationPath } from './access-navigation'
 import { useAccessSession } from './AccessSession'
 import { AccessSettingsPanel } from './AccessSettingsPanel'
 import { ShopActivityTable } from './ShopActivityTable'
@@ -34,7 +35,6 @@ function shopAdministratorNames(members: IdentityUser[]) {
 
 function ShopDirectory({ shops, members }: { shops: IdentityShop[]; members: IdentityUser[] }) {
   const navigate = useNavigate()
-  const [creating, setCreating] = useState(false)
   const [query, setQuery] = useState('')
   const [province, setProvince] = useState('')
   const [city, setCity] = useState('')
@@ -62,7 +62,7 @@ function ShopDirectory({ shops, members }: { shops: IdentityShop[]; members: Ide
   return <section className="workspacePage shopManagementPage">
     <header className="workspaceHeading workspacePageHeader">
       <div><h1>Shops</h1><p>Gérez les points de vente et les équipes de votre organisation.</p></div>
-      <div className="workspaceActions"><Button onClick={() => setCreating(true)}><Plus size={18} />Ajouter un shop</Button></div>
+      <div className="workspaceActions"><Link className="button" to={shopCreationPath}><Plus size={18} />Ajouter un shop</Link></div>
     </header>
     <KpiGrid label="Réseau de shops">
       <KpiCard icon={Store} label="Shops" value={shops.length} description="Points de vente de l’organisation" tone="orange" />
@@ -95,10 +95,6 @@ function ShopDirectory({ shops, members }: { shops: IdentityShop[]; members: Ide
         </tr>)}</tbody>
       </DataTable></div> : <TableEmptyState icon={Store} title="Aucun shop trouvé" description={shops.length ? 'Modifiez les filtres pour afficher d’autres shops.' : 'Ajoutez un shop pour pouvoir y rattacher ses agents.'} onReset={shops.length ? reset : undefined} />}
     </DetailCard>
-    {creating && <ShopEditor onClose={() => setCreating(false)} onSaved={shop => {
-      setCreating(false)
-      navigate(shopPath(shop.id), { state: { created: true } })
-    }} />}
   </section>
 }
 

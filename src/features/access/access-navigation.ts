@@ -2,6 +2,10 @@ import type { IdentityRole } from '../../domain/identity-access'
 
 export const accessSections = ['organizations', 'shops', 'access', 'assignments', 'account'] as const
 export type AccessSection = typeof accessSections[number]
+export const shopUsersPath = '/utilisateurs'
+export const userCreationPath = '/utilisateurs/nouveau'
+export const organizationCreationPath = '/organisations/nouvelle'
+export const shopCreationPath = '/shops/nouveau'
 
 export function defaultSettingsSection(role: IdentityRole): AccessSection | 'organization' {
   if (role === 'platform-admin') return 'organizations'

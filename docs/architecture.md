@@ -17,7 +17,7 @@ Features must not import another feature's internal files. Expose an intentional
 
 Detail pages reuse `shared/ui/DetailCard` for card headings, content spacing, summary rows and person identities, and `DetailLayout` for the main area and 340px contextual rail. Commercial summaries and salesperson cards belong to the quotes feature's public `QuoteContextCards` API, shared by quote details and commissioning. Keep these as separate cards so the same hierarchy is maintained in every workflow.
 
-`InterventionDetailPage` owns the dedicated intervention view at `/interventions?ticket=…`, using the same detail cards and contextual rail. The query parameter is the source of truth for ticket selection, so direct links and browser back/forward navigation remain consistent. Ticket creation stays in a drawer; existing ticket details render as the page's main content.
+`InterventionDetailPage` owns the dedicated intervention view at `/interventions?ticket=…`, using the same detail cards and contextual rail. The query parameter is the source of truth for ticket selection, so direct links and browser back/forward navigation remain consistent. New tickets open a full-page form using the shared catalogue-style `CreationPage` layout.
 
 `QuoteDetails` is the quotes feature's public read-only document view. Quote details and commissioning consume the same component and explicit quote line items; missing documents or itemization must not fall back to another client's quote.
 

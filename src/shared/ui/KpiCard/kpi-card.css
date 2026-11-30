@@ -39,16 +39,16 @@
 .kpiCardTrend--positive { color: #009b56; background: #e6faef; }
 .kpiCardTrend--negative { color: #f16a12; background: #fff2e5; }
 
-@container (max-width: 1500px) {
+@container (max-width: 960px) {
   .kpiGrid--5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @container (max-width: 1180px) {
-  .kpiGrid--3, .kpiGrid--5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .kpiGrid--4 > .kpiCard { grid-template-columns: 40px minmax(0, 1fr) auto; gap:10px; padding:18px 14px; }
-  .kpiGrid--4 .kpiCardIcon { width:40px; height:40px; }
+  .kpiGrid--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :is(.kpiGrid--4, .kpiGrid--5) > .kpiCard { grid-template-columns: 40px minmax(0, 1fr) auto; gap:10px; padding:18px 14px; }
+  :is(.kpiGrid--4, .kpiGrid--5) .kpiCardIcon { width:40px; height:40px; }
 }
 @container (max-width: 800px) {
-  .kpiGrid--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpiGrid--4, .kpiGrid--5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container (max-width: 520px) {
   .kpiGrid, .kpiGrid--3, .kpiGrid--5 { grid-template-columns: 1fr; }

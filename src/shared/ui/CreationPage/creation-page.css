@@ -1,0 +1,15 @@
+.creationPage .productCreateForm:only-child { grid-column: 1 / -1; }
+.creationPage .productCreateForm, .creationPage .creationForm, .creationPage .creationSection { min-width: 0; }
+.creationPage .creationForm { display: grid; gap: 12px; }
+.creationPage .creationSection > header { align-items: center; border-bottom: 1px solid #e8e8e8; padding-bottom: 12px; }
+.creationPage .creationSection > :is(fieldset, div, label) { min-width: 0; }
+.creationPage .creationSection > p:last-child { margin-bottom: 0; }
+.creationPage .productBack { gap: 7px; min-height: 28px; }
+.creationPage .productCreateFooter { flex-wrap: wrap; }
+.creationPage .creationFields { display: grid; gap: 14px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.creationPage .creationFields > label { display: grid; gap: 7px; min-width: 0; }
+.creationPage .creationFields :is(input:not([type=checkbox]), select, textarea) { width: 100%; min-width: 0; min-height: 42px; padding: 9px 11px; border: 1px solid #dce4ee; border-radius: 7px; }
+.creationPage .creationTable { overflow: auto; }
+.creationPage .productPreview dd { overflow-wrap: anywhere; }
+.creationPage .productCreateHead h1:focus { outline: none; }
+.creationSummaryFact { display: contents; }

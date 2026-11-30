@@ -1,7 +1,7 @@
 import { ShopLocationFields } from './ShopLocationFields'
-import { useState, type FormEvent } from 'react'
-import { Check, Copy, Mail, Plus, ShieldCheck, Smartphone } from 'lucide-react'
-import { Button, Drawer, Input, Select } from '../../shared/ui'
+import { useRef, useState, type FormEvent } from 'react'
+import { Building2, Check, Copy, IdCard, Mail, MapPin, Plus, ShieldCheck, Smartphone } from 'lucide-react'
+import { Button, CreationActions, CreationPage, CreationSection, CreationSummary, Drawer, Input, Select } from '../../shared/ui'
 import { creatableRoles, identityName, identityRoleLabels, userCreationError, visibleShops, type AccessDirectory, type IdentityUser, type UserDraft } from '../../domain/identity-access'
 import { changeMembership, createOrganization, saveShop, inviteUser, type InvitationReceipt, type ShopDraft } from './access-repository'
 export const emptyUser = (): UserDraft => ({ nom: '', postnom: '', prenom: '', email: '', phone: '', role: 'sales', shopIds: [] })
@@ -9,15 +9,74 @@ export function NamesAndContact({ value, onChange, prefix = '' }: { value: UserD
  const field = (key: keyof Pick<UserDraft, 'nom' | 'postnom' | 'prenom' | 'email' | 'phone'>, label: string, required = false) => <label className="accessField">{label}<Input required={required} value={value[key]} type={key === 'email' ? 'email' : key === 'phone' ? 'tel' : 'text'} maxLength={key === 'phone' ? 24 : 150} autoComplete="off" placeholder={key === 'phone' ? '+243…' : undefined} onChange={e => onChange({ ...value, [key]: e.target.value })} /></label>
  return <fieldset className="accessNames"><legend>{prefix || 'Identité et contact'}</legend><div className="accessFormGrid">{field('nom', 'Nom *', true)}{field('postnom', 'Postnom (facultatif)')}{field('prenom', 'Prénom *', true)}</div><p>Au moins un contact : e-mail ou numéro WhatsApp au format international.</p><div className="accessFormGrid">{field('email', 'Adresse e-mail')}{field('phone', 'Numéro WhatsApp')}</div></fieldset>
 }
-export function InvitationPreview({ receipts, onClose }: { receipts: InvitationReceipt[]; onClose: () => void }) {
+export function InvitationPreview({ receipts, onClose, backLabel }: { receipts: InvitationReceipt[]; onClose: () => void; backLabel?: string }) {
  const [copied, setCopied] = useState(''), [error, setError] = useState('')
  const message = (receipt: InvitationReceipt) => `Bonjour ${receipt.user.prenom},\n\n${receipt.reason}\nOrganisation : ${receipt.organization}\nRôle : ${identityRoleLabels[receipt.user.role]}\n\nConnexion : ${new URL(import.meta.env.BASE_URL + 'connexion', window.location.origin).href}\nIdentifiant : ${receipt.user.email || receipt.user.phone}${receipt.user.email && receipt.user.phone ? '\nAutre identifiant : ' + receipt.user.phone : ''}\nMot de passe temporaire : ${receipt.password}\nValable jusqu’au ${new Date(receipt.expiresAt).toLocaleString('fr-FR')}.\n\nÀ votre première connexion, choisissez un nouveau mot de passe avant d’accéder à votre espace.\n\nCeci est une invitation de démonstration locale. Elle fonctionne uniquement dans ce navigateur. N’utilisez pas de données réelles.`
- return <Drawer title="Invitations préparées" subtitle="Aucun message n’a été envoyé. L’envoi automatique sera assuré par le serveur." onClose={onClose}><div className="accessDrawerBody"><p className="accessDemoNotice">Les mots de passe temporaires s’affichent une seule fois ici. Après fermeture, renouvelez l’invitation si nécessaire. Les comptes ne sont pas partagés entre navigateurs.</p>{receipts.map(receipt => <section className="accessReceipt" key={receipt.user.id}><h3>{identityName(receipt.user)}</h3><p>{receipt.user.email ? <Mail size={16} /> : <Smartphone size={16} />}{receipt.user.email || receipt.user.phone}</p><textarea readOnly aria-label={`Message d’invitation de ${identityName(receipt.user)}`} value={message(receipt)} rows={14} /><Button secondary onClick={async () => { try { await navigator.clipboard.writeText(message(receipt)); setCopied(receipt.user.id); setError('') } catch { setError('La copie automatique est indisponible. Sélectionnez le texte du message pour le copier.') } }}>{copied === receipt.user.id ? <Check size={16} /> : <Copy size={16} />}{copied === receipt.user.id ? 'Message copié' : 'Copier l’invitation'}</Button></section>)}{error && <p role="alert" className="accessError">{error}</p>}<Button onClick={onClose}>Fermer</Button></div></Drawer>
+ const title = 'Invitations préparées'
+ const description = 'Les invitations sont prêtes à être copiées et transmises.'
+ const content = <>
+  <p className="accessDemoNotice">Les mots de passe temporaires s’affichent une seule fois ici. Après fermeture, renouvelez l’invitation si nécessaire. Les comptes ne sont pas partagés entre navigateurs.</p>
+  {receipts.map(receipt => <section className="accessReceipt" key={receipt.user.id}>
+   <h3>{identityName(receipt.user)}</h3><p>{receipt.user.email ? <Mail size={16} /> : <Smartphone size={16} />}{receipt.user.email || receipt.user.phone}</p>
+   <textarea readOnly aria-label={`Message d’invitation de ${identityName(receipt.user)}`} value={message(receipt)} rows={14} />
+   <Button secondary onClick={async () => {
+    try { await navigator.clipboard.writeText(message(receipt)); setCopied(receipt.user.id); setError('') }
+    catch { setError('La copie automatique est indisponible. Sélectionnez le texte du message pour le copier.') }
+   }}>{copied === receipt.user.id ? <Check size={16} /> : <Copy size={16} />}{copied === receipt.user.id ? 'Message copié' : 'Copier l’invitation'}</Button>
+  </section>)}
+  {error && <p role="alert" className="accessError">{error}</p>}
+ </>
+ return backLabel ? <CreationPage title={title} description={description} backLabel={backLabel} onBack={onClose}>
+  <CreationSection title="Messages à transmettre" icon={Mail}><div className="creationForm">{content}</div></CreationSection>
+  <footer className="productCreateActions productCreateFooter"><Button onClick={onClose}>Terminer</Button></footer>
+ </CreationPage> : <Drawer title={title} subtitle={description} onClose={onClose}><div className="accessDrawerBody">{content}<Button onClick={onClose}>Fermer</Button></div></Drawer>
 }
-export function CreateUser({ actor, data, organizationId, initialShopId, lockToShop = false, onClose, onCreated }: { actor: IdentityUser; data: AccessDirectory; organizationId: string; initialShopId?: string; lockToShop?: boolean; onClose: () => void; onCreated: (receipts: InvitationReceipt[]) => void }) {
- const roles = creatableRoles(actor), shops = visibleShops(actor, data).filter(shop => shop.organizationId === organizationId && shop.active), [draft, setDraft] = useState<UserDraft>(() => ({ ...emptyUser(), role: roles[0], shopIds: initialShopId && shops.some(shop => shop.id === initialShopId) ? [initialShopId] : actor.role === 'shop-admin' ? shops.map(shop => shop.id) : [] })), [error, setError] = useState(''), [busy, setBusy] = useState(false)
- async function submit(e: FormEvent) { e.preventDefault(); setError(''); const issue = userCreationError(actor, organizationId, draft, data); if (issue) { setError(issue); return } setBusy(true); try { onCreated([await inviteUser(organizationId, draft)]) } catch (cause) { setError((cause as Error).message) } finally { setBusy(false) } }
- return <Drawer title="Créer un utilisateur" subtitle="Son identifiant et un mot de passe temporaire seront préparés pour son invitation." onClose={busy ? () => {} : onClose}><form className="accessDrawerBody" onSubmit={submit}><NamesAndContact value={draft} onChange={setDraft} /><fieldset className="accessNames"><legend>Accès attribué par l’administrateur</legend><label className="accessField">Rôle<Select value={draft.role} onChange={e => setDraft({ ...draft, role: e.target.value as UserDraft['role'], shopIds: e.target.value === 'admin' ? [] : draft.shopIds })}>{roles.map(role => <option key={role} value={role}>{identityRoleLabels[role]}</option>)}</Select></label>{draft.role === 'admin' ? <p>Accès à tous les shops de l’organisation.</p> : lockToShop ? <p>Shop attribué <b>{shops.find(shop => shop.id === initialShopId)?.name}</b></p> : <ShopChoices shops={shops} selected={draft.shopIds} onChange={shopIds => setDraft({ ...draft, shopIds })} />}</fieldset>{error && <p role="alert" className="accessError">{error}</p>}<footer className="accessActions"><Button secondary onClick={onClose} disabled={busy}>Annuler</Button><Button type="submit" disabled={busy}>{busy ? 'Préparation…' : 'Créer et préparer l’invitation'}</Button></footer></form></Drawer>
+export function CreateUser({ actor, data, organizationId, initialShopId, lockToShop, backLabel, onClose, onCreated }: {
+ actor: IdentityUser; data: AccessDirectory; organizationId: string; initialShopId?: string; lockToShop: boolean
+ backLabel: string; onClose: () => void; onCreated: (receipts: InvitationReceipt[]) => void
+}) {
+ const roles = creatableRoles(actor)
+ const shops = visibleShops(actor, data).filter(shop => shop.organizationId === organizationId && shop.active)
+ const [draft, setDraft] = useState<UserDraft>(() => ({
+  ...emptyUser(), role: roles[0], shopIds: initialShopId ? [initialShopId] : actor.role === 'shop-admin' ? shops.map(shop => shop.id) : [],
+ }))
+ const [error, setError] = useState('')
+ const [busy, setBusy] = useState(false)
+ const submitting = useRef(false)
+ const cancel = () => { if (!submitting.current) onClose() }
+ async function submit(event: FormEvent) {
+  event.preventDefault()
+  if (submitting.current) return
+  const issue = userCreationError(actor, organizationId, draft, data)
+  if (issue) { setError(issue); return }
+  submitting.current = true; setBusy(true); setError('')
+  try { onCreated([await inviteUser(organizationId, draft)]) }
+  catch (cause) { setError((cause as Error).message) }
+  finally { submitting.current = false; setBusy(false) }
+ }
+ return <CreationPage title="Créer un utilisateur" description="Renseignez son identité, son rôle et les shops auxquels il aura accès." backLabel={backLabel} onBack={cancel}
+  summary={<CreationSummary title="Résumé de l’accès" icon={IdCard} items={[
+   { label: 'Utilisateur', value: identityName(draft) || '—' },
+   { label: 'Rôle', value: identityRoleLabels[draft.role] },
+   { label: 'Shops', value: draft.role === 'admin' ? 'Tous les shops' : shops.filter(shop => draft.shopIds.includes(shop.id)).map(shop => shop.name).join(', ') || '—' },
+  ]} />}>
+  <form className="creationForm" onSubmit={submit}>
+   <fieldset className="creationFields" disabled={busy}>
+    <CreationSection title="Identité et coordonnées" icon={IdCard}><NamesAndContact value={draft} onChange={setDraft} /></CreationSection>
+    <CreationSection title="Rôle et périmètre" icon={ShieldCheck}>
+     <label className="accessField">Rôle<Select value={draft.role} onChange={event => {
+      const role = event.target.value as UserDraft['role']
+      setDraft({ ...draft, role, shopIds: role === 'admin' ? [] : lockToShop && initialShopId ? [initialShopId] : draft.shopIds })
+     }}>{roles.map(role => <option key={role} value={role}>{identityRoleLabels[role]}</option>)}</Select></label>
+     {draft.role === 'admin' ? <p>Accès à tous les shops de l’organisation.</p> : lockToShop
+      ? <p>Shop attribué <b>{shops.find(shop => shop.id === initialShopId)?.name}</b></p>
+      : <ShopChoices shops={shops} selected={draft.shopIds} onChange={shopIds => setDraft({ ...draft, shopIds })} />}
+    </CreationSection>
+   </fieldset>
+   {error && <p role="alert" className="accessError">{error}</p>}
+   <CreationActions onCancel={cancel} disabled={busy}><Button type="submit" disabled={busy}>{busy ? 'Préparation…' : 'Créer et préparer l’invitation'}</Button></CreationActions>
+  </form>
+ </CreationPage>
 }
 export function ShopChoices({ shops, selected, onChange }: { shops: AccessDirectory['shops']; selected: string[]; onChange: (value: string[]) => void }) { return <fieldset className="accessShopChoices"><legend>Shops attribués</legend>{shops.length ? shops.map(shop => <label key={shop.id}><input type="checkbox" checked={selected.includes(shop.id)} onChange={e => onChange(e.target.checked ? [...selected, shop.id] : selected.filter(id => id !== shop.id))} /><span><b>{shop.name}</b><small>{shop.city} · {shop.commune}</small></span></label>) : <p>Créez d’abord un shop dans cette organisation.</p>}</fieldset> }
 export function MembershipEditor({ actor, target, data, onClose, onSaved }: { actor: IdentityUser; target: IdentityUser; data: AccessDirectory; onClose: () => void; onSaved: () => void }) {
@@ -35,8 +94,7 @@ export function ShopEditor({ shop, onClose, onSaved }: { shop?: AccessDirectory[
    setError((cause as Error).message)
   }
  }
- return <Drawer title={shop ? "Modifier le shop" : "Créer un shop"} subtitle="Renseignez la localisation et les coordonnées du shop." onClose={onClose}>
-  <form className="accessDrawerBody" onSubmit={submit}>
+ const fields = <>
    <label className="accessField">Nom du shop
     <Input required maxLength={120} value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} />
    </label>
@@ -56,16 +114,74 @@ export function ShopEditor({ shop, onClose, onSaved }: { shop?: AccessDirectory[
     <div className="accessFormGrid">{([{ field: 'code', label: 'Code du shop' }, { field: 'email', label: 'E-mail du shop' }, { field: 'hours', label: 'Horaires d’ouverture' }] as const).map(({ field, label }) => <label className="accessField" key={field}>{label}<Input type={field === 'email' ? 'email' : 'text'} value={draft[field] || ''} onChange={event => setDraft({ ...draft, [field]: event.target.value })} /></label>)}</div>
     {shop && <label><Input type="checkbox" checked={draft.active} onChange={event => setDraft({ ...draft, active: event.target.checked })} /> Shop actif</label>}
    </details>
-   {error && <p role="alert" className="accessError">{error}</p>}
-   <footer className="accessActions">
-    <Button secondary onClick={onClose}>Annuler</Button>
-    <Button type="submit">{shop ? "Enregistrer le shop" : "Créer le shop"}</Button>
-   </footer>
+ </>
+ const errorMessage = error && <p role="alert" className="accessError">{error}</p>
+ if (shop) return <Drawer title="Modifier le shop" subtitle="Renseignez la localisation et les coordonnées du shop." onClose={onClose}>
+  <form className="accessDrawerBody" onSubmit={submit}>{fields}{errorMessage}
+   <footer className="accessActions"><Button secondary onClick={onClose}>Annuler</Button><Button type="submit">Enregistrer le shop</Button></footer>
   </form>
  </Drawer>
+ return <CreationPage title="Créer un shop" description="Renseignez la localisation et les coordonnées du shop." backLabel="Retour aux shops" onBack={onClose}
+  summary={<CreationSummary title="Résumé du shop" icon={MapPin} items={[
+   { label: 'Nom du shop', value: draft.name.trim() || '—' },
+   { label: 'Localisation', value: [draft.commune, draft.city, draft.province].filter(Boolean).join(' · ') || '—' },
+   { label: 'Téléphone', value: draft.phone.trim() || '—' },
+  ]} />}>
+  <form className="creationForm" onSubmit={submit}>
+   <CreationSection title="Informations du shop" icon={MapPin}><div className="creationFields">{fields}</div></CreationSection>
+   {errorMessage}
+   <CreationActions onCancel={onClose}><Button type="submit">Créer le shop</Button></CreationActions>
+  </form>
+ </CreationPage>
 }
 export function CreateOrganization({ onClose, onCreated }: { onClose: () => void; onCreated: (receipts: InvitationReceipt[]) => void }) {
- const [step, setStep] = useState(0), [name, setName] = useState(''), [admins, setAdmins] = useState<UserDraft[]>([emptyUser(), emptyUser()]), [error, setError] = useState(''), [busy, setBusy] = useState(false)
- async function submit(e: FormEvent) { e.preventDefault(); setError(''); if (step === 0) { if (!name.trim()) { setError('Renseignez le nom de l’organisation.'); return } setStep(1); return } if (step === 1) { for (const admin of admins) { if (!admin.nom.trim() || !admin.prenom.trim() || !admin.email.trim() && !admin.phone.trim()) { setError('Renseignez le nom, le prénom et un contact pour chaque administrateur.'); return } } setStep(2); return } setBusy(true); try { onCreated(await createOrganization(name, admins)) } catch (cause) { setError((cause as Error).message) } finally { setBusy(false) } }
- return <Drawer title="Créer une organisation" subtitle="Ouverture d’un nouvel espace client par l’équipe Djúa." onClose={busy ? () => {} : onClose}><form onSubmit={submit} className="accessDrawerBody"><ol className="accessSteps">{['Organisation', 'Administrateurs', 'Vérification'].map((label, index) => <li key={label} aria-current={step === index ? 'step' : undefined}><span>{index + 1}</span>{label}</li>)}</ol>{step === 0 ? <><label className="accessField">Nom de l’organisation<Input required maxLength={120} value={name} onChange={e => setName(e.target.value)} placeholder="Orange Énergie, Itel, Sun King…" /></label><p>Chaque organisation possède ses propres shops, membres et affectations. Aucun dossier d’un autre client ne lui est attribué.</p></> : step === 1 ? <>{admins.map((admin, index) => <div className="accessAdminForm" key={index}><NamesAndContact prefix={`Administrateur ${index + 1}`} value={admin} onChange={value => setAdmins(admins.map((item, i) => i === index ? value : item))} />{admins.length > 2 && <button type="button" className="accessTextButton" onClick={() => setAdmins(admins.filter((_, i) => i !== index))}>Retirer cet administrateur</button>}</div>)}{admins.length < 3 && <Button secondary onClick={() => setAdmins([...admins, emptyUser()])}><Plus size={16} />Ajouter un troisième administrateur</Button>}</> : <section className="accessReceipt"><ShieldCheck size={28} /><h3>{name}</h3><p>{admins.length} administrateurs recevront un accès à l’organisation entière :</p>{admins.map((admin, index) => <p key={index}><b>{identityName(admin)}</b><br />{admin.email || admin.phone}</p>)}<p>Les invitations seront affichées pour vérification. Aucun e-mail ou message WhatsApp ne sera envoyé dans ce prototype.</p></section>}{error && <p role="alert" className="accessError">{error}</p>}<footer className="accessActions"><Button secondary disabled={busy} onClick={() => step ? setStep(step - 1) : onClose()}>{step ? 'Retour' : 'Annuler'}</Button><Button type="submit" disabled={busy}>{busy ? 'Création…' : step === 2 ? 'Créer l’organisation' : 'Continuer'}</Button></footer></form></Drawer>
+ const [step, setStep] = useState(0)
+ const [name, setName] = useState('')
+ const [admins, setAdmins] = useState<UserDraft[]>([emptyUser(), emptyUser()])
+ const [error, setError] = useState('')
+ const [busy, setBusy] = useState(false)
+ const submitting = useRef(false)
+ const cancel = () => { if (!submitting.current) onClose() }
+ async function submit(event: FormEvent) {
+  event.preventDefault()
+  if (submitting.current) return
+  setError('')
+  if (step === 0 && !name.trim()) { setError('Renseignez le nom de l’organisation.'); return }
+  if (step === 1 && admins.some(admin => !admin.nom.trim() || !admin.prenom.trim() || !admin.email.trim() && !admin.phone.trim())) {
+   setError('Renseignez le nom, le prénom et un contact pour chaque administrateur.'); return
+  }
+  if (step < 2) { setStep(step + 1); return }
+  submitting.current = true; setBusy(true)
+  try { onCreated(await createOrganization(name, admins)) }
+  catch (cause) { setError((cause as Error).message) }
+  finally { submitting.current = false; setBusy(false) }
+ }
+ const steps = ['Organisation', 'Administrateurs', 'Vérification']
+ return <CreationPage title="Créer une organisation" description="Renseignez l’organisation et désignez ses premiers administrateurs."
+  backLabel="Retour aux organisations" onBack={cancel} summary={<CreationSummary title="Résumé de l’organisation" icon={Building2} items={[
+   { label: 'Nom de l’organisation', value: name.trim() || '—' }, { label: 'Administrateurs', value: admins.length },
+  ]} />}>
+  <form onSubmit={submit} className="creationForm">
+   <ol className="accessSteps" aria-label="Étapes de création">{steps.map((label, index) => <li key={label} aria-current={step === index ? 'step' : undefined}><span>{index + 1}</span>{label}</li>)}</ol>
+   {step === 0 && <CreationSection title="Informations générales" icon={Building2}>
+    <label className="accessField">Nom de l’organisation<Input required maxLength={120} value={name} onChange={event => setName(event.target.value)} /></label>
+   </CreationSection>}
+   {step === 1 && <CreationSection title="Premiers administrateurs" icon={IdCard}>
+    <div className="creationForm">{admins.map((admin, index) => <div className="accessAdminForm" key={index}>
+     <NamesAndContact prefix={`Administrateur ${index + 1}`} value={admin} onChange={value => setAdmins(admins.map((item, i) => i === index ? value : item))} />
+     {admins.length > 2 && <button type="button" className="accessTextButton" onClick={() => setAdmins(admins.filter((_, i) => i !== index))}>Retirer cet administrateur</button>}
+    </div>)}</div>
+    {admins.length < 3 && <Button secondary onClick={() => setAdmins([...admins, emptyUser()])}><Plus size={16} />Ajouter un troisième administrateur</Button>}
+   </CreationSection>}
+   {step === 2 && <CreationSection title="Vérifier les accès" icon={ShieldCheck}>
+    <h3>{name}</h3><p>Ces personnes pourront gérer l’organisation et tous ses shops.</p>
+    <ul>{admins.map((admin, index) => <li key={index}>{identityName(admin)} · {admin.email || admin.phone}</li>)}</ul>
+   </CreationSection>}
+   {error && <p role="alert" className="accessError">{error}</p>}
+   <CreationActions onCancel={cancel} disabled={busy}>
+    {step > 0 && <Button secondary disabled={busy} onClick={() => { setError(''); setStep(step - 1) }}>Précédent</Button>}
+    <Button type="submit" disabled={busy}>{busy ? 'Création…' : step === 2 ? 'Créer l’organisation' : 'Continuer'}</Button>
+   </CreationActions>
+  </form>
+ </CreationPage>
 }

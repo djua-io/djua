@@ -19,7 +19,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const role = !user || user.role === 'platform-admin' ? 'admin' : user.role
   const { collapsed, setCollapsed } = useSidebarState()
   const installationDetail = /^\/installations\/[^/]+(?:\/(?:localisation|integrite))?$/.test(pathname)
-  const productPage = /^\/produits\/[^/]+$/.test(pathname)
+  const productPage = /^\/produits\/[^/]+$/.test(pathname) && pathname !== '/produits/importer'
   const back = pathname.startsWith('/dimensionnements/') ? sizingBackNavigation(pathname, search)
     : kitBackNavigation(pathname, search) ?? quoteBackNavigation(pathname)
   const recommendation = pathname.endsWith('/recommandation') || pathname.endsWith('/paiement')

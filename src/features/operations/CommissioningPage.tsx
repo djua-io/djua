@@ -6,18 +6,18 @@ import { quoteShop } from '../quotes/data'
 import { nextDocumentReference } from '../settings/data'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowRight, CalendarClock, CircleCheck, ClipboardCheck, Plus, UsersRound, X } from 'lucide-react'
+import { ArrowRight, CalendarClock, CircleCheck, ClipboardCheck, FileText, Plus, UsersRound, X } from 'lucide-react'
 import { advanceCommissioning, createCommissioningFromAcceptedQuote, commissioningStatus, commissioningStatuses, type CommissioningRecord, type CommissioningStatus } from '../../domain/commissioning'
 import { useCommissioningDate } from './useCommissioningDate'
 import type { QuoteDirectoryEntry } from '../../domain/quotes'
-import { activatableRow, Button, DataTable, PhoneLink, Drawer, ExportMenu, FilterPopover, FilterTabs, Input, Select, TableEmptyState } from '../../shared/ui'
+import { activatableRow, Button, DataTable, PhoneLink, CreationActions, CreationPage, CreationSection, CreationSummary, ExportMenu, FilterPopover, FilterTabs, Input, Select, TableEmptyState } from '../../shared/ui'
 import { getAcceptedQuotes } from '../quotes'
 import { readWorkspaceSettings } from '../settings/data'
 import { readFieldTeam, technicianName } from './field-team'
 import { formatOperationDate } from './operations-data'
 import { commissioningAssignee, createCommission, publishValidatedCommissions, readCommissions, saveCommissioningUpdate } from './operations-repository'
 import { CommissioningDetailPage } from './CommissioningDetailPage'
-import { OperationsBadge, OperationsPagination, OperationsSearch, OperationsSection } from './OperationsUI'
+import { OperationsBadge, OperationsPagination, OperationsSearch } from './OperationsUI'
 import { CommissioningKpis } from './OperationKpis'
 
 function CommissioningCreate({ quote, onClose, onCreate }: { quote: QuoteDirectoryEntry; onClose: () => void; onCreate: (quote: QuoteDirectoryEntry, technician: string, date: string) => string | undefined }) {
@@ -25,14 +25,18 @@ function CommissioningCreate({ quote, onClose, onCreate }: { quote: QuoteDirecto
   const [technician, setTechnician] = useState('')
   const [date, setDate] = useState('')
   const [error, setError] = useState('')
-  return <Drawer title="Créer le dossier de mise en service" subtitle={'Depuis le devis accepté ' + quote.id} onClose={onClose}>
-    <form className="opsDrawerForm" onSubmit={event => { event.preventDefault(); setError(onCreate(quote, technician, date) || '') }}>
-      <div className="opsDrawerBody"><OperationsSection title="Devis accepté">
+  return <CreationPage title="Créer le dossier de mise en service" description={'Depuis le devis accepté ' + quote.id} backLabel="Retour aux mises en service" onBack={onClose}
+    summary={<CreationSummary title="Résumé du dossier" icon={ClipboardCheck} items={[
+      { label: 'Client', value: quote.client }, { label: 'Installateur', value: technician ? technicianName(technician) : 'À affecter' },
+      { label: 'Date prévue', value: date ? formatOperationDate(date) : 'À définir' },
+    ]} />}>
+    <form className="creationForm" onSubmit={event => { event.preventDefault(); setError(onCreate(quote, technician, date) || '') }}>
+      <CreationSection title="Devis accepté" icon={FileText}>
         <div className="opsContextCard"><b>{quote.id} · {quote.client}</b><span>{quote.address}</span><span>{quote.phone}</span><OperationsBadge text="Accepté" /></div>
-      </OperationsSection><OperationsSection title="Première affectation"><p className="opsHint">Vous pourrez compléter ces informations dans le dossier.</p><label>Installateur<Select value={technician} onChange={event => setTechnician(event.target.value)}><option value="">À affecter</option>{team.filter(person => person.skills.includes('installation')).map(person => <option key={person.id} value={person.id}>{person.name}{!person.available ? ' · Indisponible' : ''}</option>)}</Select></label><label>Date d’installation<Input type="date" value={date} onInput={event => setDate(event.currentTarget.value)} /></label></OperationsSection>{error && <p className="opsError" role="alert">{error}</p>}</div>
-      <div className="opsDrawerFooter"><Button secondary type="button" onClick={onClose}>Annuler</Button><Button type="submit"><Plus size={16} />Créer le dossier</Button></div>
+      </CreationSection><CreationSection title="Première affectation" icon={ClipboardCheck}><div className="creationFields"><p className="opsHint">Vous pourrez compléter ces informations dans le dossier.</p><label>Installateur<Select value={technician} onChange={event => setTechnician(event.target.value)}><option value="">À affecter</option>{team.filter(person => person.skills.includes('installation')).map(person => <option key={person.id} value={person.id}>{person.name}{!person.available ? ' · Indisponible' : ''}</option>)}</Select></label><label>Date d’installation<Input type="date" value={date} onInput={event => setDate(event.currentTarget.value)} /></label></div></CreationSection>{error && <p className="opsError" role="alert">{error}</p>}
+      <CreationActions onCancel={onClose}><Button type="submit"><Plus size={16} />Créer le dossier</Button></CreationActions>
     </form>
-  </Drawer>
+  </CreationPage>
 }
 
 export function CommissioningPage({ canValidate = false }: { canValidate?: boolean }) {
@@ -63,7 +67,7 @@ export function CommissioningPage({ canValidate = false }: { canValidate?: boole
   const statuses = scopedRecords.map(record => commissioningStatus(record, today, policy.commissioning.graceDays))
   const closeCreation = () => { if (params.has('devis')) { const next = new URLSearchParams(params); next.delete('devis'); setParams(next, { replace: true }) } }
   const closeSelected = () => { const next = new URLSearchParams(params); next.delete('dossier'); setParams(next) }
-  const openRecord = (id: string) => { const next = new URLSearchParams(params); next.delete('devis'); next.set('dossier', id); setParams(next) }
+  const openRecord = (id: string, replace = false) => { const next = new URLSearchParams(params); next.delete('devis'); next.set('dossier', id); setParams(next, { replace }) }
   useEffect(() => { try { publishValidatedCommissions(records) } catch { setNotice('Le dossier est conservé. L’ajout au parc n’a pas pu être enregistré dans ce navigateur.') } }, [records])
   const saveRecord = (previous: CommissioningRecord, draft: CommissioningRecord, target?: CommissioningStatus): string | undefined => {
     try {
@@ -75,6 +79,27 @@ export function CommissioningPage({ canValidate = false }: { canValidate?: boole
       return undefined
     } catch (error) { return error instanceof Error ? error.message : 'Le dossier n’a pas pu être enregistré.' }
   }
+  if (creationQuote) return <CommissioningCreate key={creationQuote.id} quote={creationQuote} onClose={closeCreation} onCreate={(quote, assigned, date) => {
+      const accepted = getAcceptedQuotes().find(item => item.id === quote.id)
+      if (!accepted) return 'Ce devis doit être accepté avant de créer le dossier.'
+      try {
+        const record = createCommissioningFromAcceptedQuote(accepted, records, { at: new Date().toISOString(), author: workspacePersonName(), hasBox: readWorkspaceSettings().commissioning.defaultHasBox, technicianId: assigned, scheduledDate: date })
+        record.shopId = quoteShop(accepted)
+        if (actor?.role === 'sales') record.assigneeId = actor.id
+        if (!records.some(item => item.quoteId === accepted.id)) record.id = nextDocumentReference('commissioning', records.map(r => r.id), undefined, record.shopId)
+        const saved = createCommission(record)
+        const visible = readCommissions()
+        setRecords(visible)
+        if (visible.some(item => item.id === saved.id)) openRecord(saved.id, true)
+        else closeCreation()
+        setNotice(saved.id === record.id ? 'Dossier ouvert depuis le devis accepté.' : 'Ce devis est déjà associé à un dossier dans votre organisation.')
+        return
+      } catch (error) { return error instanceof Error ? error.message : 'Le dossier n’a pas pu être créé.' }
+    }} />
+  if (creationQuoteId) return <CreationPage title="Devis accepté requis" backLabel="Retour aux mises en service" onBack={closeCreation}>
+    <TableEmptyState icon={FileText} title="Devis indisponible" description="Ouvrez un devis accepté pour créer son dossier de mise en service." />
+    <Link className="button secondary" to="/devis">Voir les devis</Link>
+  </CreationPage>
   if (selected) return <CommissioningDetailPage key={selected.id} record={selected} canValidate={canValidate} canAssign={workspaceManager(actor)} onBack={closeSelected} onSave={(draft, target) => saveRecord(selected, draft, target)} />
   if (selectedId) return <section className="workspacePage opsPage"><TableEmptyState icon={ClipboardCheck} title="Dossier introuvable" description="Ce dossier n’est pas disponible dans ce navigateur." resetLabel="Retour à la liste" onReset={closeSelected} /></section>
   return <section className="workspacePage opsPage">
@@ -88,24 +113,7 @@ export function CommissioningPage({ canValidate = false }: { canValidate?: boole
       {filtered.length === 0 && <TableEmptyState icon={ClipboardCheck} title="Aucun dossier trouvé" description="Modifiez les filtres. Pour créer un dossier, ouvrez un devis accepté et cliquez sur Créer le dossier." onReset={() => {setQuery('');setStatus('Tous');setTechnician('Tous');setZone('Toutes');scope.reset()}} />}
       <OperationsPagination count={filtered.length} page={Math.min(page, Math.max(1, Math.ceil(filtered.length / 6)))} pageSize={6} onChange={setPage} noun="dossiers" />
     </section><p className="opsPageFoot"><CircleCheck size={15} />Un dossier par devis accepté.<Link to="/devis">Voir les devis<ArrowRight size={14} /></Link></p>
-    {creationQuoteId && !creationQuote && <Drawer title="Devis accepté requis" subtitle="Création de mise en service" onClose={closeCreation}><div className="opsDrawerBody"><p>Ce devis n’est pas accepté ou n’est plus disponible. Ouvrez un devis accepté pour créer son dossier de mise en service.</p><Link className="button secondary" to="/devis">Voir les devis</Link></div></Drawer>}
-    {creationQuote && <CommissioningCreate quote={creationQuote} onClose={closeCreation} onCreate={(quote, assigned, date) => {
-      const accepted = getAcceptedQuotes().find(item => item.id === quote.id)
-      if (!accepted) return 'Ce devis doit être accepté avant de créer le dossier.'
-      try {
-        const record = createCommissioningFromAcceptedQuote(accepted, records, { at: new Date().toISOString(), author: workspacePersonName(), hasBox: readWorkspaceSettings().commissioning.defaultHasBox, technicianId: assigned, scheduledDate: date })
-        record.shopId = quoteShop(accepted)
-        if (actor?.role === 'sales') record.assigneeId = actor.id
-        if (!records.some(item => item.quoteId === accepted.id)) record.id = nextDocumentReference('commissioning', records.map(r => r.id), undefined, record.shopId)
-        const saved = createCommission(record)
-        const visible = readCommissions()
-        setRecords(visible)
-        closeCreation()
-        if (visible.some(item => item.id === saved.id)) openRecord(saved.id)
-        setNotice(saved.id === record.id ? 'Dossier ouvert depuis le devis accepté.' : 'Ce devis est déjà associé à un dossier dans votre organisation.')
-        return
-      } catch (error) { return error instanceof Error ? error.message : 'Le dossier n’a pas pu être créé.' }
-    }} />}
+
 
 
   </section>

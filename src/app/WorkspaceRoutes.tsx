@@ -26,7 +26,7 @@ export function WorkspaceRoutes({ children }: { children: ReactNode }) {
     if (!configured && !action && reference !== id) return <Navigate to={'/devis/' + reference} replace />
   }
   if (module === 'installations' && id && !readInstallationRecords().some(record => record.id === id)) return <Navigate to="/installations" replace />
-  if (module === 'produits' && id && id !== 'nouveau' && !getCatalogueProducts().some(product => product.name === id)) return <Navigate to="/produits" replace />
+  if (module === 'produits' && id && !['nouveau', 'importer'].includes(id.toLowerCase()) && !getCatalogueProducts().some(product => product.name === id)) return <Navigate to="/produits" replace />
   if (module === 'dimensionnements' && id && id !== 'nouveau') {
     const demoId = id === 'jean' ? 'OE-2026-00847' : id === 'kivu' ? 'OE-2026-00851' : ''
     if (!canReadDemoQuote(demoId) && !sizingDraftStorage.get(`djua-project-${id}`, null)) return <Navigate to="/dimensionnements/nouveau" replace />

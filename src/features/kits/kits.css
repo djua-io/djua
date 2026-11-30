@@ -46,6 +46,7 @@
 .kitForm :is(input:not([type=checkbox]),select,textarea) { min-height:42px; min-width:0; width:100%; padding:9px 11px; border:1px solid #dce4ee; border-radius:8px; background:#fff; color:#17253d; font:inherit; }
 .kitForm textarea { resize:vertical; }
 .kitFormPair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.creationPage .kitFormPair > label { display:grid; gap:7px; min-width:0; }
 .kitPaymentFields { display:grid; gap:12px; min-width:0; }
 .kitTermsFacts { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:center; gap:12px 16px; margin:0; }
 .kitTermsFacts dt { color:#596b87; }

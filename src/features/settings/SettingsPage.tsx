@@ -30,11 +30,11 @@ export function SettingsPage({ role }: { role: SettingsRole }) {
  const businessSections = sections.filter(item => item.id !== 'access' && item.id !== 'shops' && (
   admin || item.id === 'account' || shopAdmin && (item.id === 'commissioning' || item.id === 'notifications')
  ))
- const accessSections = sections.filter(item => (item.id === 'shops' && !admin) || (item.id === 'access' && manager))
+ const accessSections = sections.filter(item => (item.id === 'shops' && !admin) || (item.id === 'access' && admin))
  const visibleSections = platform
   ? [organizationsSection, ...sections.filter(item => item.id === 'access' || item.id === 'account')]
   : shopAdmin
-   ? [shopSection, ...businessSections, ...accessSections.filter(item => item.id !== 'shops'), assignmentsSection]
+   ? [shopSection, ...businessSections, assignmentsSection]
    : [...businessSections, ...accessSections, ...(admin ? [] : [assignmentsSection])]
  const requestedSection = requested === 'devices' && manager ? (shopAdmin ? 'shops' : 'organization') : requested === 'organization' && shopAdmin ? 'shops' : requested
  const current = visibleSections.find(item => item.id === requestedSection)
@@ -90,7 +90,7 @@ export function SettingsPage({ role }: { role: SettingsRole }) {
  const workspaceName = shopAdmin ? (managedShops.length === 1 ? managedShops[0].name : shopLabel) : platform ? 'Djúa' : settings.organization.name
  return <SettingsLayout workspaceName={workspaceName}
   workspaceLabel={shopAdmin ? 'Périmètre shop' : undefined} logo={shopAdmin ? undefined : settings.organization.logo}
-  description={shopAdmin ? 'Gérez les informations de vos shops, vos équipes et votre compte.' : undefined}
+  description={shopAdmin ? 'Gérez les informations de vos shops et votre compte.' : undefined}
   scope={user ? identityRoleLabels[user.role] : 'Mon compte'}
   notice="Démonstration locale · paramètres enregistrés dans ce navigateur. Aucun service externe n’est connecté automatiquement."
   sections={visibleSections} section={section} onSectionChange={chooseSection}>

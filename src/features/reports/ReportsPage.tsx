@@ -115,6 +115,9 @@ export function ReportsPage({ role }: { role: ReportRole }) {
   const allMetrics = calculateReportMetrics(rows)
   const metrics = kitDataPending ? allMetrics.filter(metric => metric.module !== 'kits') : allMetrics
   const selectedMetrics = tab === 'overview' ? metrics.filter(metric => overviewMetricIds.includes(metric.id) && modules.includes(metric.module)) : tab === 'custom' ? metrics.filter(metric => customMetrics.includes(metric.id) && customModules.includes(metric.module)) : metrics.filter(metric => metric.module === tab)
+  const cardMetrics = tab === 'overview' ? selectedMetrics.map(metric => metric.id === 'commissioning-total'
+    ? { ...metric, label: reportModuleLabels.commissioning }
+    : metric) : selectedMetrics
   const comparisonMetrics = tab === 'overview' ? metrics.filter(metric => modules.includes(metric.module) && (overviewMetricIds.includes(metric.id) || metric.id === 'interventions-open')) : selectedMetrics
   const beforeStatus = filterReportRows(source, { ...filters, status: '' }, selectedModules)
   const statuses = [...new Set(beforeStatus.map(row => row.status))].sort((a, b) => a.localeCompare(b, 'fr'))
@@ -146,7 +149,7 @@ export function ReportsPage({ role }: { role: ReportRole }) {
     {kitDataPending && (kitError ? <p className="analyticsError" role="alert">Impossible de charger les ventes de kits. Actualisez les rapports pour réessayer.</p> : <p className="analyticsContext" role="status">Chargement des ventes de kits…</p>)}
     {tab !== 'custom' && <>
       <div className="analyticsContext"><Info size={15} /><p>{scopeLabel}. {tab === 'kits' ? 'La période sélectionne la date de vente. Les soldes et versements reflètent leur état actuel.' : 'Les statuts reflètent leur état actuel. Le parc reste un instantané actuel.'}</p></div>
-      {tab === 'overview' || tab === 'kits' ? selectedMetrics.length > 0 && <ReportMetricCards metrics={selectedMetrics} /> : <ReportActivityKpis module={tab} rows={rows} />}
+      {tab === 'overview' || tab === 'kits' ? cardMetrics.length > 0 && <ReportMetricCards metrics={cardMetrics} /> : <ReportActivityKpis module={tab} rows={rows} />}
     </>}
     <ReportScope principal={principal} organization={organization.name} shops={scopedShops} value={territory} dates={filters} onDateChange={update} invalidRange={invalidRange}
       onChange={value => { setTerritory(value); setFilters(current => ({ ...current, zone: '', technician: '' })) }} actions={<>

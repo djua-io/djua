@@ -10,7 +10,7 @@ const navigation = require('../src/app/navigation.ts')
 const kitRules = require('../src/domain/kits.ts')
 const { initialKits, tvKitId } = require('../src/features/kits/kit-fixtures.ts')
 const { formatShopHours, openingMinutes, readShopHours, shopHoursError } = require('../src/domain/shop-hours.ts')
-const { defaultSettingsSection, signedInHome } = require('../src/features/access/access-navigation.ts')
+const { defaultSettingsSection, organizationCreationPath, shopCreationPath, shopUsersPath, signedInHome, userCreationPath } = require('../src/features/access/access-navigation.ts')
 const storage = () => { const values = new Map(); return { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, String(value)), removeItem: key => values.delete(key), values } }
 global.localStorage = storage()
 global.sessionStorage = storage()
@@ -169,6 +169,11 @@ async function main() {
   for (const role of rules.identityRoles) {
     const flat = navigation.signedInNavigation(role).map(item => item.to).sort()
     const groups = navigation.signedInNavigationGroups(role)
+    assert.equal(flat.includes(shopUsersPath), role === 'shop-admin')
+    assert.equal(navigation.signedInCanAccessPath(role, shopUsersPath), role === 'shop-admin')
+    assert.equal(navigation.signedInCanAccessPath(role, userCreationPath), ['admin', 'shop-admin', 'platform-admin'].includes(role))
+    assert.equal(navigation.signedInCanAccessPath(role, organizationCreationPath), role === 'platform-admin')
+    assert.equal(navigation.signedInCanAccessPath(role, shopCreationPath), role === 'admin')
     assert.ok(groups.every(group => group.links.length > 0))
     assert.deepEqual(groups.flatMap(group => group.links.map(item => item.to)).sort(), flat)
   }
