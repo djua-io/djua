@@ -24,8 +24,8 @@ import { DashboardPage } from '../../features/dashboard'
 import { ReportsPage } from '../../features/reports'
 import { RecommendationPage, SizingListPage, ApplianceVisual, SizingApplianceList, SizingPaymentPage, SizingCustomerSummary, sizingCustomerName, SIZING_CUSTOMER_CONTEXT_KEY, SizingEnergySummary, type SizingCustomerContext } from '../../features/sizing'
 
-import type { QuoteDirectoryEntry, QuoteStatus as Status } from '../../domain/quotes'
-import { ConfiguredQuotePage, readConfiguredQuotes, AcceptedQuoteFollowup, DraftQuoteFollowup, QuoteContactFollowup, QuoteListPage, canReadDemoQuote, QuoteDetailSidebarCards, QuoteDetails, quoteRecords as quoteDirectory } from '../../features/quotes'
+import type { QuoteStatus as Status } from '../../domain/quotes'
+import { ConfiguredQuotePage, DemoQuotePage, readConfiguredQuotes, QuoteListPage, canReadDemoQuote } from '../../features/quotes'
 type Quote={status:Status,payment:'cash'|'plan',plan:number,activities:string[]}
 type SizingProject={customerName:string;locationName:string;locationType:string;city:string;address:string;company:boolean}
 const projectKey=(id?:string)=>`djua-project-${id||'jean'}`
@@ -384,49 +384,7 @@ function QuoteList(){
   const readOnly=useWorkspaceProfile()==='technician';
   return <QuoteListPage readOnly={readOnly}/>;
 }
-function Tracking(){const {id=''}=useParams();const readOnly=useWorkspaceProfile()==='technician';const configured=readConfiguredQuotes().find(q=>q.id===id);return configured?<ConfiguredQuotePage key={id} initial={configured} readOnly={readOnly}/>:<LegacyTracking/>}
-function LegacyTracking(){
-  const {quote,setQuote}=useData();
-  const readOnly=useWorkspaceProfile()==='technician';
-  const {id='OE-2026-00847'}=useParams();
-  const baseQuote=quoteDirectory[id]||quoteDirectory['OE-2026-00847'];
-  const detail={...baseQuote,status:id==='OE-2026-00847'?(quote.status==='Brouillon'?'Partagé':quote.status):baseQuote.status,amount:id==='OE-2026-00847'?(quote.payment==='plan'?plans.find(plan=>plan.months===quote.plan)!.total:2850):baseQuote.amount};
-  const [tab,setTab]=useState('Suivi du devis');
-  const [decision,setDecision]=useState<QuoteDecision>(()=>detail.status==='Accepté'?'accepted':detail.status==='Refusé'?'refused':'pending');
-  useEffect(()=>setDecision(detail.status==='Accepté'?'accepted':detail.status==='Refusé'?'refused':'pending'),[id,detail.status]);
-  const add=(activity:string)=>{if(!readOnly)setQuote({...quote,activities:[...quote.activities,activity]})};
-  const updateDecision=(next:QuoteDecision)=>{if(readOnly)return;setDecision(next);if(id==='OE-2026-00847'&&next!=='pending')setQuote({...quote,status:next==='accepted'?'Accepté':'Refusé',activities:[...quote.activities,`Devis ${next==='accepted'?'accepté':'refusé'} par le client`]})};
-  const decisionLabel=decision==='pending'?detail.status:{accepted:'Accepté',refused:'Refusé'}[decision];
-  return <section className="quoteDetailPage"><div className="quoteDetailWorkspace"><div className="quoteDetailMain"><div className="quoteDetailTitle"><h1>Devis {detail.id} <Badge text={decisionLabel}/></h1><p>Créé par Chris M.　•　{detail.date} à 11:40</p></div><section className="detailMetaCard"><div className="detailClient"><i><I.UserRound size={25}/></i><span><b>{detail.client}</b><small>{detail.type}<br/>{detail.city}</small></span></div><div><i><I.CalendarDays size={22}/></i><span><small>Date du devis</small><b>{detail.date}</b></span></div><div><i><I.CalendarDays size={22}/></i><span><small>Validité du devis</small><b>{detail.validUntil || '28 sept. 2026'} (30 jours)</b></span></div><div className="detailAmount"><span><small>Montant total</small><b>{detail.amount.toLocaleString('fr-FR')} $</b><em>{detail.payment} · {detail.monthly}</em></span></div></section><div className="detailTabs">{['Suivi du devis','Détails du devis'].map(item=><button type="button" key={item} onClick={()=>setTab(item)} className={tab===item?'active':''}>{item}</button>)}</div>{tab==='Suivi du devis'?<>{decision==='accepted'?<AcceptedQuoteFollowup detail={detail}/>:detail.status==='Brouillon'?<DraftQuoteFollowup detail={detail} onReview={()=>setTab('Détails du devis')}/>:detail.status==='Refusé'||detail.status==='Expiré'?<ClosedQuoteFollowup detail={detail}/>:readOnly?<QuoteReadOnlyNotice/>:<QuoteContactFollowup detail={detail} onActivity={add}/>}</>:<QuoteDetails quote={detail} reference={detail.id} client={detail.client}/>}</div><aside className="quoteDetailRail">{readOnly?<QuoteReadOnlyNotice compact/>:detail.status==='Brouillon'?<DraftQuoteStatus/>:detail.status==='Refusé'||detail.status==='Expiré'?<ClosedQuoteStatus detail={detail}/>:decision==='accepted'?null:<QuoteDecisionPanel decision={decision} onDecision={updateDecision}/>}<QuoteDetailSidebarCards quote={detail}/></aside></div></section>
-}
-type QuoteDecision = 'pending'|'accepted'|'refused';
-function DraftQuoteStatus(){
-  return <section className="draftQuoteStatus"><i><I.FilePenLine size={22}/></i><div><h2>Brouillon en cours</h2><p>Dernière étape enregistrée</p><b>Finaliser le devis</b><small>Les informations client et le site sont déjà renseignés.</small></div></section>
-}
-function ClosedQuoteFollowup({detail}:{detail:QuoteDirectoryEntry}){
-  const refused=detail.status==='Refusé';
-  const entries=refused?[
-    {icon:I.XCircle,label:'Décision du client',value:'Devis refusé',detail:'Retour reçu le 21 août 2026',tone:'red'},
-    {icon:I.MessageSquareMore,label:'Motif communiqué',value:'Budget à revoir',detail:'Le client souhaite reporter son projet',tone:'orange'},
-    {icon:I.CalendarClock,label:'Relance suggérée',value:'Dans 30 jours',detail:'Reprendre contact avec une proposition adaptée',tone:'blue'}
-  ]:[
-    {icon:I.Hourglass,label:'Validité du devis',value:'Expirée',detail:'La période de 30 jours est terminée',tone:'grey'},
-    {icon:I.CalendarX2,label:'Date d’expiration',value:'18 août 2026',detail:'Le prix et la disponibilité doivent être confirmés',tone:'orange'},
-    {icon:I.RefreshCw,label:'Action suggérée',value:'Mettre à jour le devis',detail:'Recalculer les équipements et conditions actuelles',tone:'blue'}
-  ];
-  return <section className={'closedQuoteFollowup '+(refused?'refused':'expired')}><header><i>{refused?<I.XCircle size={23}/>:<I.Hourglass size={23}/>}</i><span><h2>{refused?'Devis refusé':'Devis expiré'}</h2><p>{refused?'Cette proposition n’a pas été retenue par le client.':'Cette proposition n’est plus valide et doit être actualisée.'}</p></span></header><div className="closedQuoteSummary">{entries.map(({icon:Icon,label,value,detail:entryDetail,tone})=><article key={label}><i className={tone}><Icon size={19}/></i><span><small>{label}</small><b>{value}</b><em>{entryDetail}</em></span></article>)}</div><section className="closedQuoteNext"><i>{refused?<I.MessageCircle size={21}/>:<I.RefreshCw size={21}/>}</i><div><h2>{refused?'Garder le lien avec le client':'Renouveler la proposition'}</h2><p>{refused?'Vous pourrez reprendre contact lorsque le budget du client sera disponible.':'Mettez à jour le système et les prix avant d’envoyer une nouvelle version.'}</p><Button secondary>{refused?'Planifier une relance':'Mettre à jour le devis'} <I.ArrowRight size={17}/></Button></div></section></section>
-}
-function ClosedQuoteStatus({detail}:{detail:QuoteDirectoryEntry}){
-  const refused=detail.status==='Refusé';
-  return <section className={'closedQuoteStatus '+(refused?'refused':'expired')}><i>{refused?<I.XCircle size={22}/>:<I.Hourglass size={22}/>}</i><div><h2>{refused?'Devis refusé':'Devis expiré'}</h2><p>{refused?'Le client a décliné cette proposition.':'La validité de cette proposition est terminée.'}</p><b>{refused?'Relance suggérée dans 30 jours':'Mise à jour nécessaire'}</b></div></section>
-}
-function QuoteDecisionPanel({decision,onDecision}:{decision:QuoteDecision;onDecision:(decision:QuoteDecision)=>void}){
-  const message=decision==='pending'?'En attente de la réponse du client.':decision==='accepted'?'Le client a accepté ce devis.':'Le client a refusé ce devis.';
-  return <section className="quoteDecisionPanel"><div><h2>Prochaine étape</h2><p>{message}</p></div><div className="quoteDecisionActions"><button type="button" className={'accept '+(decision==='accepted'?'selected':'')} onClick={()=>onDecision('accepted')}><I.Check size={20}/><span><b>Marquer comme accepté</b><small>Le client a accepté le devis</small></span></button><button type="button" className={'refuse '+(decision==='refused'?'selected':'')} onClick={()=>onDecision('refused')}><I.X size={20}/><span><b>Marquer comme refusé</b><small>Le client a refusé le devis</small></span></button></div></section>
-}
-function QuoteReadOnlyNotice({compact=false}:{compact?:boolean}){
-  return <section className={'quoteReadOnlyNotice'+(compact?' compact':'')}><I.Eye size={compact?20:24}/><span><h2>Consultation seule</h2><p>Les techniciens peuvent consulter ce devis, sans le créer ni modifier son état.</p></span></section>
-}
+function Tracking(){const {id=''}=useParams();const readOnly=useWorkspaceProfile()==='technician';const configured=readConfiguredQuotes().find(q=>q.id===id);return configured?<ConfiguredQuotePage key={id} initial={configured} readOnly={readOnly}/>:<DemoQuotePage key={id} id={id} readOnly={readOnly}/>}
 const drcProvinces=[
   {name:'Bas-Uélé',center:[3.9900,24.9040],zoom:8},{name:'Équateur',center:[0.0486,18.2603],zoom:8},{name:'Haut-Katanga',center:[-11.6670,27.4794],zoom:8},{name:'Haut-Lomami',center:[-8.6580,26.4000],zoom:8},{name:'Haut-Uélé',center:[3.6000,28.3000],zoom:8},{name:'Ituri',center:[1.5592,30.2522],zoom:8},{name:'Kasaï',center:[-6.4270,20.7990],zoom:8},{name:'Kasaï-Central',center:[-5.8962,22.4166],zoom:8},{name:'Kasaï-Oriental',center:[-6.1500,23.6000],zoom:8},{name:'Kinshasa',center:[-4.3317,15.3136],zoom:11},{name:'Kongo Central',center:[-5.8386,13.4631],zoom:8},{name:'Kwango',center:[-6.2000,18.6000],zoom:8},{name:'Kwilu',center:[-4.9000,18.7000],zoom:8},{name:'Lomami',center:[-6.2800,24.6500],zoom:8},{name:'Lualaba',center:[-10.7148,25.4667],zoom:8},{name:'Mai-Ndombe',center:[-2.6500,18.4200],zoom:8},{name:'Maniema',center:[-3.0700,26.0400],zoom:8},{name:'Mongala',center:[2.1600,21.4900],zoom:8},{name:'Nord-Kivu',center:[-1.6792,29.2228],zoom:8},{name:'Nord-Ubangi',center:[3.8500,20.1000],zoom:8},{name:'Sankuru',center:[-3.0000,23.2000],zoom:8},{name:'Sud-Kivu',center:[-2.5083,28.8608],zoom:8},{name:'Sud-Ubangi',center:[3.1100,18.8300],zoom:8},{name:'Tanganyika',center:[-6.1000,29.5000],zoom:8},{name:'Tshopo',center:[0.5153,25.1910],zoom:8},{name:'Tshuapa',center:[-0.7000,21.1000],zoom:8}
 ] as const

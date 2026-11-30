@@ -642,7 +642,6 @@
 .historyItem hr { position: absolute; top: 32px; bottom: -2px; left: 14px; width: 1px; margin: 0; border: 0; background: #27aa79; }
 .detailFootnote { display: flex; align-items: center; gap: 10px; margin-top: 15px; padding: 11px 13px; border: 1px solid #dce7f7; border-radius: 6px; color: #33425e; background: #f7faff; font-size:11.43px; }
 .detailFootnote svg { color: #ff7a14; }
-.quoteDecisionPanel { margin-top: 15px; border: 1px solid #d8e0ea; border-radius: 8px; overflow: hidden; background: #fff; }
 .quoteReadOnlyNotice { display: flex; align-items: flex-start; gap: 12px; margin-top: 15px; padding: 18px; border: 1px solid #d9e6f6; border-radius: 8px; color: #315277; background: #f5f9ff; }
 .quoteReadOnlyNotice > svg { flex: 0 0 auto; color: #2a74be; }
 .quoteReadOnlyNotice h2 { margin: 0; color: #1d3e66; font-size: 16px; }
@@ -650,19 +649,6 @@
 .quoteDetailRail .quoteReadOnlyNotice { margin-top: 0; padding: 14px; }
 .quoteDetailRail .quoteReadOnlyNotice h2 { font-size: 14px; }
 .quoteDetailRail .quoteReadOnlyNotice p { font-size: 11px; }
-.quoteDecisionPanel > div:first-child { padding: 18px 18px 15px; }
-.quoteDecisionPanel h2 { margin: 0; color: #161d2c; font-size: 16px; }
-.quoteDecisionPanel > div:first-child p { margin: 4px 0 0; color: #42516a; font-size: 12.57px; }
-.quoteDecisionActions { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; padding: 0 18px 18px; }
-.quoteDecisionActions button { min-height: 64px; display: flex; align-items: flex-start; justify-content: center; gap: 9px; padding: 12px 10px; border: 1px solid #dce3ec; border-radius: 7px; color: #182235; background: #fff; text-align: left; cursor: pointer; transition: border-color .18s, background .18s, box-shadow .18s; }
-.quoteDecisionActions button:hover, .quoteDecisionActions button.selected { box-shadow: 0 0 0 2px rgba(22,37,58,.05); }
-.quoteDecisionActions button span { display: grid; gap: 5px; }
-.quoteDecisionActions button b { font-size: 13.71px; }
-.quoteDecisionActions button small { color: #48556c; font-size: 11.43px; }
-.quoteDecisionActions .accept { border-color: #aadfc1; color: #078243; }
-.quoteDecisionActions .accept:hover, .quoteDecisionActions .accept.selected { border-color: #0e9d52; background: #f4fcf7; }
-.quoteDecisionActions .refuse { border-color: #ffc3c4; color: #de151d; }
-.quoteDecisionActions .refuse:hover, .quoteDecisionActions .refuse.selected { border-color: #ef3b42; background: #fff7f7; }
 .acceptedQuoteFollowup { margin-top: 16px; padding: 18px; border: 1px solid #d8e0ea; border-radius: 8px; background: #fff; }
 .acceptedQuoteFollowup > header h2, .acceptedConfirmation h2 { margin: 0; color: #162034; font-size: 16px; }
 .acceptedQuoteFollowup > header p { margin: 5px 0 16px; color: #4c5b73; font-size: 12.57px; }
@@ -670,6 +656,7 @@
 .acceptedOperationalSummary article { display: flex; align-items: flex-start; gap: 11px; min-height: 82px; padding: 13px; border: 1px solid #dce4ee; border-radius: 8px; background: #fcfdff; }
 .acceptedOperationalSummary article > i { width: 34px; height: 34px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 50%; font-style: normal; }
 .acceptedOperationalSummary article > i.green { color: #07964b; background: #e5f8ec; }
+.acceptedOperationalSummary article > i.red { color: #b42318; background: #fcecea; }
 .acceptedOperationalSummary article > i.orange { color: #f47b09; background: #fff1e2; }
 .acceptedOperationalSummary article > i.blue { color: #2077dc; background: #eaf3ff; }
 .acceptedOperationalSummary article > i.purple { color: #7555d8; background: #f0ecff; }
@@ -683,11 +670,13 @@
 .acceptedConfirmation p { margin: 6px 0 14px; color: #3a5870; font-size: 12.57px; line-height: 1.45; }
 .acceptedConfirmation > div > div { display: flex; flex-wrap: wrap; gap: 10px; }
 .acceptedConfirmation .button { min-height: 40px; padding: 8px 16px; font-size: 12.57px; }
-.acceptedNote { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; padding: 13px 15px; border: 1px solid #cddffb; border-radius: 7px; color: #31507c; background: #f5f9ff; }
-.acceptedNote svg { flex: 0 0 auto; color: #4c7fce; }
-.acceptedNote span { display: grid; gap: 3px; }
-.acceptedNote b { color: #253a59; font-size: 12.57px; }
-.acceptedNote small { font-size: 11.43px; }
+.acceptedConfirmation.quoteDecisionPending { border-color: #f2d8be; background: #fff9f2; }
+.quoteDecisionPending > i { color: #9b4e08; background: #ffecd6; box-shadow: none; }
+.quoteDecisionPending h2 { color: #79400d; }
+.acceptedConfirmation.quoteDecisionRefused { border-color: #efc9c6; background: #fff7f6; }
+.quoteDecisionRefused > i { color: #b42318; background: #fcecea; box-shadow: none; }
+.quoteDecisionRefused h2 { color: #9a251a; }
+.acceptedConfirmation p:last-child { margin-bottom: 0; }
 .draftQuoteStatus > i { width:42px; height:42px; display:grid; place-items:center; flex-shrink:0; border-radius:50%; color:#d86b00; background:#fff1df; font-style:normal; }
 .draftQuoteStatus h2 { margin:0; color:#162034; font-size:16px; }
 .draftQuoteStatus { display: flex; align-items: flex-start; gap: 11px; padding: 15px; border: 1px solid #ffd7b4; border-radius: 8px; background: linear-gradient(125deg,#fff9f3,#fff); }
@@ -750,11 +739,6 @@
 .detailEquipmentRecap small { color: #68758d; font-size:10.29px; line-height: 1.25; }
 .quoteDetailRail { display: grid; align-content: start; gap: 16px; margin-top: 43px; }
 .quoteDetailRail .quoteProducts { display: none; }
-.quoteDetailRail .quoteDecisionPanel { margin-top: 0; }
-.quoteDetailRail .quoteDecisionActions { grid-template-columns: 1fr; gap: 8px; padding: 0 14px 14px; }
-.quoteDetailRail .quoteDecisionActions button { min-height: 54px; justify-content: flex-start; padding: 10px 12px; }
-.quoteDetailRail .quoteDecisionActions button b { font-size: 12.57px; }
-.quoteDetailRail .quoteDecisionActions button small { font-size: 10.29px; }
 .detailRailCard { padding: 16px; border: 1px solid #dce4ee; border-radius: 8px; background: #fff; }
 .detailRailCard h2 { margin-bottom: 14px; }
 .quoteProducts > div { min-height: 52px; display: flex; align-items: center; justify-content: space-between; color: #202b3f; font-size:12.57px; }
@@ -1221,8 +1205,6 @@ main .installationTabs { position: sticky; top: 69px; z-index: 3; display: flex;
   .quoteServiceRow .quoteItemQuantity { display: none; }
   .quoteServiceRow strong { display: none; }
   .quoteEditRail { grid-template-columns: 1fr; }
-  .quoteDecisionActions { grid-template-columns: 1fr; gap: 8px; }
-  .quoteDecisionActions button { min-height: 56px; }
   .acceptedOperationalSummary { grid-template-columns: 1fr; }
   .closedQuoteSummary { grid-template-columns: 1fr; }
   .acceptedConfirmation { padding: 16px; }
