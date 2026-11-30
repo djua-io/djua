@@ -1,15 +1,24 @@
 .installationInterventionsPage > .installationTabs { margin-bottom: 24px; }
 main .installationTabs { overflow-x: auto; }
 .installationTabs button { flex-shrink: 0; }
-.installationInterventionTableScroll { overflow-x: auto; }
-.installationInterventionTable { width: 100%; min-width: 560px; border-collapse: collapse; text-align: left; }
-.installationInterventionTable th { background: #f5f7fa; color: #52627c; font-size: 12px; }
-.installationInterventionTable th, .installationInterventionTable td { padding: 12px 14px; border-bottom: 1px solid #e8e8e8; }
-.installationInterventionTable a { display: inline-flex; align-items: center; gap: 8px; font-weight: 650; }
-.installationInterventionTable td small { display: block; margin-top: 4px; color: #64718a; }
-.installationInterventionStatus { display: inline-block; padding: 4px 9px; border-radius: 6px; background: #e5f8ed; color: #067344; font-size: 12px; font-weight: 650; }
+.installationInterventionsPage .installationInterventionTable { min-width: 680px; }
+.installationInterventionTable th:nth-child(1) { width: 29%; }
+.installationInterventionTable th:nth-child(2) { width: 11%; }
+.installationInterventionTable th:nth-child(3) { width: 23%; }
+.installationInterventionTable th:nth-child(4) { width: 19%; }
+.installationInterventionTable th:nth-child(5) { width: 13%; }
+.installationInterventionTable .opsRowAction { text-decoration: none; }
+.installationReportTitle.workspaceHeading { display: block; margin-bottom: 16px; }
+.installationReportTitle h1 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.installationReportMain .detailMetaCard { grid-template-columns: 1.35fr 1fr 1fr 1fr; overflow-wrap: anywhere; }
+.installationReportMain .detailMetaCard > div { padding: 8px 14px; }
+.installationReportMain .detailMetaCard i { flex-shrink: 0; }
+.installationReportMain .workflowOutcomeCard > header { position: static; justify-content: flex-start; padding: 14px 0 16px; border-bottom: 1px solid #e8e8e8; margin-bottom: 0; }
+.installationReportMain .workflowOutcomeCard b { overflow-wrap: anywhere; }
+.installationReportSections { display: grid; gap: 16px; margin-top: 16px; }
 .installationInterventionReport { display: grid; gap: 4px; margin: 0; }
 .installationInterventionReport dt { font-weight: 650; }
 .installationInterventionReport dd { margin: 0 0 12px; }
 .installationInterventionReport dd:last-child { margin-bottom: 0; }
 .installationInterventionReport dd, .installationInterventionText { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .installationReportMain .detailMetaCard { grid-template-columns: 1fr; } }

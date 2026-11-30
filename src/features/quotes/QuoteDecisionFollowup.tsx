@@ -21,18 +21,18 @@ export function QuoteDecisionFollowup({ quote, readOnly, onDecision }: {
     { icon: MapPin, label: 'Site d’installation', value: quote.city, detail: quote.address, tone: 'purple' },
   ]
 
-  return <section className="acceptedQuoteFollowup">
+  return <section className="workflowOutcomeCard">
     <header>
       <h2>{accepted ? 'Prêt pour l’installation' : 'Suivi du devis'}</h2>
       <p>{accepted ? 'Les informations essentielles pour organiser la mise en service.' : 'Récapitulatif de la proposition commerciale.'}</p>
     </header>
-    <div className="acceptedOperationalSummary">
+    <div className="workflowOutcomeFacts">
       {summary.map(({ icon: Icon, label, value, detail, tone }) => <article key={label}>
         <i className={tone}><Icon size={19} /></i>
         <span><small>{label}</small><b>{value}</b>{detail && <em>{detail}</em>}</span>
       </article>)}
     </div>
-    <section className={`acceptedConfirmation${pending ? ' quoteDecisionPending' : refused ? ' quoteDecisionRefused' : ''}`}>
+    <section className={`workflowOutcomeNotice${pending ? ' quoteDecisionPending' : refused ? ' quoteDecisionRefused' : ''}`}>
       <i>{accepted ? <Check size={25} /> : refused ? <X size={25} /> : <Clock size={23} />}</i>
       <div>
         <h2 aria-live="polite">{accepted ? 'Le devis a été accepté' : refused ? 'Le devis a été refusé' : 'En attente de la réponse du client'}</h2>
