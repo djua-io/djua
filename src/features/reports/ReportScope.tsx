@@ -24,7 +24,7 @@ export function ReportScope({ principal, organization, shops, value, onChange, d
   const [query, setQuery] = useState('')
   const network = principal.role === 'admin'
   const titles = { admin: 'Réseau de l’organisation', 'shop-admin': shops.length > 1 ? 'Mes shops · Équipe et activité' : 'Mon shop · Équipe et activité', sales: 'Mon portefeuille commercial', technician: 'Mes affectations terrain' }
-  const descriptions = { admin: 'Croisez les provinces, les villes et un ou plusieurs shops.', 'shop-admin': 'Activités et résultats des shops qui vous sont rattachés.', sales: 'Vos devis, vos dossiers et les installations de votre portefeuille.', technician: 'Vos dossiers et tickets affectés, ainsi que les installations liées.' }
+  const descriptions = { admin: 'Croisez les provinces, les villes et un ou plusieurs shops.', 'shop-admin': 'Activités et résultats des shops qui vous sont rattachés.', sales: 'Vos devis, vos ventes de kits, vos dossiers et les installations de votre portefeuille.', technician: 'Vos dossiers et tickets affectés, ainsi que les installations liées.' }
   const provinces = [...new Set(shops.map(shop => shop.province))].sort()
   const provinceShops = filterReportShops(shops, { ...emptyReportTerritory, province: value.province })
   const cities = [...new Set(provinceShops.map(shop => shop.city))].sort()

@@ -9,7 +9,7 @@ import { ArrowRight, ChevronDown, CircleHelp, FilePlus2, PanelLeftClose, PanelLe
 import { Drawer, PersonAvatar } from '../shared/ui'
 import chrisPortrait from '../assets/chris-demo-portrait.png'
 import { browserStorage } from '../shared/lib/browser-storage'
-import { names, signedInNavigation, type WorkspaceProfileId } from './navigation'
+import { names, signedInNavigationGroups, type WorkspaceProfileId } from './navigation'
 
 const preferenceKey = 'djua-sidebar-collapsed-v1'
 export function useSidebarState() {
@@ -39,8 +39,8 @@ export function WorkspaceSidebar({ user, role, collapsed, onCollapseChange }: { 
   const profileName = identityName(user)
   const profilePhoto = personal.photo || (user.id === 'org' ? chrisPortrait : undefined)
   const home = signedInHome(user.role)
-  const navigation = signedInNavigation(user.role)
-  const canStartQuote = role !== 'technician' && workspaceShops(user).length > 0
+  const navigation = signedInNavigationGroups(user.role)
+  const canStartQuote = user.role === 'sales' && workspaceShops(user).length > 0
   const [accountOpen, setAccountOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [menuPosition, setMenuPosition] = useState({ left: 12, top: 12 })
@@ -98,7 +98,17 @@ export function WorkspaceSidebar({ user, role, collapsed, onCollapseChange }: { 
     <aside className="workspaceSidebar" aria-label="Navigation de l’espace de travail">
       <div className="workspaceSidebarTop"><Link to={home} className="workspaceBrand" aria-label={brand + " · Accueil"} title={brand} onClick={afterNavigation}><i>{user.organizationId && settings.organization.logo ? <img src={settings.organization.logo} alt="" style={{width:25,height:25,objectFit:"contain"}} /> : brand.slice(0,1)}</i><span className="workspaceBrandText">{brand}</span></Link><button ref={toggle} className="workspaceSidebarToggle" type="button" aria-label={collapsed ? 'Développer la navigation' : 'Réduire la navigation'} title={collapsed ? 'Développer la navigation' : 'Réduire la navigation'} aria-expanded={!collapsed} aria-controls="workspace-navigation" onClick={() => onCollapseChange(!collapsed)}>{collapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}</button></div>
       {canStartQuote && <Link className="workspaceNewQuote" to="/dimensionnements/nouveau" aria-label="Nouveau devis" title="Nouveau devis" onClick={afterNavigation}><FilePlus2 size={18} /><span className="workspaceSidebarLabel">Nouveau devis</span></Link>}
-      <nav id="workspace-navigation" className="workspaceNav" aria-label="Navigation principale">{navigation.map(({ label, to }) => { const Icon = names[label]; return <NavLink to={to} key={to} aria-label={label} title={label} className={({ isActive }) => isActive ? 'active' : ''} onClick={afterNavigation}><Icon size={19} /><span className="workspaceSidebarLabel">{label}</span></NavLink> })}</nav>
+      <nav id="workspace-navigation" className="workspaceNav" aria-label="Navigation principale">
+        {navigation.map(({ label, links }) => <div key={label} role="group" aria-label={label} className="workspaceNavGroup">
+          <div className="workspaceNavGroupTitle" aria-hidden="true">{label}</div>
+          {links.map(({ label: name, to }) => {
+            const Icon = names[name]
+            return <NavLink to={to} key={to} aria-label={name} title={name} className={({ isActive }) => isActive ? 'active' : ''} onClick={afterNavigation}>
+              <Icon size={19} aria-hidden="true" /><span className="workspaceSidebarLabel">{name}</span>
+            </NavLink>
+          })}
+        </div>)}
+      </nav>
       <div className="workspaceSidebarFooter">
         <button ref={account} className="workspaceAccountButton" type="button" aria-label={"Compte de " + profileName} title={`Compte de ${profileName} · ${profileLabel}`} aria-haspopup="menu" aria-expanded={accountOpen} aria-controls={accountOpen ? 'workspace-account-menu' : undefined} onClick={() => setAccountOpen(previous => !previous)}><PersonAvatar name={profileName} src={profilePhoto} size={32} /><span className="workspaceSidebarLabel"><b>{profileName}</b><small>{profileLabel}</small></span><ChevronDown className="workspaceAccountChevron" size={16} /></button>
         <button className="workspaceHelpButton" type="button" aria-label="Besoin d’aide ?" title="Besoin d’aide ?" onClick={() => setHelpOpen(true)}><CircleHelp size={20} /><span className="workspaceSidebarLabel"><b>Besoin d’aide ?</b><small>Consultez les repères Djúa</small></span></button>

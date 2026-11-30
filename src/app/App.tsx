@@ -7,6 +7,7 @@ import { useWorkspaceProfile, WorkspaceShell } from './WorkspaceShell'
 import { AccessRoutes, connectWorkspaceWork, ShopManagementPage } from '../features/access'
 import { WorkspaceRoutes } from './WorkspaceRoutes'
 import { SettingsPage } from '../features/settings'
+import { KitCreatePage, KitsPage } from '../features/kits'
 
 connectWorkspaceWork({ read: readWorkspaceWork, assign: assignWorkspaceWork })
 
@@ -26,6 +27,8 @@ export function App() {
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <AccessRoutes><WorkspaceRoutes><Routes>
         <Route path="/shops/:shopId?" element={<WorkspaceShell><ShopManagementPage /></WorkspaceShell>} />
+        <Route path="/kits/nouveau" element={<WorkspaceShell><KitCreatePage /></WorkspaceShell>} />
+        <Route path="/kits/:kitId?" element={<WorkspaceShell><KitsPage /></WorkspaceShell>} />
         <Route path="*" element={<DjuaApp newSizingEntry={<SizingProjectTypePage />} buildingSizingEntry={<BuildingSizingPage />} customerDetailsEntry={<SizingCustomerDetailsPage />} commissioningEntry={<CommissioningRoute />} interventionsEntry={<InterventionsPage />} settingsEntry={<SettingsRoute />} />} />
       </Routes></WorkspaceRoutes></AccessRoutes>
     </BrowserRouter>

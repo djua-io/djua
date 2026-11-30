@@ -22,3 +22,14 @@ export function quoteBackNavigation(pathname:string):BackNavigation|undefined{
   if(/^\/devis\/[^/]+$/.test(pathname))return {to:'/devis',label:'Retour aux devis'}
   return undefined
 }
+
+export function kitBackNavigation(pathname: string, search: string): BackNavigation | undefined {
+  if (!/^\/kits\/[^/]+\/?$/.test(pathname)) return undefined
+  const current = new URLSearchParams(search)
+  const shop = current.get('shop')
+  const tab = current.get('tab')
+  const filters = new URLSearchParams(shop ? { shop } : {})
+  if (/^\/kits\/nouveau\/?$/.test(pathname) && (tab === 'stock' || tab === 'sales')) filters.set('tab', tab)
+  const query = filters.toString()
+  return { label: 'Retour aux kits', to: '/kits' + (query ? '?' + query : '') }
+}

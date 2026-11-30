@@ -5,7 +5,7 @@ import { createContext, useContext, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Search } from 'lucide-react'
 import { type WorkspaceProfileId } from './navigation'
-import { quoteBackNavigation, sizingBackNavigation } from './route-navigation'
+import { kitBackNavigation, quoteBackNavigation, sizingBackNavigation } from './route-navigation'
 import { WorkspaceSidebar, useSidebarState } from './WorkspaceSidebar'
 import './workspace-shell.css'
 
@@ -18,9 +18,10 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const { user } = useAccessSession()
   const role = !user || user.role === 'platform-admin' ? 'admin' : user.role
   const { collapsed, setCollapsed } = useSidebarState()
-  const back = pathname.startsWith('/dimensionnements/') ? sizingBackNavigation(pathname, search) : quoteBackNavigation(pathname)
   const installationDetail = /^\/installations\/[^/]+(?:\/(?:localisation|integrite))?$/.test(pathname)
   const productPage = /^\/produits\/[^/]+$/.test(pathname)
+  const back = pathname.startsWith('/dimensionnements/') ? sizingBackNavigation(pathname, search)
+    : kitBackNavigation(pathname, search) ?? quoteBackNavigation(pathname)
   const recommendation = pathname.endsWith('/recommandation') || pathname.endsWith('/paiement')
   if (!user) return null
   return <WorkspaceProfileContext.Provider value={role}><SettingsPreferencesProvider role={role}><div className="shell workspaceShell" data-sidebar={collapsed ? 'collapsed' : 'expanded'}>

@@ -10,8 +10,12 @@
 .workspaceNewQuote { display:flex; align-items:center; justify-content:center; gap:8px; min-height:42px; padding:10px; margin-bottom:18px; border-radius:8px; color:#fff; background:#ff5a00; text-decoration:none; font-size:14px; font-weight:650; flex-shrink:0; }
 .workspaceNewQuote:hover { background:#e95000; }
 .workspaceNewQuote svg { flex-shrink:0; }
-.workspaceShell .workspaceNav { display:flex; flex-direction:column; flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden; gap:5px; padding:0; margin:0 -2px; }
-.workspaceShell .workspaceNav a { display:flex; align-items:center; justify-content:flex-start; gap:12px; min-height:43px; height:auto; padding:10px 12px; color:#505b6b; border-radius:8px; font-size:15px; font-weight:500; text-decoration:none; flex-shrink:0; }
+.workspaceShell .workspaceNav { display:flex; flex-direction:column; flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden; gap:8px; padding:3px; margin:0 -5px; }
+.workspaceNavGroup { display:grid; gap:2px; flex-shrink:0; }
+.workspaceNavGroup + .workspaceNavGroup { border-top:1px solid #e8e8e8; padding-top:8px; }
+.workspaceNavGroupTitle { padding:1px 12px 4px; color:#59677c; font-size:12px; line-height:16px; font-weight:650; }
+.workspaceShell .workspaceNav a { display:flex; align-items:center; justify-content:flex-start; gap:12px; min-height:36px; height:auto; padding:7px 12px; color:#505b6b; border-radius:8px; font-size:15px; font-weight:500; text-decoration:none; }
+.workspaceShell .workspaceNav a:hover { background:#f5f6f8; }
 .workspaceShell .workspaceNav a>svg { flex-shrink:0; }
 .workspaceShell .workspaceNav a.active { background:#fff1e9; color:#ff5a00; font-weight:650; }
 .workspaceShell .workspaceNav a.active:before { display:none; }
@@ -26,7 +30,7 @@
 .workspaceSidebar button:focus-visible,.workspaceSidebar a:focus-visible,.workspaceAccountMenu button:focus-visible,.workspaceHelpContent a:focus-visible { outline:2px solid #ff5a00; outline-offset:2px; }
 .workspaceShell[data-sidebar=collapsed]>.workspaceSidebar { padding-inline:12px; }
 .workspaceShell[data-sidebar=collapsed] .workspaceSidebarTop { flex-direction:column; gap:14px; margin-bottom:18px; }
-.workspaceShell[data-sidebar=collapsed] .workspaceBrandText,.workspaceShell[data-sidebar=collapsed] .workspaceSidebarLabel,.workspaceShell[data-sidebar=collapsed] .workspaceAccountChevron { display:none; }
+.workspaceShell[data-sidebar=collapsed] .workspaceBrandText,.workspaceShell[data-sidebar=collapsed] .workspaceSidebarLabel,.workspaceShell[data-sidebar=collapsed] .workspaceAccountChevron,.workspaceShell[data-sidebar=collapsed] .workspaceNavGroupTitle { display:none; }
 .workspaceShell[data-sidebar=collapsed] .workspaceNav a { justify-content:center; min-height:44px; padding:10px 0; }
 .workspaceShell[data-sidebar=collapsed] .workspaceNewQuote { padding:10px 0; min-height:44px; }
 .workspaceShell[data-sidebar=collapsed] .workspaceAccountButton { display:flex; justify-content:center; min-height:44px; height:44px; padding:5px; border-radius:9px; }

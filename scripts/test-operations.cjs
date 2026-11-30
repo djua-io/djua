@@ -368,6 +368,22 @@ test('Technician reports exclude quotes and unrelated installations even in thei
   assert.ok(!reportAccess.reportPermissions({...principal,role:'technician'}).modules.includes('quotes'))
   assert.deepEqual(reportAccess.authorizeReportRows(accessRows,{...principal,role:'technician',technicianId:''}),[])
 })
+test('Kit reporting aggregates sales within the date, shop, and account scope', () => {
+  const sale = { module: 'kits', date: '2026-11-12', status: 'Solde à régler', kitSale: { quantity: 2, value: 150100, paid: 60025, balance: 90075, cancelled: false } }
+  const rows = accessRows.slice(0, 4).map(row => ({ ...row, ...sale }))
+  rows.push({ ...rows[0], id: 'CANCELLED', status: 'Annulée', kitSale: { ...sale.kitSale, cancelled: true } })
+  for (const [role, count] of [['admin', 3], ['shop-admin', 2], ['sales', 1], ['technician', 0]]) {
+    const actor = { ...principal, role }
+    assert.equal(reportAccess.reportPermissions(actor).modules.includes('kits'), role !== 'technician')
+    const scoped = reportAccess.authorizeReportRows(rows, actor)
+    const filtered = reports.filterReportRows(scoped, { ...reports.emptyReportFilters, start: sale.date, end: sale.date }, ['kits'])
+    const values = reports.calculateReportMetrics(filtered).filter(metric => metric.module === 'kits').map(metric => metric.value)
+    assert.deepEqual(values, [2 * count, 1501 * count, 600.25 * count, 900.75 * count])
+    assert.equal(reports.filterReportRows(scoped, { ...reports.emptyReportFilters, end: '2026-11-11' }, ['kits']).length, 0)
+    const limete = reportAccess.filterReportTerritory(filtered, { province: '', city: '', shopIds: ['LIMETE'] })
+    assert.equal(limete.length, role === 'admin' ? 1 : 0)
+  }
+})
 test('Reports include assigned work and linked installations only inside the member’s shops', () => {
   const dossier = { ...accessRows.find(row => row.id === 'C1'), technicianId: 'U1', installerId: 'T1', salesRepresentativeId: 'U2' }
   const installation = { ...accessRows.find(row => row.id === 'I1'), salesRepresentativeId: 'U2' }

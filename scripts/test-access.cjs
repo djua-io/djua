@@ -7,6 +7,9 @@ const repo = require('../src/features/access/access-repository.ts')
 const workspace = require('../src/features/access/workspace.ts')
 const workspaceRules = require('../src/domain/workspace-access.ts')
 const navigation = require('../src/app/navigation.ts')
+const kitRules = require('../src/domain/kits.ts')
+const { initialKits, tvKitId } = require('../src/features/kits/kit-fixtures.ts')
+const { formatShopHours, openingMinutes, readShopHours, shopHoursError } = require('../src/domain/shop-hours.ts')
 const { defaultSettingsSection, signedInHome } = require('../src/features/access/access-navigation.ts')
 const storage = () => { const values = new Map(); return { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, String(value)), removeItem: key => values.delete(key), values } }
 global.localStorage = storage()
@@ -155,15 +158,136 @@ async function main() {
   assert.equal(navigation.signedInCanAccessPath('platform-admin', '/devis'), false)
   assert.ok(navigation.signedInNavigation('admin').some(item => item.to === '/shops'))
   assert.equal(navigation.signedInCanAccessPath('admin', '/shops/demo-gombe'), true)
+  assert.equal(navigation.signedInCanAccessPath('admin', '/produits'), true)
   for (const role of ['platform-admin', 'shop-admin', 'sales', 'technician']) {
     assert.ok(!navigation.signedInNavigation(role).some(item => item.to === '/shops'))
+    assert.ok(!navigation.signedInNavigation(role).some(item => item.to === '/produits'))
     assert.equal(navigation.signedInCanAccessPath(role, '/shops'), false)
     assert.equal(navigation.signedInCanAccessPath(role, '/shops/demo-gombe'), false)
+    assert.equal(navigation.signedInCanAccessPath(role, '/produits/nouveau'), false)
+  }
+  for (const role of rules.identityRoles) {
+    const flat = navigation.signedInNavigation(role).map(item => item.to).sort()
+    const groups = navigation.signedInNavigationGroups(role)
+    assert.ok(groups.every(group => group.links.length > 0))
+    assert.deepEqual(groups.flatMap(group => group.links.map(item => item.to)).sort(), flat)
   }
   assert.equal(navigation.signedInCanAccessPath('shop-admin', '/installations/INS-00482/integrite'), true)
   assert.equal(workspaceRules.canViewOwnedRecord(repo.currentUser(), 'demo-gombe', 'sales'), true)
   assert.equal(workspaceRules.canViewOwnedRecord(repo.currentUser(), 'demo-gombe', 'shop'), false)
   assert.equal(workspaceRules.canViewOwnedRecord(repo.currentUser(), 'demo-limete', 'sales'), false)
+ })
+ await test('Shop hours preserve the legacy format and round-trip split and overnight shifts', () => {
+  const existing = 'Lun – Sam, 08:00 – 18:00'
+  assert.equal(formatShopHours(readShopHours(existing)), existing)
+  assert.equal(readShopHours('Sur rendez-vous'), null)
+  const groups = readShopHours('Lun – Ven, 8h – 12:00 / 13:00 – 18:00; Sam, 22:00 – 02:00')
+  assert.equal(openingMinutes(groups[0].slots), 540)
+  assert.equal(openingMinutes(groups[1].slots), 240)
+  assert.deepEqual(readShopHours(formatShopHours(groups)), groups)
+  assert.match(shopHoursError([{ days: [0], slots: [{ from: '08:00', to: '08:00' }] }]), /heures valides/)
+  assert.equal(readShopHours('Dim, 22:00 – 02:00; Lun, 01:00 – 08:00'), null)
+ })
+ await test('Kit sales keep shop stock, payment balances and returns consistent', () => {
+  const { applyKitCommand, kitStock, kitSaleBalance, kitSalePaid, kitsForScope } = kitRules
+  const at = '2026-11-28T08:00:00.000Z'
+  const shopId = 'demo-gombe', otherShop = 'demo-limete', kitId = tvKitId
+  const scope = { role: 'admin', actorId: 'admin', actorName: 'Administrateur', shopIds: [shopId, otherShop], activeShopIds: [shopId, otherShop] }
+  const sales = { ...scope, role: 'sales', actorId: 'sales', shopIds: [shopId], activeShopIds: [shopId] }
+  const payment = { amount: 30500, method: 'Mobile Money', reference: 'TEST' }
+  const paymentPlan = { firstPayment: 30500, months: 18 }
+  const command = { kind: 'sale', shopId, kitId, unitPrice: 75500, quantity: 1, customer: 'Client test', phone: '', payment, paymentPlan }
+  const stock = (state, shop = shopId) => kitStock(state.movements, kitId, shop)
+  let state = initialKits(true)
+  assert.deepEqual(initialKits(false).kits, [])
+  assert.throws(() => applyKitCommand(state, sales, { ...command, shopId: otherShop }, 'outside', at), /périmètre/)
+  assert.throws(() => applyKitCommand(state, sales, { ...command, quantity: 7, payment: { ...payment, amount: 30500 * 7 } }, 'over-stock', at), /stock disponible/)
+  assert.throws(() => applyKitCommand(state, sales, { ...command, unitPrice: 75400 }, 'old-price', at), /prix a changé/)
+  state = applyKitCommand(state, sales, command, 'sale-1', at)
+  assert.equal(stock(state), 5)
+  assert.equal(kitSaleBalance(state.sales[0]), 45000)
+  assert.deepEqual(state.sales[0].paymentPlan, paymentPlan)
+  assert.equal(applyKitCommand(state, sales, command, 'sale-1', at), state)
+  assert.deepEqual(kitsForScope(state, { ...sales, actorId: 'other-seller' }).sales, [])
+  assert.deepEqual(kitsForScope(state, sales).movements, [])
+  assert.throws(() => applyKitCommand(state, sales, { kind: 'payment', saleId: 'sale-1', payment: { ...payment, amount: 45001 } }, 'too-much', at), /ne pas dépasser/)
+  state = applyKitCommand(state, sales, { kind: 'payment', saleId: 'sale-1', payment: { ...payment, amount: 45000 } }, 'paid', at)
+  assert.equal(kitSaleBalance(state.sales[0]), 0)
+  assert.equal(kitSalePaid(state.sales[0]), 75500)
+  const cancel = { kind: 'cancel', saleId: 'sale-1', reason: 'Retour client' }
+  assert.throws(() => applyKitCommand(state, sales, cancel, 'unauthorized', at), /administrateur/)
+  state = applyKitCommand(state, scope, cancel, 'return', at)
+  assert.deepEqual([stock(state), stock(state, otherShop)], [6, 2])
+  assert.throws(() => applyKitCommand(state, scope, cancel, 'duplicate-return', at), /déjà annulée/)
+ })
+ await test('Kit schedules total the exact price and sales honor the configured terms', () => {
+  const { applyKitCommand, kitInstallments, kitSaleBalance, kitTariffTotal } = kitRules
+  const at = '2026-11-28T08:00:00.000Z', shopId = 'demo-gombe'
+  const scope = { role: 'admin', actorId: 'admin', actorName: 'Administrateur', shopIds: [shopId], activeShopIds: [shopId] }
+  const before = initialKits(true)
+  const kit = before.kits.find(item => item.id === tvKitId)
+  const plan = { firstPayment: 10000, months: 3 }
+  const schedule = kitInstallments(25003, plan, 2)
+  assert.deepEqual(schedule, { firstPayment: 20000, months: 3, monthly: 10002, lastPayment: 10002 })
+  const uneven = kitInstallments(25004, plan)
+  assert.equal(uneven.firstPayment + uneven.monthly * (uneven.months - 1) + uneven.lastPayment, 25004)
+  assert.equal(uneven.lastPayment, 5002)
+  assert.equal(kitInstallments(25004, { firstPayment: 25004, months: 3 }), undefined)
+  const tariff = { firstPayment: 30500, months: 18 }
+  const total = kitTariffTotal(tariff, 2501)
+  assert.equal(total, 75518)
+  assert.deepEqual(kitInstallments(total, tariff), { ...tariff, monthly: 2501, lastPayment: 2501 })
+  assert.equal(kitTariffTotal(tariff, 0), undefined)
+  assert.equal(kitTariffTotal(tariff, Number.MAX_SAFE_INTEGER), undefined)
+  assert.throws(() => applyKitCommand(before, scope, {
+    kind: 'offer', kit: { ...kit, paymentPlan: { firstPayment: 75500, months: 3 } }, expected: kit,
+  }, 'invalid-plan', at), /premier versement inférieur/)
+  const payment = { amount: 30500, method: 'Mobile Money', reference: '' }
+  const sale = { kind: 'sale', shopId, kitId: tvKitId, unitPrice: 75500, quantity: 1, customer: 'Client test', phone: '', payment }
+  assert.throws(() => applyKitCommand(before, scope, sale, 'underpayment', at), /échéancier prévu/)
+  assert.throws(() => applyKitCommand(before, scope, { ...sale, paymentPlan: { ...kit.paymentPlan, months: 12 } }, 'stale', at), /ont changé/)
+  assert.throws(() => applyKitCommand(before, scope, { ...sale, paymentPlan: kit.paymentPlan, payment: { ...payment, amount: 100 } }, 'deposit', at), /montant prévu/)
+  const zeroDeposit = { firstPayment: 0, months: 18 }
+  const updated = applyKitCommand(before, scope, { kind: 'offer', kit: { ...kit, paymentPlan: zeroDeposit }, expected: kit }, 'new-plan', at)
+  const after = applyKitCommand(updated, scope, { ...sale, paymentPlan: zeroDeposit, payment: { ...payment, amount: 0 } }, 'sale', at)
+  assert.deepEqual(after.sales[0].payments, [])
+  assert.equal(kitSaleBalance(after.sales[0]), 75500)
+  const restored = applyKitCommand(after, scope, { kind: 'offer', kit, expected: updated.kits.find(item => item.id === tvKitId) }, 'restore-plan', at)
+  assert.deepEqual(restored.sales[0].paymentPlan, zeroDeposit)
+ })
+ await test('Kit stock transfers and counted corrections respect roles, shop scope, and current balances', () => {
+  const { applyKitCommand, kitStock } = kitRules
+  const at = '2026-11-28T08:00:00.000Z', kitId = tvKitId, shopId = 'demo-gombe', destinationId = 'demo-limete'
+  const scope = { role: 'admin', actorId: 'admin', actorName: 'Administrateur', shopIds: [shopId, destinationId], activeShopIds: [shopId, destinationId] }
+  const before = initialKits(true)
+  const transfer = { kind: 'stock', mode: 'transfer', kitId, shopId, destinationId, quantity: 2, note: '', expectedStock: 6 }
+  assert.throws(() => applyKitCommand(before, { ...scope, role: 'sales' }, transfer, 'not-manager', at), /gérer le stock/)
+  assert.throws(() => applyKitCommand(before, { ...scope, role: 'shop-admin', activeShopIds: [shopId] }, transfer, 'outside', at), /autre shop/)
+  const after = applyKitCommand(before, scope, transfer, 'transfer', at)
+  assert.deepEqual([kitStock(before.movements, kitId, shopId), kitStock(after.movements, kitId, shopId), kitStock(after.movements, kitId, destinationId)], [6, 4, 4])
+  assert.throws(() => applyKitCommand(after, scope, { ...transfer, mode: 'correction', note: 'Comptage' }, 'stale-count', at), /stock a changé/)
+  const corrected = applyKitCommand(after, scope, { ...transfer, mode: 'correction', expectedStock: 4, quantity: 0, note: 'Comptage' }, 'count', at)
+  assert.equal(kitStock(corrected.movements, kitId, shopId), 0)
+  assert.equal(navigation.signedInCanAccessPath('technician', '/kits'), false)
+  assert.equal(navigation.signedInCanAccessPath('sales', '/kits'), true)
+  assert.equal(navigation.signedInCanAccessPath('sales', '/kits/orange-tv-24'), true)
+  assert.equal(navigation.signedInCanAccessPath('technician', '/kits/orange-tv-24'), false)
+  assert.equal(navigation.signedInCanAccessPath('admin', '/kits/nouveau'), true)
+  assert.equal(navigation.signedInCanAccessPath('shop-admin', '/kits/nouveau'), false)
+  assert.equal(navigation.signedInCanAccessPath('sales', '/kits/nouveau'), false)
+ })
+ await test('Kit composition keeps catalogue references and rejects invalid quantities', () => {
+  const { applyKitCommand, kitComponentFromText } = kitRules
+  const at = '2026-11-28T08:00:00.000Z'
+  const scope = { role: 'admin', actorId: 'admin', actorName: 'Administrateur', shopIds: [], activeShopIds: [] }
+  assert.deepEqual(kitComponentFromText('5 lampes avec interrupteurs'), { name: 'lampes avec interrupteurs', quantity: 5 })
+  assert.deepEqual(kitComponentFromText('24 W lampe'), { name: '24 W lampe', quantity: 1 })
+  const contents = [{ name: 'Panneau solaire 600 W', catalogueProductName: 'Panneau solaire 600 W', quantity: 2 }]
+  const kit = { id: 'test-kit', sku: 'test-kit', name: 'Kit test', unitPrice: 65000, lowStock: 1, active: true, contents }
+  const state = initialKits(false)
+  const created = applyKitCommand(state, scope, { kind: 'offer', kit }, 'offer', at)
+  assert.deepEqual(created.kits[0].contents, contents)
+  assert.throws(() => applyKitCommand(state, scope, { kind: 'offer', kit: { ...kit, contents: [{ ...contents[0], quantity: 1.5 }] } }, 'invalid', at), /quantité entière/)
  })
  await test('Business storage isolates organizations, and sizing drafts follow the signed-in account and shop', async () => {
   repo.enterDemo('org')

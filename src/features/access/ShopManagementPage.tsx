@@ -1,20 +1,35 @@
 import { useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, CircleCheck, Pencil, Plus, Search, Store, UsersRound } from 'lucide-react'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, ArrowRight, CircleCheck, MapPin, Pencil, Plus, Search, Store, UsersRound } from 'lucide-react'
 import { identityName, visibleShops, visibleUsers, type AccessDirectory, type IdentityShop, type IdentityUser } from '../../domain/identity-access'
 import { operationalLocationOptions, shopsMatchingOperationalFilters } from '../../domain/operational-filters'
-import { activatableRow, Button, DataTable, DetailCard, DetailLayout, FilterTabs, Input, KpiCard, KpiGrid, Select, TableEmptyState } from '../../shared/ui'
+import { calculateReportMetrics, reportModuleLabels, reportOverviewMetricIds, type OperationalReportModule } from '../../domain/reports'
+import { activatableRow, Button, DataTable, DetailCard, FilterTabs, Input, KpiCard, KpiGrid, Select, TableEmptyState } from '../../shared/ui'
+import { ReportActivityKpis, ReportMetricCards } from '../reports'
+import { readReportRows } from '../reports/data'
 import { ShopEditor } from './AccessForms'
 import { useAccessSession } from './AccessSession'
 import { AccessSettingsPanel } from './AccessSettingsPanel'
+import { ShopActivityTable } from './ShopActivityTable'
+import { ShopAbout } from './ShopAbout'
 import './shop-management.css'
 
 const shopPath = (id: string) => `/shops/${encodeURIComponent(id)}`
 const searchKey = (value: string) => value.trim().normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('fr')
 const byName = new Intl.Collator('fr', { sensitivity: 'base', numeric: true })
+const activityModules: OperationalReportModule[] = ['quotes', 'commissioning', 'installations', 'interventions']
+const shopTabs = [
+  { value: 'about' as const, label: 'À propos' },
+  ...activityModules.map(value => ({ value, label: reportModuleLabels[value] })),
+  { value: 'agents' as const, label: 'Agents' },
+]
 
 function ShopState({ active }: { active: boolean }) {
   return <span className={`accessTag ${active ? 'active' : 'suspended'}`}>{active ? 'Actif' : 'Inactif'}</span>
+}
+
+function shopAdministratorNames(members: IdentityUser[]) {
+  return members.filter(member => member.role === 'shop-admin' && member.status !== 'suspended').map(identityName)
 }
 
 function ShopDirectory({ shops, members }: { shops: IdentityShop[]; members: IdentityUser[] }) {
@@ -49,10 +64,11 @@ function ShopDirectory({ shops, members }: { shops: IdentityShop[]; members: Ide
       <div><h1>Shops</h1><p>Gérez les points de vente et les équipes de votre organisation.</p></div>
       <div className="workspaceActions"><Button onClick={() => setCreating(true)}><Plus size={18} />Ajouter un shop</Button></div>
     </header>
-    <KpiGrid columns={3} label="Réseau de shops">
+    <KpiGrid label="Réseau de shops">
       <KpiCard icon={Store} label="Shops" value={shops.length} description="Points de vente de l’organisation" tone="orange" />
       <KpiCard icon={CircleCheck} label="Shops actifs" value={shops.filter(shop => shop.active).length} description="Points de vente en activité" tone="green" />
       <KpiCard icon={UsersRound} label="Agents" value={memberCount} description="Membres rattachés à un shop" tone="blue" />
+      <KpiCard icon={MapPin} label="Villes couvertes" value={operationalLocationOptions(directory, 'city').length} description="Villes avec au moins un shop" tone="purple" />
     </KpiGrid>
     <DetailCard title="Annuaire des shops">
       <div className="shopDirectoryFilters">
@@ -72,7 +88,7 @@ function ShopDirectory({ shops, members }: { shops: IdentityShop[]; members: Ide
           <td><b>{shop.name}</b>{shop.code && <small>{shop.code}</small>}</td>
           <td>{shop.province || 'Non renseignée'}</td>
           <td>{shop.city}{shop.commune && <small>{shop.commune}</small>}</td>
-          <td>{shop.agents.filter(agent => agent.role === 'shop-admin' && agent.status !== 'suspended').map(identityName).join(', ') || '—'}</td>
+          <td>{shopAdministratorNames(shop.agents).join(', ') || '—'}</td>
           <td>{shop.agents.length}</td>
           <td><ShopState active={shop.active} /></td>
           <td><Link className="button secondary shopDirectoryLink" to={shopPath(shop.id)} aria-label={`Voir la fiche de ${shop.name}`}>Voir la fiche<ArrowRight size={15} /></Link></td>
@@ -90,20 +106,12 @@ function ShopDetails({ shop, user, data }: { shop: IdentityShop; user: IdentityU
   const [editing, setEditing] = useState(false)
   const [saved, setSaved] = useState(false)
   const { state } = useLocation()
+  const [params, setParams] = useSearchParams()
+  const tab = shopTabs.find(item => item.value === params.get('tab'))?.value ?? shopTabs[0].value
+  const rows = readReportRows().filter(row => row.shopId === shop.id)
+  const activityRows = rows.filter(row => row.module === tab)
+  const overview = calculateReportMetrics(rows).filter(metric => reportOverviewMetricIds.includes(metric.id))
   const location = [shop.commune, shop.city, shop.province].filter(Boolean)
-  const telephone = shop.phone?.replace(/[^+0-9]/g, '')
-  const details = <DetailCard title="Informations du shop">
-    <dl className="shopContactFacts">
-      <dt>Code</dt><dd>{shop.code || 'Non renseigné'}</dd>
-      <dt>Province</dt><dd>{shop.province || 'Non renseignée'}</dd>
-      <dt>Ville</dt><dd>{shop.city || 'Non renseignée'}</dd>
-      <dt>Commune</dt><dd>{shop.commune || 'Non renseignée'}</dd>
-      <dt>Adresse</dt><dd>{shop.address || 'Non renseignée'}</dd>
-      <dt>Téléphone</dt><dd>{telephone ? <a href={`tel:${telephone}`}>{shop.phone}</a> : 'Non renseigné'}</dd>
-      <dt>E-mail</dt><dd>{shop.email ? <a href={`mailto:${shop.email}`}>{shop.email}</a> : 'Non renseigné'}</dd>
-      <dt>Horaires</dt><dd>{shop.hours || 'Non renseignés'}</dd>
-    </dl>
-  </DetailCard>
 
   return <section className="workspacePage shopManagementPage">
     <Link className="shopBackLink" to="/shops"><ArrowLeft size={16} />Retour aux shops</Link>
@@ -111,10 +119,19 @@ function ShopDetails({ shop, user, data }: { shop: IdentityShop; user: IdentityU
       <div><div className="shopDetailTitle"><h1>{shop.name}</h1><ShopState active={shop.active} /></div>{location.length > 0 && <p>{[...new Set(location)].join(' · ')}</p>}</div>
       <div className="workspaceActions"><Button secondary onClick={() => setEditing(true)}><Pencil size={16} />Modifier le shop</Button></div>
     </header>
+    <ReportMetricCards metrics={overview} label="Activité du shop" />
+    <FilterTabs label="Rubriques du shop" options={shopTabs} value={tab} onChange={value => {
+      const next = new URLSearchParams(params)
+      next.set('tab', value)
+      setParams(next)
+    }} />
     {(saved || state?.created) && <p role="status" className="accessSuccess"><CircleCheck size={17} />{saved ? 'Shop mis à jour.' : 'Shop créé.'}</p>}
-    <DetailLayout sidebar={details} sidebarLabel="Coordonnées du shop">
-      <AccessSettingsPanel user={user} data={data} section="access" shopId={shop.id} />
-    </DetailLayout>
+    {tab === 'about' ? <ShopAbout shop={shop} administrators={shopAdministratorNames(visibleUsers(user, data).filter(member => member.shopIds.includes(shop.id)))} />
+      : tab === 'agents' ? <AccessSettingsPanel user={user} data={data} section="access" shopId={shop.id} />
+      : <>
+        <ReportActivityKpis module={tab} rows={activityRows} />
+        <ShopActivityTable module={tab} rows={activityRows} />
+      </>}
     {editing && <ShopEditor shop={shop} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); setSaved(true) }} />}
   </section>
 }

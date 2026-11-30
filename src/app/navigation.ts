@@ -1,7 +1,8 @@
 import * as I from 'lucide-react'
 import type { IdentityRole } from '../domain/identity-access'
+import { canOpenKits } from '../domain/kits'
 
-export const names = { 'Tableau de bord': I.LayoutDashboard, Clients: I.UsersRound, Devis: I.Calculator, 'Mise en service': I.ClipboardCheck, 'Parc solaire': I.SolarPanel, Interventions: I.Wrench, Catalogue: I.Lightbulb, Rapports: I.Image, Shops: I.Store, Paramètres: I.Settings }
+export const names = { 'Tableau de bord': I.LayoutDashboard, Clients: I.UsersRound, Devis: I.Calculator, 'Mise en service': I.ClipboardCheck, 'Parc solaire': I.SolarPanel, Interventions: I.Wrench, Catalogue: I.Lightbulb, Kits: I.Package, Rapports: I.Image, Shops: I.Store, Paramètres: I.Settings }
 export const workspaceProfiles = [
   { id: 'admin', label: 'Administrateur', description: 'Accès complet à l’organisation', icon: I.ShieldCheck },
   { id: 'shop-admin', label: 'Responsable de shop', description: 'Gestion du shop et de son équipe', icon: I.Store },
@@ -15,10 +16,11 @@ const operationsNavigation: WorkspaceNavigationItem[] = [
   { label: 'Parc solaire', to: '/installations' },
   { label: 'Interventions', to: '/interventions' },
 ]
+const kitsNavigation: WorkspaceNavigationItem = { label: 'Kits', to: '/kits' }
 export const workspaceNavigation: Record<WorkspaceProfileId, WorkspaceNavigationItem[]> = {
-  admin: [{ label: 'Rapports', to: '/rapports' }, { label: 'Devis', to: '/devis' }, ...operationsNavigation, { label: 'Catalogue', to: '/produits' }, { label: 'Shops', to: '/shops' }, { label: 'Paramètres', to: '/parametres' }],
-  'shop-admin': [{ label: 'Tableau de bord', to: '/dashboard' }, { label: 'Devis', to: '/devis' }, ...operationsNavigation, { label: 'Catalogue', to: '/produits' }, { label: 'Rapports', to: '/rapports' }, { label: 'Paramètres', to: '/parametres' }],
-  sales: [{ label: 'Tableau de bord', to: '/dashboard' }, { label: 'Devis', to: '/devis' }, ...operationsNavigation, { label: 'Rapports', to: '/rapports' }],
+  admin: [{ label: 'Rapports', to: '/rapports' }, { label: 'Devis', to: '/devis' }, ...operationsNavigation, { label: 'Catalogue', to: '/produits' }, kitsNavigation, { label: 'Shops', to: '/shops' }, { label: 'Paramètres', to: '/parametres' }],
+  'shop-admin': [{ label: 'Tableau de bord', to: '/dashboard' }, { label: 'Devis', to: '/devis' }, kitsNavigation, ...operationsNavigation, { label: 'Rapports', to: '/rapports' }, { label: 'Paramètres', to: '/parametres' }],
+  sales: [{ label: 'Tableau de bord', to: '/dashboard' }, { label: 'Devis', to: '/devis' }, kitsNavigation, ...operationsNavigation, { label: 'Rapports', to: '/rapports' }],
   technician: [{ label: 'Tableau de bord', to: '/dashboard' }, ...operationsNavigation, { label: 'Rapports', to: '/rapports' }],
 }
 export const canCreateQuotes = (profileId: WorkspaceProfileId) => profileId === 'sales' || profileId === 'shop-admin'
@@ -26,7 +28,9 @@ export function profileCanAccessPath(profileId: WorkspaceProfileId, pathname: st
   if (profileId === 'admin' && (pathname === '/' || pathname === '/dashboard' || pathname.startsWith('/dashboard/'))) return false
   if (pathname === '/shops' || pathname.startsWith('/shops/')) return profileId === 'admin'
   if (profileId === 'technician' && ((pathname === '/dimensionnements' || pathname.startsWith('/dimensionnements/')) || /^\/devis\/[^/]+\/(?:edit|preview|share)$/.test(pathname))) return false
-  if ((profileId === 'sales' || profileId === 'technician') && (pathname.startsWith('/produits'))) return false
+  if (pathname === '/produits' || pathname.startsWith('/produits/')) return profileId === 'admin'
+  if (pathname === '/kits/nouveau') return profileId === 'admin'
+  if (pathname === '/kits' || pathname.startsWith('/kits/')) return /^\/kits(?:\/[^/]+)?$/.test(pathname) && canOpenKits(profileId)
   return true
 }
 
@@ -36,6 +40,21 @@ export function signedInNavigation(role: IdentityRole): WorkspaceNavigationItem[
   if (role === 'admin' || role === 'shop-admin') return workspaceNavigation[role]
   if (role === 'technician') return [workspaceNavigation.technician[0], { label: 'Devis', to: '/devis' }, ...workspaceNavigation.technician.slice(1), settingsNavigation]
   return [...workspaceNavigation[role], settingsNavigation]
+}
+
+const navigationGroups: { label: string; items: WorkspaceNavigationItem['label'][] }[] = [
+  { label: 'Pilotage', items: ['Tableau de bord', 'Rapports'] },
+  { label: 'Ventes', items: ['Clients', 'Devis', 'Catalogue', 'Kits'] },
+  { label: 'Opérations terrain', items: ['Mise en service', 'Parc solaire', 'Interventions'] },
+  { label: 'Administration', items: ['Shops', 'Paramètres'] },
+]
+
+export function signedInNavigationGroups(role: IdentityRole) {
+  const navigation = signedInNavigation(role)
+  return navigationGroups.map(({ label, items }) => ({
+    label,
+    links: navigation.filter(item => items.includes(item.label)),
+  })).filter(group => group.links.length > 0)
 }
 
 export function signedInCanAccessPath(role: IdentityRole, pathname: string) {

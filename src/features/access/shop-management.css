@@ -1,5 +1,5 @@
 .shopManagementPage { display: grid; gap: 18px; min-width: 0; }
-.shopManagementPage > .kpiSection { margin: 0; }
+.shopManagementPage > .kpiSection, .shopManagementPage .accessSettingsPanel > .kpiSection { margin: 0; }
 .shopManagementPage > .workspacePageHeader { flex-wrap: wrap; }
 .shopDirectoryFilters {
   display: grid;
@@ -26,21 +26,36 @@
 .shopDirectorySearch:focus-within { outline: 2px solid #ff5a00; outline-offset: 2px; }
 .shopDirectorySearch input:focus { outline: none; }
 .shopDirectoryTable { min-width: 630px; }
+.shopActivityTable { min-width: 480px; }
+.shopActivityLink { display: inline-flex; align-items: center; gap: 6px; color: #344563; text-decoration: none; }
+.shopActivityLink:hover, .shopActivityLink:focus-visible { color: #b84600; text-decoration: underline; }
+.shopActivityLink svg { flex-shrink: 0; }
 .shopDirectoryTable .shopDirectoryLink { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
 .shopBackLink { justify-self: start; display: inline-flex; align-items: center; gap: 8px; color: #344563; text-decoration: none; font-size: 13px; }
 .shopBackLink:hover { color: #c64a00; }
 .shopDetailTitle { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.shopContactFacts { display: grid; grid-template-columns: minmax(70px, .8fr) minmax(0, 1.4fr); gap: 12px; margin: 0; font-size: 13px; }
-.shopContactFacts dt { color: #536784; }
-.shopContactFacts dd { margin: 0; overflow-wrap: anywhere; }
-.shopContactFacts a { color: #315577; text-underline-offset: 2px; }
+.shopAboutGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.shopAboutTile { display: flex; align-items: flex-start; gap: 12px; padding: 16px; border: 1px solid #dce4ee; border-radius: 8px; background: #fcfdff; }
+.shopAboutTile > div { flex: 1; min-width: 0; }
+.shopAboutIcon { display: grid; place-items: center; flex: 0 0 34px; height: 34px; border-radius: 50%; }
+.shopAboutIcon--orange { color: #b84600; background: #fff1e2; }
+.shopAboutIcon--purple { color: #7555d8; background: #f0ecff; }
+.shopAboutIcon--blue { color: #1768c2; background: #eaf3ff; }
+.shopAboutIcon--green { color: #087b3f; background: #e5f8ec; }
+.shopAboutTile h3 { margin: 0 0 8px; color: #172237; font-size: 14px; }
+.shopAboutTile p { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+.shopAboutTile dl { display: grid; grid-template-columns: minmax(66px, auto) minmax(0, 1fr); gap: 8px 16px; margin: 0; font-size: 13px; }
+.shopAboutTile dt { color: #536784; }
+.shopAboutTile dd { margin: 0; overflow-wrap: anywhere; }
+.shopAboutTile a { color: #315577; text-underline-offset: 2px; }
+.shopAboutTile a:hover { color: #b84600; }
 
-@container (min-width: 680px) {
-  .shopManagementPage .kpiGrid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
 @media (max-width: 1000px) {
   .shopDirectoryFilters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 480px) {
   .shopDirectoryFilters { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .shopAboutGrid { grid-template-columns: minmax(0, 1fr); }
 }

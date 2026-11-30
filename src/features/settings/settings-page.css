@@ -36,6 +36,20 @@
 .configurationPage input:focus-visible,.configurationPage textarea:focus-visible,.configurationPage select:focus-visible,.configurationPage button:focus-visible,.configurationPage a:focus-visible { outline:2px solid #ff5a00; outline-offset:3px; }
 .configurationPage small { font-size:13px; font-weight:400; color:#657695; line-height:1.5; }
 .configurationFull { grid-column:1/-1; }
+.shopHoursSettings { display:grid; gap:16px; }
+.configurationPage .shopHoursGroup { position:relative; display:grid; gap:12px; padding:14px; border:1px solid #e8e8e8; border-radius:8px; }
+.shopHoursGroup legend { padding:0 6px; color:#243650; font-size:14px; font-weight:650; }
+.shopHoursDays { display:flex; flex-wrap:wrap; gap:6px; padding-right:34px; }
+.shopHoursDay { min-width:39px; min-height:34px; padding:4px 7px; border:1px solid #dce2e9; border-radius:7px; background:#fff; color:#526681; font:inherit; font-size:13px; }
+.shopHoursDay[aria-pressed=true] { border-color:#ffc9a8; background:#fff1e7; color:#a13e00; font-weight:650; }
+.shopHoursDay:hover:enabled { border-color:#ff5a00; }
+.shopHoursDay:disabled { opacity:.48; cursor:default; }
+.shopHoursAdd,.shopHoursDelete { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:33px; border:0; border-radius:6px; background:transparent; color:#ad4500; font:inherit; font-size:14px; font-weight:650; }
+.shopHoursAdd { justify-self:start; padding:4px 6px; }
+.shopHoursDelete { position:absolute; top:9px; right:12px; width:34px; color:#59677c; }
+.shopHoursAdd:hover,.shopHoursDelete:hover { background:#fff1e7; color:#ad4500; }
+.configurationPage .shopHoursPrevious { margin:0; color:#526681; overflow-wrap:anywhere; }
+.shopHoursPrevious strong { display:block; color:#243650; }
 .configurationPage .configurationCheck { flex-direction:row; align-items:flex-start; gap:12px; margin:0 0 20px; cursor:pointer; }
 .configurationCheck input { flex:0 0 19px; width:19px; height:19px; margin:3px 0 0; accent-color:#ff5a00; }
 .configurationCheck>span,.configurationCheck b { color:#243650; }

@@ -1,4 +1,5 @@
 import { calculateReportMetrics, type ReportModule, type ReportRow } from './reports'
+import { canOpenKits } from './kits'
 
 export type ReportRole = 'admin' | 'shop-admin' | 'sales' | 'technician'
 export type ReportPrincipal = { role: ReportRole; organizationId: string; userId: string; shopIds: string[]; technicianId?: string }
@@ -7,7 +8,9 @@ export type ReportTerritoryFilters = { province: string; city: string; shopIds: 
 export type ReportTerritoryGroup = 'shopName' | 'city' | 'province'
 export const emptyReportTerritory: ReportTerritoryFilters = { province: '', city: '', shopIds: [] }
 export function reportPermissions(principal: ReportPrincipal) {
-  return { network: principal.role === 'admin', team: principal.role === 'admin' || principal.role === 'shop-admin', modules: (principal.role === 'technician' ? ['commissioning', 'installations', 'interventions'] : ['quotes', 'commissioning', 'installations', 'interventions']) as ReportModule[] }
+  const modules: ReportModule[] = principal.role === 'technician' ? ['commissioning', 'installations', 'interventions'] : ['quotes', 'commissioning', 'installations', 'interventions']
+  if (canOpenKits(principal.role) && principal.organizationId) modules.push('kits')
+  return { network: principal.role === 'admin', team: principal.role === 'admin' || principal.role === 'shop-admin', modules }
 }
 
 /** Access is applied before user filters, aggregates, available options and exports. */

@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, CircleCheck, Clock3, Phone, Save, Store } from 'lucide-react'
 import { shopProfile, type IdentityShop, type ShopProfile } from '../../domain/identity-access'
+import { formatShopHours, readShopHours, shopHoursError, type ShopHoursGroup } from '../../domain/shop-hours'
 import { Button, Input, Select, TableEmptyState } from '../../shared/ui'
 import { ShopLocationFields, updateShopProfile } from '../access'
+import { ShopHoursSettings } from './ShopHoursSettings'
 import { SettingsPanel } from './SettingsPanels'
 
-type Draft = { original: ShopProfile; value: ShopProfile }
-const changed = (draft: Draft) => JSON.stringify(draft.value) !== JSON.stringify(draft.original)
+type Draft = { original: ShopProfile; value: ShopProfile; hours?: ShopHoursGroup[] }
+const changed = (draft: Draft) => draft.hours !== undefined || JSON.stringify(draft.value) !== JSON.stringify(draft.original)
 
 export function ShopProfileSettings({ title, description, shops }: { title: string; description: string; shops: IdentityShop[] }) {
  const [selectedId, setSelectedId] = useState('')
@@ -34,11 +36,16 @@ export function ShopProfileSettings({ title, description, shops }: { title: stri
  if (!shop) return <>{heading}<TableEmptyState icon={Store} title="Aucun shop rattaché" description="Votre administrateur d’organisation peut vous attribuer un shop." /></>
 
  const value = draft?.value ?? shopProfile(shop)
- const update = (patch: Partial<ShopProfile>) => {
+ const update = (patch: Partial<ShopProfile>, hours?: ShopHoursGroup[]) => {
   setDrafts(current => {
    const previous = current[shop.id]
    const original = previous?.original ?? shopProfile(shop)
-   const next = { original, value: { ...(previous?.value ?? original), ...patch } }
+   const nextHours = hours ?? previous?.hours
+   const next = {
+    original,
+    value: { ...(previous?.value ?? original), ...patch },
+    hours: nextHours && JSON.stringify(nextHours) !== JSON.stringify(readShopHours(original.hours)) ? nextHours : undefined,
+   }
    return { ...current, [shop.id]: changed(next) ? next : undefined }
   })
   setFeedback(''); setError('')
@@ -48,7 +55,10 @@ export function ShopProfileSettings({ title, description, shops }: { title: stri
   if (!draft || !dirty) return
   setFeedback(''); setError('')
   try {
-   updateShopProfile(shop.id, draft.value, draft.original)
+   const hours = draft.hours
+   const issue = hours && shopHoursError(hours)
+   if (issue) throw new Error(issue)
+   updateShopProfile(shop.id, hours ? { ...draft.value, hours: formatShopHours(hours) } : draft.value, draft.original)
    reset()
    setFeedback('Informations du shop enregistrées.')
   } catch (cause) { setError(cause instanceof Error ? cause.message : 'Enregistrement impossible.') }
@@ -80,10 +90,8 @@ export function ShopProfileSettings({ title, description, shops }: { title: stri
        <label>Adresse e-mail<Input type="email" value={value.email} onChange={event => update({ email: event.target.value })} /></label>
       </div>
      </SettingsPanel>
-     <SettingsPanel title="Horaires d’ouverture" icon={Clock3}>
-      <div className="configurationFields">
-       <label className="configurationFull">Jours et heures d’ouverture<textarea rows={3} placeholder="Ex. : Lun – Sam, 08:00 – 18:00" value={value.hours} onChange={event => update({ hours: event.target.value })} /></label>
-      </div>
+     <SettingsPanel title="Horaires d’ouverture" icon={Clock3} description="Sélectionnez les jours qui partagent les mêmes créneaux.">
+      <ShopHoursSettings groups={draft?.hours ?? readShopHours(value.hours)} previous={value.hours} onChange={hours => update({}, hours)} />
      </SettingsPanel>
     </div>
     <aside className="configurationContext" aria-label="Résumé des paramètres">

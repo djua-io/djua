@@ -4,12 +4,15 @@ import { installationHasMissingData } from './dashboard'
 import { getInstallationHeader, type InstallationSummary } from './installations'
 import { quoteAmountInUsd } from './quotes'
 
-export type ReportModule = 'quotes' | 'commissioning' | 'installations' | 'interventions'
-export const reportModuleLabels: Record<ReportModule, string> = { quotes: 'Devis', commissioning: 'Mise en service', installations: 'Parc solaire', interventions: 'Interventions' }
+export type OperationalReportModule = 'quotes' | 'commissioning' | 'installations' | 'interventions'
+export type ReportModule = OperationalReportModule | 'kits'
+export const reportModuleLabels: Record<ReportModule, string> = { quotes: 'Devis', commissioning: 'Mise en service', installations: 'Parc solaire', interventions: 'Interventions', kits: 'Kits' }
+export const reportOverviewMetricIds = ['quotes-total', 'commissioning-total', 'installations-total', 'interventions-total']
 export type ReportRow = {
   id: string; module: ReportModule; client: string; zone: string; status: string; technicianId: string; date: string; detail: string
   organizationId?: string; shopId?: string; shopName?: string; city?: string; province?: string; salesRepresentativeId?: string; installerId?: string; installationId?: string; quoteId?: string
   amount?: number; checks?: number; hasBox?: boolean; boxAssociated?: boolean; priority?: string; category?: string; mode?: string; kit?: string
+  kitSale?: { quantity: number; value: number; paid: number; balance: number; cancelled: boolean }
   missingData?: boolean; productionIssue?: boolean; consumptionIssue?: boolean; integrityIssue?: boolean; resolutionHours?: number; connection?: 'online' | 'offline'; installationStatus?: InstallationSummary['status']
 }
 export type ReportFilters = { start: string; end: string; zone: string; technician: string; search: string; status: string; priority: string; category: string; kit: string }
@@ -55,6 +58,8 @@ export function calculateReportMetrics(rows: ReportRow[]): ReportMetric[] {
   const ratio = (n: number, total: number) => total ? n / total * 100 : null
   const resolved = t.filter(row => ['Résolu', 'Clôturé'].includes(row.status))
   const durations = resolved.flatMap(row => row.resolutionHours === undefined ? [] : [row.resolutionHours])
+  const kitSales = rows.flatMap(row => row.module === 'kits' && row.kitSale && !row.kitSale.cancelled ? [row.kitSale] : [])
+  const kitMoney = (key: 'value' | 'paid' | 'balance') => kitSales.reduce((sum, sale) => sum + sale[key], 0) / 100
   return [
     { id: 'quotes-total', module: 'quotes', label: 'Devis créés', value: q.length, unit: 'number', detail: `${count(q, 'Partagé')} partagés · ${count(q, 'Brouillon')} brouillons` },
     { id: 'quotes-accepted', module: 'quotes', label: 'Devis acceptés', value: count(q, 'Accepté'), unit: 'number', detail: 'Statut actuel des devis de la période' },
@@ -76,6 +81,10 @@ export function calculateReportMetrics(rows: ReportRow[]): ReportMetric[] {
     { id: 'interventions-unassigned', module: 'interventions', label: 'Tickets à affecter', value: t.filter(row => ticketIsOpen(row) && !row.technicianId).length, unit: 'number', detail: `${t.filter(row => ticketIsOpen(row) && row.priority === 'Critique').length} ouverts en priorité critique` },
     { id: 'interventions-remote', module: 'interventions', label: 'Résolutions à distance', value: ratio(resolved.filter(row => row.mode === 'À distance').length, resolved.length), unit: 'percent', detail: 'Résolus ou clôturés à distance / tous résolus' },
     { id: 'interventions-resolution', module: 'interventions', label: 'Délai moyen de résolution', value: durations.length ? durations.reduce((a, b) => a + b, 0) / durations.length : null, unit: 'hours', detail: `${durations.length}/${resolved.length} résolutions avec horodatage exploitable` },
+    { id: 'kits-sold', module: 'kits', label: 'Kits vendus', value: kitSales.reduce((sum, sale) => sum + sale.quantity, 0), unit: 'number', detail: `${kitSales.length} ventes non annulées` },
+    { id: 'kits-value', module: 'kits', label: 'Valeur des ventes', value: kitMoney('value'), unit: 'usd', detail: 'Montant total des ventes non annulées' },
+    { id: 'kits-paid', module: 'kits', label: 'Montant encaissé', value: kitMoney('paid'), unit: 'usd', detail: 'Versements reçus à ce jour sur ces ventes' },
+    { id: 'kits-balance', module: 'kits', label: 'Solde à encaisser', value: kitMoney('balance'), unit: 'usd', detail: 'Montant restant dû sur ces ventes' },
   ]
 }
 export function reportBreakdown(rows: ReportRow[], key: 'status' | 'zone' | 'technicianId' | 'category' | 'priority') {
@@ -89,7 +98,7 @@ export function reportTimeline(rows: ReportRow[], granularity: 'day' | 'week' | 
     let key = row.date
     if (granularity === 'month') key = key.slice(0, 7)
     if (granularity === 'week') { const day = new Date(key + 'T12:00:00Z'); day.setUTCDate(day.getUTCDate() - (day.getUTCDay() + 6) % 7); key = day.toISOString().slice(0, 10) }
-    const group = groups.get(key) || { quotes: 0, commissioning: 0, installations: 0, interventions: 0 }
+    const group = groups.get(key) || { quotes: 0, commissioning: 0, installations: 0, interventions: 0, kits: 0 }
     group[row.module]++; groups.set(key, group)
   })
   return [...groups].sort(([a], [b]) => a.localeCompare(b)).map(([date, counts]) => ({ date, counts }))
