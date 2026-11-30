@@ -8,7 +8,7 @@ import { quoteShop } from '../quotes/data'
 import { readWorkspaceSettings } from '../settings/data'
 import { formatOperationDate } from './operations-data'
 import { OperationsBadge } from './OperationsUI'
-import { CommissioningTeamFields, commissioningTeamName } from './CommissioningTeamFields'
+import { CommissioningTeamFields, CommissioningTeamSummary } from './CommissioningTeamFields'
 
 export type CommissioningSource = { quote: QuoteDirectoryEntry } | { sale: KitSale; address: string; zone: string }
 
@@ -57,7 +57,7 @@ export function CommissioningCreate({ quote, sales, kitError, today, canAssign, 
     backLabel="Retour aux mises en service" onBack={back}
     summary={<CreationSummary title="Résumé du dossier" icon={ClipboardCheck} items={[
       { label: 'Client', value: client ? ('client' in client ? client.client : client.customer) : '—' },
-      { label: 'Installateurs', value: commissioningTeamName(planning.installerIds) },
+      { label: 'Installateurs', value: <CommissioningTeamSummary ids={planning.installerIds} /> },
       { label: 'Date prévue', value: planning.scheduledDate ? formatOperationDate(planning.scheduledDate) : 'À définir' },
       { label: 'Créneau', value: planning.timeSlot || 'À définir' },
     ]} />}>
@@ -77,7 +77,7 @@ export function CommissioningCreate({ quote, sales, kitError, today, canAssign, 
       {source && <CreationSection title="Première affectation" icon={ClipboardCheck}>
         <fieldset disabled={busy} className="commissionCreateFields creationFields">
           <p className="opsHint">Indiquez l’équipe, la date et le créneau pour planifier dès la création. Vous pouvez aussi compléter le rendez-vous plus tard.</p>
-          {canAssign && <CommissioningTeamFields shopId={shopId} selected={planning.installerIds} onChange={installerIds => update({ installerIds })} />}
+          {canAssign && <CommissioningTeamFields key={shopId} shopId={shopId} selected={planning.installerIds} disabled={busy} onChange={installerIds => update({ installerIds })} />}
           <label>Date d’installation<Input type="date" min={today} value={planning.scheduledDate} onInput={event => update({ scheduledDate: event.currentTarget.value })} /></label>
           <label>Créneau<Select value={planning.timeSlot} onChange={event => update({ timeSlot: event.target.value })}>
             <option value="">À définir</option>{policy.commissioning.slots.map(slot => <option key={slot}>{slot}</option>)}

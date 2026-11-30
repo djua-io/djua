@@ -71,9 +71,17 @@
 
 main .card.commissionFollowup--late { border-color:#f1ce9b; }
 .commissionFollowup--late .workflowSummaryNext { background:#fff8eb; border-color:#f1ce9b; }
-.commissionCreateFields,.commissionTeamFields { min-width:0; margin:0; padding:0; border:0; }
-.commissionTeamFields { display:grid; gap:8px; margin-bottom:8px; }
-.commissionTeamFields legend { margin-bottom:8px; padding:0; color:#17253d; font-weight:650; }
-.commissionTeamFields .commissionTeamOption { display:flex; align-items:flex-start; flex-direction:row; gap:9px; padding:9px 12px; border:1px solid #dce4ee; border-radius:7px; background:#fff; }
-.commissionTeamOption input { margin-top:3px; accent-color:#ff5a00; }
+.commissionCreateFields { min-width:0; margin:0; padding:0; border:0; }
+.commissionTeamPicker { position:relative; display:grid; gap:7px; min-width:0; }
+.commissionTeamLabel { color:#17253d; font-size:14px; font-weight:600; }
+.commissionTeamTrigger { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; min-height:42px; padding:9px 11px; border:1px solid #dce4ee; border-radius:7px; color:#17253d; background:#fff; font:inherit; text-align:left; }
+.commissionTeamTrigger:disabled { color:#61718a; background:#f8fafc; cursor:default; }
+.commissionTeamTrigger svg { flex:none; }
+.commissionTeamTrigger[aria-expanded=true] svg { transform:rotate(180deg); }
+.commissionTeamMenu { position:absolute; top:calc(100% + 4px); z-index:5; inset-inline:0; max-height:240px; padding:4px; overflow:auto; border:1px solid #dce4ee; border-radius:8px; background:#fff; box-shadow:0 4px 12px #17253d14; }
+.commissionTeamMenu .commissionTeamOption { display:flex; align-items:flex-start; flex-direction:row; gap:9px; padding:9px 10px; border-radius:5px; cursor:pointer; }
+.commissionTeamOption:hover,.commissionTeamOption:focus-within { background:#f6f8fb; }
+.commissionTeamOption:has(input:checked) { color:#a13e00; background:#fff1e7; }
+.commissionTeamMenu .commissionTeamOption input[type=checkbox] { flex:none; width:16px; height:16px; min-height:0; margin:2px 0 0; padding:0; accent-color:#ff5a00; }
 .commissionTeamOption small { display:block; color:#596b87; }
+.commissionTeamSummary { display:grid; gap:4px; margin:0; padding:0; list-style:none; }

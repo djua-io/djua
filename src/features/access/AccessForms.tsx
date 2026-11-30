@@ -112,13 +112,18 @@ export function ShopEditor({ shop, onClose, onSaved }: { shop?: AccessDirectory[
    <label className="accessField">Adresse du shop
     <Input required={!shop || Boolean(shop.address?.trim())} maxLength={240} value={draft.address} onChange={event => setDraft({ ...draft, address: event.target.value })} placeholder="Avenue, numéro ou point de repère" />
    </label>
-   <label className="accessField">Téléphone de contact
-    <Input required={!shop || Boolean(shop.phone?.trim())} type="tel" maxLength={30} value={draft.phone} onChange={event => setDraft({ ...draft, phone: event.target.value })} placeholder="+243…" />
-   </label>
-   <details open={Boolean(shop)} className="accessReceipt"><summary>Informations du shop</summary>
-    <div className="accessFormGrid">{([{ field: 'code', label: 'Code du shop' }, { field: 'email', label: 'E-mail du shop' }] as const).map(({ field, label }) => <label className="accessField" key={field}>{label}<Input type={field === 'email' ? 'email' : 'text'} value={draft[field] || ''} onChange={event => setDraft({ ...draft, [field]: event.target.value })} /></label>)}</div>
-    {shop && <label><Input type="checkbox" checked={draft.active} onChange={event => setDraft({ ...draft, active: event.target.checked })} /> Shop actif</label>}
-   </details>
+   <div className="accessFormGrid">
+    <label className="accessField">Téléphone de contact
+     <Input required={!shop || Boolean(shop.phone?.trim())} type="tel" maxLength={30} value={draft.phone} onChange={event => setDraft({ ...draft, phone: event.target.value })} placeholder="+243…" />
+    </label>
+    <label className="accessField">E-mail du shop
+     <Input type="email" value={draft.email || ''} onChange={event => setDraft({ ...draft, email: event.target.value })} />
+    </label>
+   </div>
+   {shop && <>
+    <label className="accessField">Code du shop<Input value={draft.code || ''} onChange={event => setDraft({ ...draft, code: event.target.value })} /></label>
+    <label><Input type="checkbox" checked={draft.active} onChange={event => setDraft({ ...draft, active: event.target.checked })} /> Shop actif</label>
+   </>}
  </>
  const hoursEditor = <ShopHoursEditor groups={hours ?? readShopHours(draft.hours || '')} previous={draft.hours || ''} onChange={setHours} />
  const errorMessage = error && <p role="alert" className="accessError">{error}</p>

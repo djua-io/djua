@@ -14,7 +14,7 @@ import { CommissioningAddressFields } from './CommissioningAddressFields'
 import { useCommissioningDate } from './useCommissioningDate'
 import { CommissioningCompletionDialog } from './CommissioningCompletionDialog'
 import { CommissioningFollowup } from './CommissioningFollowup'
-import { CommissioningTeamFields, commissioningTeamName } from './CommissioningTeamFields'
+import { CommissioningTeamFields, CommissioningTeamSummary, commissioningTeamName } from './CommissioningTeamFields'
 import './commissioning-detail.css'
 
 export function CommissioningDetailPage({ record, canValidate, canAssign, onBack, onSave }: { record: CommissioningRecord; canValidate: boolean; canAssign: boolean; onBack: () => void; onSave: (draft: CommissioningRecord, target?: CommissioningStatus) => string | undefined }) {
@@ -89,7 +89,11 @@ export function CommissioningDetailPage({ record, canValidate, canAssign, onBack
     </>}
   ><ChoiceGroup label="Créneau" value={workflow.timeSlot} onChange={timeSlot => updateWorkflow({ timeSlot })} options={policy.commissioning.slots.map(value => ({ value, label: value }))} /></SchedulePanel> : null
   const kitPanel = kit && <DetailCard title="Kit souscrit"><div className="opsContextCard"><b>{kit.quantity} × {kit.kitName}</b><span>{kit.sku} · {kitSaleReference(kit.id)}</span><span>{record.client}</span></div></DetailCard>
-  const sourcePanel = <>{kit ? kitPanel : <QuoteContextCards quote={quote} reference={record.quoteId} client={record.client} kit={record.kit} showTotal={false} />}{locked&&<section className="card detailCard"><div className="detailCardBody"><ConfiguredDocumentExport kind="commissioning" reference={record.id} data={{client:[['Client',record.client,record.phone]],address:[['Installation',record.zone,record.address]],system:[['Système',record.kit,record.boxId]],salesRepresentative:[['Installateurs',commissioningTeamName(installers),'']],dates:[['Fin',workflow.validatedAt||'',workflow.validatedBy||'']]}}/></div></section>}</>
+  const sourcePanel = <>
+    {planning && tab === 'overview' && !locked && <DetailCard title="Équipe d’installation"><CommissioningTeamSummary ids={installers} /></DetailCard>}
+    {kit ? kitPanel : <QuoteContextCards quote={quote} reference={record.quoteId} client={record.client} kit={record.kit} showTotal={false} />}
+    {locked && <section className="card detailCard"><div className="detailCardBody"><ConfiguredDocumentExport kind="commissioning" reference={record.id} data={{client:[['Client',record.client,record.phone]],address:[['Installation',record.zone,record.address]],system:[['Système',record.kit,record.boxId]],salesRepresentative:[['Installateurs',commissioningTeamName(installers),'']],dates:[['Fin',workflow.validatedAt||'',workflow.validatedBy||'']]}} /></div></section>}
+  </>
   return <section ref={page} className="workspacePage commissioningDetailPage"><button type="button" className="commissionBack" onClick={onBack}><ArrowLeft size={17} />Retour aux mises en service</button>
     <form onSubmit={event => { event.preventDefault(); if (planning) planVisit(); else save() }}>
       <div className="commissionDetailHeading"><div><div><h1>Installation {record.installationId}</h1><OperationsBadge text={status} /></div><p>{record.client} · {record.zone} · {sourceLabel}</p></div><div className="commissionHeaderActions"><Button secondary type="button" onClick={openContact}><Phone size={16} />Contacter le client</Button>{locked && <Link className="button" to={'/installations/' + record.installationId}>Voir dans le parc<ArrowRight size={17} /></Link>}</div></div>
