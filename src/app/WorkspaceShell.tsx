@@ -5,7 +5,7 @@ import { createContext, useContext, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Search } from 'lucide-react'
 import { type WorkspaceProfileId } from './navigation'
-import { kitBackNavigation, quoteBackNavigation, sizingBackNavigation } from './route-navigation'
+import { installationBackNavigation, kitBackNavigation, quoteBackNavigation, sizingBackNavigation } from './route-navigation'
 import { WorkspaceSidebar, useSidebarState } from './WorkspaceSidebar'
 import './workspace-shell.css'
 
@@ -18,16 +18,15 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const { user } = useAccessSession()
   const role = !user || user.role === 'platform-admin' ? 'admin' : user.role
   const { collapsed, setCollapsed } = useSidebarState()
-  const installationDetail = /^\/installations\/[^/]+(?:\/(?:localisation|integrite))?$/.test(pathname)
   const productPage = /^\/produits\/[^/]+$/.test(pathname) && pathname !== '/produits/importer'
   const back = pathname.startsWith('/dimensionnements/') ? sizingBackNavigation(pathname, search)
-    : kitBackNavigation(pathname, search) ?? quoteBackNavigation(pathname)
+    : installationBackNavigation(pathname, search) ?? kitBackNavigation(pathname, search) ?? quoteBackNavigation(pathname)
   const recommendation = pathname.endsWith('/recommandation') || pathname.endsWith('/paiement')
   if (!user) return null
   return <WorkspaceProfileContext.Provider value={role}><SettingsPreferencesProvider role={role}><div className="shell workspaceShell" data-sidebar={collapsed ? 'collapsed' : 'expanded'}>
     <WorkspaceSidebar user={user} role={role} collapsed={collapsed} onCollapseChange={setCollapsed} />
     <main><header className={'quotesHeader ' + (recommendation ? 'recommendationHeader' : '')}>
-      {installationDetail ? <button className="plain installationBackHeader" onClick={() => navigate('/installations')}><ArrowLeft size={19} /><span>Retour au parc</span></button> : productPage ? <button className="plain installationBackHeader" onClick={() => navigate('/produits')}><ArrowLeft size={19} /><span>Retour au catalogue</span></button> : back ? <button className="plain installationBackHeader" aria-label={back.label} onClick={() => navigate(back.to)}><ArrowLeft size={19} /><span>{back.label}</span></button> : null}
+      {productPage ? <button className="plain installationBackHeader" onClick={() => navigate('/produits')}><ArrowLeft size={19} /><span>Retour au catalogue</span></button> : back ? <button className="plain installationBackHeader" aria-label={back.label} onClick={() => navigate(back.to)}><ArrowLeft size={19} /><span>{back.label}</span></button> : null}
       <span className="spacer" />{user.organizationId && <><label className="globalSearch"><Search size={17} /><input placeholder="Rechercher un client, un devis…" /><kbd>⌘ K</kbd></label><NotificationCenter role={role} /></>}
     </header>{children}</main>
   </div></SettingsPreferencesProvider></WorkspaceProfileContext.Provider>

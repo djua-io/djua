@@ -9,7 +9,20 @@ export type MonitoringIncident = {
 }
 export type InterventionTicket = MonitoringIncident & {
   ticketId: string; shopId?: string; status: InterventionStatus; technicianId: string; mode: 'Sur site' | 'À distance'; scheduledDate: string
-  note: string; cause: string; solution: string; holdReason: string; closureVerified: boolean; evidence: OperationEvidence[]; history: OperationsHistoryEntry[]
+  note: string; cause: string; solution: string; resolutionTechnician?: string; holdReason: string; closureVerified: boolean; evidence: OperationEvidence[]; history: OperationsHistoryEntry[]
+}
+export function interventionResolution(ticket: InterventionTicket) {
+  return ticket.history.reduce<OperationsHistoryEntry | undefined>((latest, entry) => {
+    if (!entry.action.startsWith('Statut : Résolu') || !Number.isFinite(Date.parse(entry.at))) return latest
+    return !latest || Date.parse(entry.at) >= Date.parse(latest.at) ? entry : latest
+  }, undefined)
+}
+
+export function completedInstallationInterventions(tickets: InterventionTicket[], installationId: string) {
+  return tickets.filter(ticket => ticket.installationId === installationId && (ticket.status === 'Résolu' || ticket.status === 'Clôturé'))
+    .map(ticket => ({ ticket, resolution: interventionResolution(ticket) }))
+    .sort((a, b) => (b.resolution ? Date.parse(b.resolution.at) : Number.MIN_SAFE_INTEGER) - (a.resolution ? Date.parse(a.resolution.at) : Number.MIN_SAFE_INTEGER)
+      || b.ticket.detectedAt.localeCompare(a.ticket.detectedAt) || a.ticket.ticketId.localeCompare(b.ticket.ticketId))
 }
 export function openIncidentTicket(tickets: InterventionTicket[], incident: Pick<MonitoringIncident, 'installationId' | 'category'>) {
   return tickets.find(ticket => ticket.installationId === incident.installationId && ticket.category === incident.category && ticket.status !== 'Clôturé')

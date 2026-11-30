@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { canManageUsers, visibleShops } from '../../domain/identity-access'
+import { availableShopAdministrators, canManageUsers, visibleShops } from '../../domain/identity-access'
 import { CreationPage } from '../../shared/ui'
 import { CreateOrganization, CreateUser, InvitationPreview, ShopEditor } from './AccessForms'
 import { useAccessSession } from './AccessSession'
@@ -50,9 +50,9 @@ export function UserCreationPage() {
 }
 
 export function ShopCreationPage() {
-  const { user } = useAccessSession()
+  const { user, data } = useAccessSession()
   const navigate = useNavigate()
   if (user?.role !== 'admin') return null
-  return <ShopEditor onClose={() => navigate('/shops', { replace: true })}
+  return <ShopEditor administrators={availableShopAdministrators(user, data)} onClose={() => navigate('/shops', { replace: true })}
     onSaved={shop => navigate('/shops/' + encodeURIComponent(shop.id), { replace: true, state: { created: true } })} />
 }

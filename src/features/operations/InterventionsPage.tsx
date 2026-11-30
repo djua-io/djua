@@ -126,7 +126,10 @@ export function InterventionsPage() {
       if (!draft.technicianId && ['Affecté', 'En attente de contact', 'Intervention planifiée', 'En cours'].includes(draft.status)) return 'Sélectionnez un technicien responsable.'
       const actions = [historyEntry(draft.status !== selected.status ? `Statut : ${draft.status}${draft.status === 'Clôturé' ? ' · résolution vérifiée et clôture validée' : ''}.` : 'Compte rendu mis à jour.')]
       if (draft.technicianId !== selected.technicianId) actions.push(historyEntry(`Responsable : ${technicianName(draft.technicianId)}.`))
-      const next = { ...draft, history: [...selected.history, ...actions] }
+      const resolutionTechnician = draft.status === 'Résolu' && selected.status !== 'Résolu'
+        ? (draft.technicianId ? technicianName(draft.technicianId) : undefined)
+        : selected.resolutionTechnician
+      const next = { ...draft, resolutionTechnician, history: [...selected.history, ...actions] }
       if (!persist(next)) return 'Le ticket n’a pas pu être enregistré.'
       setNotice(draft.status === 'Clôturé' ? 'Clôture validée. Le ticket et son historique sont conservés.' : 'Ticket enregistré.')
     }} />

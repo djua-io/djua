@@ -1,10 +1,11 @@
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { ArrowRight, ClipboardCheck, House, MapPin, Phone, Radio, ShieldCheck, UserRound, Wrench } from 'lucide-react'
 import { DetailCard, DetailLayout, TableEmptyState } from '../../shared/ui'
 import { workspaceActor } from '../access/workspace'
 import { workspaceManager } from '../../domain/workspace-access'
 import { findCommissionedInstallation } from './commissioned-installations'
 import { InstallationPeriodFilter, useInstallationPeriod } from './InstallationPeriodFilter'
+import { InstallationTabs } from './InstallationTabs'
 import './commissioned-installation.css'
 
 const views = {
@@ -15,15 +16,14 @@ const views = {
 
 export function CommissionedInstallationPage({ tab = 'overview' }: { tab?: keyof typeof views }) {
   const { id = '' } = useParams()
-  const navigate = useNavigate()
-  const { period, setPeriod, search } = useInstallationPeriod()
+  const { period, setPeriod } = useInstallationPeriod()
   const record = findCommissionedInstallation(id)
   if (!record) return null
   const view = views[tab]
   const dossierUrl = '/mise-en-service?dossier=' + record.commissioningId
   return <section className="workspacePage installationDetailPage commissionedInstallationPage">
     <div className="workspaceHeading installationDetailHead"><div><span><h1>{record.summary.client}</h1><span className="commissionedWaiting">En attente de données</span></span><p>{id}<b>•</b>{record.summary.address}<b>•</b>Dernière donnée : aucune donnée reçue</p></div><div><InstallationPeriodFilter period={period} onChange={setPeriod} />{workspaceManager(workspaceActor()) && <Link className="button" to={'/interventions?installation=' + encodeURIComponent(id)}><Wrench size={16} />Créer une intervention</Link>}</div></div>
-    <nav className="installationTabs" aria-label="Navigation de l’installation">{Object.entries(views).map(([key, item]) => <button type="button" key={key} className={key === tab ? 'active' : ''} aria-current={key === tab ? 'page' : undefined} onClick={() => navigate({ pathname: '/installations/' + id + item.path, search })}>{item.label}</button>)}</nav>
+    <InstallationTabs id={id} active={view.path} />
     <DetailLayout sidebarLabel="Résumé et actions de l’installation" sidebar={<>
       <DetailCard title="Résumé installation"><dl className="detailFacts">
         <dt><UserRound size={16} />Client</dt><dd>{record.summary.client}</dd>

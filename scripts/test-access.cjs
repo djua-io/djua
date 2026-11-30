@@ -59,6 +59,8 @@ async function main() {
   const draftShop = { name: 'Shop Itel', city: 'Kinshasa', commune: 'Gombe', address: ' 12 avenue du Commerce ', phone: '+243 81 000 1234' }
   assert.throws(() => repo.createShop({ ...draftShop, city: 'Goma' }), /commune de la ville/)
   assert.throws(() => repo.createShop({ ...draftShop, phone: 'no phone' }), /numéro de téléphone/)
+  assert.throws(() => repo.createShop(draftShop, 'shop'), /administrateur de shop actif/)
+  assert.equal(repo.readAccess().shops.some(item => item.name === draftShop.name), false)
   repo.createShop(draftShop)
   shop = repo.readAccess().shops.find(item => item.organizationId === invitations[0].user.organizationId)
   assert.equal(shop.address, '12 avenue du Commerce')
@@ -68,6 +70,18 @@ async function main() {
   technicianInvite = await repo.inviteUser(shop.organizationId, { ...draft('tech-new', 'technician', [shop.id]), email: '', phone: '+243 81 000 1234' })
   assert.equal(technicianInvite.user.phone, '+243810001234')
   assert.equal(technicianInvite.user.postnom, '')
+ })
+ await test('An optional shop administrator is assigned together with the shop and retains prior memberships', () => {
+  repo.enterDemo('org')
+  const draftShop = { name: 'Shop test administrateur', city: 'Kinshasa', commune: 'Gombe', address: '12 avenue du Commerce', phone: '+243 81 000 1234' }
+  const before = repo.readAccess()
+  assert.throws(() => repo.createShop(draftShop, 'sales'), /administrateur de shop actif/)
+  assert.equal(repo.readAccess().revision, before.revision)
+  const shop = repo.createShop(draftShop, 'shop')
+  const updated = repo.readAccess()
+  assert.equal(updated.revision, before.revision + 1)
+  assert.deepEqual(updated.users.find(user => user.id === 'shop').shopIds, ['demo-gombe', shop.id])
+  assert.ok(updated.shops.some(item => item.id === shop.id))
  })
  await test('Shop admins cannot escalate roles, change other shops or remove outside memberships', () => {
   const data = repo.readAccess(), actor = data.users.find(item => item.id === 'shop'), tech = data.users.find(item => item.id === 'tech')

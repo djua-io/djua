@@ -44,6 +44,9 @@ export function userManagementError(actor: IdentityUser, target: IdentityUser) {
  if (!creatableRoles(actor).includes(target.role) || actor.role !== 'platform-admin' && actor.organizationId !== target.organizationId) return 'Vous ne pouvez pas modifier cet utilisateur.'
  if (actor.role === 'shop-admin' && !target.shopIds.some(id => actor.shopIds.includes(id))) return 'Cet utilisateur n’appartient pas à votre shop.'
 }
+export function availableShopAdministrators(actor: IdentityUser, data: AccessDirectory) {
+ return actor.role === 'admin' ? data.users.filter(user => user.organizationId === actor.organizationId && user.role === 'shop-admin' && user.status === 'active' && !user.mustChangePassword) : []
+}
 export function membershipError(actor: IdentityUser, target: IdentityUser, shopIds: string[], data: AccessDirectory) {
  const issue = userManagementError(actor, target); if (issue) return issue
  if (target.role === 'admin') return 'Un administrateur d’organisation conserve son accès à l’ensemble des shops.'

@@ -3,6 +3,7 @@ import type { DashboardRecords } from './dashboard'
 import { installationHasMissingData } from './dashboard'
 import { getInstallationHeader, type InstallationSummary } from './installations'
 import { quoteAmountInUsd } from './quotes'
+import { interventionResolution } from './interventions'
 
 export type OperationalReportModule = 'quotes' | 'commissioning' | 'installations' | 'interventions'
 export type ReportModule = OperationalReportModule | 'kits'
@@ -31,7 +32,7 @@ export function buildReportRows(data: DashboardRecords, today: string, graceDays
     ...data.commissions.map(row => ({ id: row.id, installationId: row.installationId, quoteId: row.quoteId, shopId: row.shopId || row.acceptedQuote?.shopId, salesRepresentativeId: row.kitSubscription?.sellerId || row.acceptedQuote?.salesRepresentativeId, installerId: row.technicianId, installerIds: commissioningInstallers(row), module: 'commissioning' as const, client: row.client, zone: row.zone, status: commissioningStatus(row, today, graceDays), technicianId: row.assigneeId || row.technicianId, date: row.history.map(entry => entry.at).sort()[0]?.slice(0, 10) || '', detail: `${row.scheduledDate || 'Date à définir'} · ${row.kit}`, kit: row.kit, checks: row.checks.length, hasBox: row.hasBox, boxAssociated: !!row.boxId })),
     ...data.installations.map(row => ({ id: row.id, module: 'installations' as const, client: row.client, zone: row.location, status: installationHasMissingData(row) ? 'Sans données' : row.global, installationStatus: row.status, technicianId: '', date: '', detail: row.last, connection: getInstallationHeader(row.id).connection, missingData: installationHasMissingData(row), productionIssue: !installationHasMissingData(row) && row.production !== 'Normale', consumptionIssue: !installationHasMissingData(row) && row.consumption !== 'Normale', integrityIssue: !installationHasMissingData(row) && row.integrityNeedsCheck })),
     ...data.tickets.map(row => {
-      const resolvedAt = row.history.filter(entry => entry.action.startsWith('Statut : Résolu')).map(entry => entry.at).sort().slice(-1)[0]
+      const resolvedAt = interventionResolution(row)?.at
       const hours = resolvedAt ? (Date.parse(resolvedAt) - Date.parse(row.detectedAt)) / 3600000 : NaN
       return { id: row.ticketId, shopId: row.shopId, installationId: row.installationId, module: 'interventions' as const, client: row.client, zone: row.zone, status: row.status, technicianId: row.technicianId, date: row.detectedAt.slice(0, 10), detail: row.problem, priority: row.priority, category: row.category, mode: row.mode, resolutionHours: ['Résolu', 'Clôturé'].includes(row.status) && Number.isFinite(hours) && hours >= 0 ? hours : undefined }
     }),

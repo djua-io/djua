@@ -57,6 +57,9 @@ export function demoTickets(): InterventionTicket[] {
     technicianId: ['TECH-01', 'TECH-02', '', 'TECH-04', ''][position], mode: index === 3 ? 'À distance' : 'Sur site', scheduledDate: index < 2 ? operationDate(index === 0 ? 1 : 0) : '',
     note: '', cause: index === 3 ? 'Usage réduit confirmé par le client.' : '', solution: index === 3 ? 'Vérification à distance effectuée avec le client. Aucun défaut confirmé.' : '',
     holdReason: index === 2 ? 'Aucun technicien disponible en communication dans la zone de Kintambo.' : '', closureVerified: false, evidence: [],
-    history: [{ at: incidents[index].detectedAt, author: 'Monitoring', action: 'Ticket créé depuis l’alerte ' + incidents[index].id + '.' }],
+    history: [
+      { at: incidents[index].detectedAt, author: 'Monitoring', action: 'Ticket créé depuis l’alerte ' + incidents[index].id + '.' },
+      ...(index === 3 ? [{ at: new Date(Date.parse(incidents[index].detectedAt) + 2 * 3600000).toISOString(), author: 'David Nkosi', action: 'Statut : Résolu.' }] : []),
+    ],
   }))
 }

@@ -23,6 +23,14 @@ export function quoteBackNavigation(pathname:string):BackNavigation|undefined{
   return undefined
 }
 
+export function installationBackNavigation(pathname: string, search: string): BackNavigation | undefined {
+  const history = pathname.match(/^(\/installations\/[^/]+\/interventions)\/[^/]+\/?$/)
+  if (history) return { label: 'Retour aux interventions', to: history[1] + search }
+  if (/^\/installations\/[^/]+(?:\/(?:localisation|integrite|interventions))?\/?$/.test(pathname)) {
+    return { label: 'Retour au parc', to: '/installations' }
+  }
+}
+
 export function kitBackNavigation(pathname: string, search: string): BackNavigation | undefined {
   if (!/^\/kits\/[^/]+\/?$/.test(pathname)) return undefined
   const current = new URLSearchParams(search)

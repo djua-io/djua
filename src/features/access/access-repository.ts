@@ -1,5 +1,5 @@
 import { shopCommunes } from '../../domain/shop-location'
-import { assignmentError, identityName, membershipError, normalizeLogin, passwordError, shopProfile, userCreationError, userManagementError, workAssignedTo, type AccessDirectory, type IdentityRole, type IdentityShop, type IdentityUser, type IdentityWork, type ShopProfile, type UserDraft } from '../../domain/identity-access'
+import { assignmentError, availableShopAdministrators, identityName, membershipError, normalizeLogin, passwordError, shopProfile, userCreationError, userManagementError, workAssignedTo, type AccessDirectory, type IdentityRole, type IdentityShop, type IdentityUser, type IdentityWork, type ShopProfile, type UserDraft } from '../../domain/identity-access'
 import { defaultFieldTeam, defaultShops, type SettingsShop } from '../../domain/settings-catalog'
 import { demoOrganizationId, workspaceShopId } from '../../domain/workspace-access'
 import { browserStorage } from '../../shared/lib/browser-storage'
@@ -92,7 +92,9 @@ export async function createOrganization(name: string, admins: UserDraft[]): Pro
 }
 export type ShopDraft = Pick<IdentityShop, 'name' | 'city' | 'commune' | 'code' | 'province' | 'email' | 'hours' | 'active'> & { address: string; phone: string }
 
-export function createShop(draft: Omit<ShopDraft, 'active'>) { saveShop({ ...draft, active: true }) }
+export function createShop(draft: Omit<ShopDraft, 'active'>, administratorId?: string) {
+ return writeShop({ ...draft, active: true }, undefined, administratorId)
+}
 
 function validatedShopProfile(draft: Pick<IdentityShop, keyof ShopProfile>, previous?: IdentityShop) {
  const profile = shopProfile(draft)
@@ -117,6 +119,10 @@ export function updateShopProfile(shopId: string, draft: ShopProfile, original: 
 }
 
 export function saveShop(draft: ShopDraft, editingId?: string) {
+ return writeShop(draft, editingId)
+}
+
+function writeShop(draft: ShopDraft, editingId?: string, administratorId?: string) {
  const actor = requireActor()
  if (actor.role !== 'admin' || !actor.organizationId) throw new Error('Seul l’administrateur de l’organisation peut modifier ses shops.')
  const data = readAccess()
@@ -129,8 +135,11 @@ export function saveShop(draft: ShopDraft, editingId?: string) {
  if (data.shops.some(shop => shop.id !== id && shop.organizationId === actor.organizationId && (shop.name.toLowerCase() === name.toLowerCase() || shop.code?.toUpperCase() === code))) throw new Error('Ce nom ou code est déjà utilisé par un shop.')
  if (!draft.active && accessDirectory(actor.organizationId).work.some(work => work.shopId === id && !work.completed)) throw new Error('Terminez les activités ouvertes avant de désactiver ce shop.')
  const shop = { ...profile, id, organizationId: actor.organizationId, active: draft.active, code }
+ const administrator = administratorId ? availableShopAdministrators(actor, data).find(user => user.id === administratorId) : undefined
+ if (administratorId && !administrator) throw new Error('Sélectionnez un administrateur de shop actif de votre organisation.')
  data.shops = previous ? data.shops.map(item => item.id === id ? shop : item) : [...data.shops, shop]
- write(data, actor, previous ? `Modification du shop ${name}` : `Création du shop ${name}`)
+ if (administrator) administrator.shopIds = [...administrator.shopIds, id]
+ write(data, actor, previous ? `Modification du shop ${name}` : `Création du shop ${name}${administrator ? ` · Administrateur : ${identityName(administrator)}` : ''}`)
  return shop
 }
 export function changeMembership(userId: string, shopIds: string[]) { const actor = requireActor(), data = readAccess(), user = data.users.find(item => item.id === userId); if (!user) throw new Error('Utilisateur introuvable.'); fail(membershipError(actor, user, shopIds, accessDirectory(user.organizationId))); user.shopIds = [...new Set(shopIds)]; write(data, actor, `Affectations de ${identityName(user)} mises à jour`) }

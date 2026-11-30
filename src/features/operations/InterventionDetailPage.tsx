@@ -59,7 +59,7 @@ export function InterventionDetailPage({ ticket, tickets, onBack, onSave }: {
   const sidebar = <>
     <DetailCard title="Installation et client">
       <Link className="interventionInstallationLink" to={'/installations/' + ticket.installationId}>{ticket.installationId}<ArrowRight size={16} /></Link>
-      <ClientContactBlock client={{ name: ticket.client, phone: ticket.phone }} />
+      <ClientContactBlock client={{ name: ticket.client, phone: ticket.phone }} showActions={false} />
       <ConfiguredDocumentExport kind="intervention" reference={ticket.ticketId} data={{client:[['Client',ticket.client,ticket.phone]],address:[['Site',ticket.zone,ticket.address]],system:[['Problème',ticket.problem,ticket.measurement]],services:[['Cause',ticket.cause,''],['Solution',ticket.solution,'']],salesRepresentative:[['Responsable',technicianName(ticket.technicianId),ticket.mode]],dates:[['Détection',ticket.detectedAt,'']]}}/><p className="interventionAddress"><MapPin size={17} /><span>{ticket.address || 'Adresse non renseignée'}<small>{ticket.zone}</small></span></p>
     </DetailCard>
     <DetailCard title="Responsable de l’intervention"><p className="detailCardNote">Objectif de prise en charge : {targetHours} h après détection.{overdue && <strong> Objectif dépassé</strong>}</p>

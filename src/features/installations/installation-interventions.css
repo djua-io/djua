@@ -1,0 +1,15 @@
+.installationInterventionsPage > .installationTabs { margin-bottom: 24px; }
+main .installationTabs { overflow-x: auto; }
+.installationTabs button { flex-shrink: 0; }
+.installationInterventionTableScroll { overflow-x: auto; }
+.installationInterventionTable { width: 100%; min-width: 560px; border-collapse: collapse; text-align: left; }
+.installationInterventionTable th { background: #f5f7fa; color: #52627c; font-size: 12px; }
+.installationInterventionTable th, .installationInterventionTable td { padding: 12px 14px; border-bottom: 1px solid #e8e8e8; }
+.installationInterventionTable a { display: inline-flex; align-items: center; gap: 8px; font-weight: 650; }
+.installationInterventionTable td small { display: block; margin-top: 4px; color: #64718a; }
+.installationInterventionStatus { display: inline-block; padding: 4px 9px; border-radius: 6px; background: #e5f8ed; color: #067344; font-size: 12px; font-weight: 650; }
+.installationInterventionReport { display: grid; gap: 4px; margin: 0; }
+.installationInterventionReport dt { font-weight: 650; }
+.installationInterventionReport dd { margin: 0 0 12px; }
+.installationInterventionReport dd:last-child { margin-bottom: 0; }
+.installationInterventionReport dd, .installationInterventionText { white-space: pre-wrap; overflow-wrap: anywhere; }

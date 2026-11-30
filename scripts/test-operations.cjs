@@ -244,6 +244,21 @@ test('Closure needs a documented cause, solution and verification; editing a res
   assert.equal(interventions.interventionTransitionError({ ...resolved, closureVerified: true }, 'Clôturé'), undefined)
   assert.ok(interventions.interventionTransitionError({ ...resolved, cause: '' }, 'Résolu'))
 })
+test('Installation intervention history shows completed records for that installation, latest resolution first', () => {
+  const earlier = { at: '2026-11-01T14:00:00Z', action: 'Statut : Résolu.', author: 'Amina' }
+  const latest = { at: '2026-11-02T14:00:00Z', action: 'Statut : Résolu.', author: 'Joël' }
+  const base = { ...ticket, installationId: 'INS-1', detectedAt: '2026-11-01T08:00:00Z' }
+  const rows = interventions.completedInstallationInterventions([
+    { ...base, ticketId: 'old', status: 'Clôturé', history: [earlier] },
+    { ...base, ticketId: 'other-site', installationId: 'INS-2', status: 'Clôturé', history: [latest] },
+    { ...base, ticketId: 'reopened', status: 'En cours', history: [earlier] },
+    { ...base, ticketId: 'undated', status: 'Clôturé', history: [{ ...latest, at: 'invalid' }] },
+    { ...base, ticketId: 'latest', status: 'Résolu', history: [latest, earlier] },
+  ], 'INS-1')
+  assert.deepEqual(rows.map(row => row.ticket.ticketId), ['latest', 'old', 'undated'])
+  assert.equal(rows[0].resolution.author, 'Joël')
+  assert.equal(rows[2].resolution, undefined)
+})
 test('Both new routes are available exactly once to every existing role', () => {
   for (const profile of navigation.workspaceProfiles) for (const route of ['/mise-en-service', '/interventions']) {
     assert.equal(navigation.workspaceNavigation[profile.id].filter(item => item.to === route).length, 1)

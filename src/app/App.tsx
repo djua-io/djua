@@ -1,6 +1,7 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { BuildingSizingPage, SizingCustomerDetailsPage, SizingProjectTypePage } from '../features/sizing'
-import { CommissioningPage, InterventionsPage } from '../features/operations'
+import { CommissioningPage, formatOperationDate, InterventionsPage, readTickets, technicianName } from '../features/operations'
+import { InstallationInterventionsPage } from '../features/installations'
 import { assignWorkspaceWork, readWorkspaceWork } from '../features/operations/data'
 import { DjuaApp } from './legacy/DjuaApp'
 import { useWorkspaceProfile, WorkspaceShell } from './WorkspaceShell'
@@ -19,6 +20,10 @@ function CommissioningRoute() {
 
 function SettingsRoute() { return <SettingsPage role={useWorkspaceProfile()} /> }
 
+function InstallationInterventionsRoute() {
+  return <WorkspaceShell><InstallationInterventionsPage tickets={readTickets()} technicianName={technicianName} formatDate={formatOperationDate} /></WorkspaceShell>
+}
+
 /**
  * Application composition root. Providers and application-wide boundaries
  * belong here; feature routes remain in the implementation being migrated.
@@ -35,6 +40,7 @@ export function App() {
         <Route path="/produits/importer" element={<WorkspaceShell><CatalogueImport /></WorkspaceShell>} />
         <Route path="/kits/nouveau" element={<WorkspaceShell><KitCreatePage /></WorkspaceShell>} />
         <Route path="/kits/:kitId?" element={<WorkspaceShell><KitsPage /></WorkspaceShell>} />
+        <Route path="/installations/:id/interventions/:ticketId?" element={<InstallationInterventionsRoute />} />
         <Route path="*" element={<DjuaApp newSizingEntry={<SizingProjectTypePage />} buildingSizingEntry={<BuildingSizingPage />} customerDetailsEntry={<SizingCustomerDetailsPage />} commissioningEntry={<CommissioningRoute />} interventionsEntry={<InterventionsPage />} settingsEntry={<SettingsRoute />} />} />
       </Routes></WorkspaceRoutes></AccessRoutes>
     </BrowserRouter>

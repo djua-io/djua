@@ -4,7 +4,7 @@ import { Building2, Check, Clock3, Copy, IdCard, Mail, MapPin, Plus, ShieldCheck
 import { Button, CreationActions, CreationPage, CreationSection, CreationSummary, Drawer, Input, Select } from '../../shared/ui'
 import { creatableRoles, identityName, identityRoleLabels, userCreationError, visibleShops, type AccessDirectory, type IdentityUser, type UserDraft } from '../../domain/identity-access'
 import { formatShopHours, readShopHours, shopHoursError, type ShopHoursGroup } from '../../domain/shop-hours'
-import { changeMembership, createOrganization, saveShop, inviteUser, type InvitationReceipt, type ShopDraft } from './access-repository'
+import { changeMembership, createOrganization, createShop, saveShop, inviteUser, type InvitationReceipt, type ShopDraft } from './access-repository'
 import { ShopHoursEditor } from './ShopHoursEditor'
 export const emptyUser = (): UserDraft => ({ nom: '', postnom: '', prenom: '', email: '', phone: '', role: 'sales', shopIds: [] })
 export function NamesAndContact({ value, onChange, prefix = '' }: { value: UserDraft; onChange: (draft: UserDraft) => void; prefix?: string }) {
@@ -85,16 +85,19 @@ export function MembershipEditor({ actor, target, data, onClose, onSaved }: { ac
  const [selected, setSelected] = useState(target.shopIds), [error, setError] = useState(''), shops = visibleShops(actor, data).filter(shop => shop.organizationId === target.organizationId && shop.active), locked = target.shopIds.filter(id => !shops.some(shop => shop.id === id))
  return <Drawer title="Affecter aux shops" subtitle={identityName(target)} onClose={onClose}><form className="accessDrawerBody" onSubmit={e => { e.preventDefault(); try { changeMembership(target.id, selected); onSaved() } catch (cause) { setError((cause as Error).message) } }}><p>Ajoutez ou retirez les shops accessibles. Un utilisateur sans shop conserve son compte, sans accès aux activités.</p><ShopChoices shops={shops} selected={selected} onChange={value => setSelected([...new Set([...locked, ...value])])} />{!!locked.length && <p>Les affectations hors de votre périmètre sont conservées.</p>}{error && <p role="alert" className="accessError">{error}</p>}<footer className="accessActions"><Button secondary onClick={onClose}>Annuler</Button><Button type="submit">Enregistrer les affectations</Button></footer></form></Drawer>
 }
-export function ShopEditor({ shop, onClose, onSaved }: { shop?: AccessDirectory['shops'][number]; onClose: () => void; onSaved: (shop: AccessDirectory['shops'][number]) => void }) {
+export function ShopEditor({ shop, administrators = [], onClose, onSaved }: { shop?: AccessDirectory['shops'][number]; administrators?: IdentityUser[]; onClose: () => void; onSaved: (shop: AccessDirectory['shops'][number]) => void }) {
  const [draft, setDraft] = useState<ShopDraft>(() => ({ name: shop?.name || '', city: shop?.city || '', commune: shop?.commune || '', address: shop?.address || '', phone: shop?.phone || '', code: shop?.code || '', province: shop?.province || '', email: shop?.email || '', hours: shop?.hours || '', active: shop?.active ?? true }))
  const [hours, setHours] = useState<ShopHoursGroup[]>()
+ const [administratorId, setAdministratorId] = useState('')
+ const selectedAdministrator = administrators.find(user => user.id === administratorId)
  const [error, setError] = useState('')
  function submit(event: FormEvent) {
   event.preventDefault()
   try {
    const issue = hours && shopHoursError(hours)
    if (issue) throw new Error(issue)
-   onSaved(saveShop({ ...draft, hours: hours ? formatShopHours(hours) : draft.hours }, shop?.id))
+   const profile = { ...draft, hours: hours ? formatShopHours(hours) : draft.hours }
+   onSaved(shop ? saveShop(profile, shop.id) : createShop(profile, administratorId))
   } catch (cause) {
    setError((cause as Error).message)
   }
@@ -137,10 +140,20 @@ export function ShopEditor({ shop, onClose, onSaved }: { shop?: AccessDirectory[
    { label: 'Nom du shop', value: draft.name.trim() || '—' },
    { label: 'Localisation', value: [draft.commune, draft.city, draft.province].filter(Boolean).join(' · ') || '—' },
    { label: 'Téléphone', value: draft.phone.trim() || '—' },
+   { label: 'Administrateur', value: selectedAdministrator ? identityName(selectedAdministrator) : 'Non attribué' },
   ]} />}>
   <form className="creationForm" onSubmit={submit}>
    <CreationSection title="Informations du shop" icon={MapPin}><div className="creationFields">{fields}</div></CreationSection>
    <CreationSection title="Horaires d’ouverture" icon={Clock3}>{hoursEditor}</CreationSection>
+   <CreationSection title="Administrateur du shop" icon={ShieldCheck}>
+    <label className="accessField">Administrateur de shop (facultatif)
+     <Select value={administratorId} onChange={event => setAdministratorId(event.target.value)}>
+      <option value="">Aucun administrateur sélectionné</option>
+      {[...administrators].sort((a, b) => identityName(a).localeCompare(identityName(b), 'fr')).map(user => <option key={user.id} value={user.id}>{identityName(user)}{user.email ? ` · ${user.email}` : ''}</option>)}
+     </Select>
+    </label>
+    <p className="accessHint">{administrators.length ? 'Cette personne aura accès au nouveau shop et conservera ses autres affectations.' : 'Aucun administrateur de shop actif dans cette organisation.'}</p>
+   </CreationSection>
    {errorMessage}
    <CreationActions onCancel={onClose}><Button type="submit">Créer le shop</Button></CreationActions>
   </form>

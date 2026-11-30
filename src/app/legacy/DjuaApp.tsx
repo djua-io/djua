@@ -19,7 +19,7 @@ import siteWorkshop from '../../assets/site-workshop.png'
 import siteSchool from '../../assets/site-school.png'
 import { sizingDraftStorage as store, workspaceStorage, isDemoWorkspace } from '../../features/access/workspace'
 import {Badge, Button, Card, DataTable, ExportMenu, Input, Modal, Page, Select, Stepper, TimeSlotEditor} from '../../shared/ui'
-import { installationRecords as parkInstallations, InstallationStatusBadge as ParkPill, InstallationListPage, CommissionedInstallationPage, findCommissionedInstallation, InstallationBoxDetails, InstallationIntegrityPage, InstallationLocationPage, InstallationPeriodFilter, useInstallationPeriod } from '../../features/installations'
+import { installationRecords as parkInstallations, InstallationStatusBadge as ParkPill, InstallationListPage, CommissionedInstallationPage, findCommissionedInstallation, InstallationBoxDetails, InstallationTabs, InstallationIntegrityPage, InstallationLocationPage, InstallationPeriodFilter, useInstallationPeriod } from '../../features/installations'
 import { DashboardPage } from '../../features/dashboard'
 import { ReportsPage } from '../../features/reports'
 import { RecommendationPage, SizingListPage, ApplianceVisual, SizingApplianceList, SizingPaymentPage, SizingCustomerSummary, sizingCustomerName, SIZING_CUSTOMER_CONTEXT_KEY, SizingEnergySummary, type SizingCustomerContext } from '../../features/sizing'
@@ -409,7 +409,7 @@ function LegacyInstallationDetail(){
   const {id}=useParams()
   const navigate=useNavigate()
   const installation=parkInstallations.find(item=>item.id===id)||parkInstallations[0]
-  const {period,setPeriod,search}=useInstallationPeriod()
+  const {period,setPeriod}=useInstallationPeriod()
   const [todayKey,setTodayKey]=useState(kinshasaDateKey)
   const [chartStartDate,setChartStartDate]=useState(()=>addDateKeyDays(todayKey,-29))
   const [chartEndDate,setChartEndDate]=useState(todayKey)
@@ -499,7 +499,7 @@ function LegacyInstallationDetail(){
   const Metric=({icon:Icon,title,kind,pill,pillKind,children}:{icon:React.ElementType;title:string;kind:'normal'|'watch'|'online'|'secure'|'critical';pill:string;pillKind:'normal'|'watch'|'critical'|'offline'|'high'|'low'|'online'|'secure';children:React.ReactNode})=><article className={'installationMetric '+kind}><i><Icon size={25}/></i><div><header><b>{title}</b><ParkPill text={pill} kind={pillKind}/></header>{children}</div></article>
   return <section className="workspacePage installationDetailPage">
     <header className="workspaceHeading installationDetailHead"><div><span><h1>{installation.client}</h1><ParkPill text={communicationLabel} kind={communicationPillKind}/></span><p>{installation.id}<b>•</b>{installation.site}<b>•</b>{installation.location}, Kinshasa<b>•</b>Dernière donnée reçue : {installation.last}</p></div><div><InstallationPeriodFilter period={period} onChange={setPeriodRange}/><button className="installationPrimaryAction" onClick={()=>navigate(`/interventions?installation=${encodeURIComponent(installation.id)}`)}><I.Wrench size={16}/>Créer une intervention</button></div></header>
-    <nav className="installationTabs"><button className="active">Vue d’ensemble</button><button type="button" onClick={()=>navigate({pathname:`/installations/${installation.id}/integrite`,search})}>Intégrité du kit</button><button type="button" onClick={()=>navigate({pathname:`/installations/${installation.id}/localisation`,search})}>Localisation</button></nav>
+    <InstallationTabs id={installation.id} active="" />
     <section className="installationMetricGrid">
       <Metric icon={I.Sun} title="Production solaire" kind={productionLow?'watch':'normal'} pill={installation.production} pillKind={productionPillKind}><div className="twoValues"><span><small>{selectedPeriod.productionLabel}</small><b>{selectedPeriod.productionValue}</b></span><span><small>Actuellement</small><b>{currentProduction}</b></span></div></Metric>
       <Metric icon={I.BarChart3} title="Consommation" kind={consumptionHigh||consumptionLow?'watch':'normal'} pill={installation.consumption} pillKind={consumptionPillKind}><div className="twoValues"><span><small>Habituellement</small><b>320 W</b></span><span><small>Actuellement</small><b>{currentConsumption}</b></span></div></Metric>
