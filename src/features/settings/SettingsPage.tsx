@@ -6,7 +6,8 @@ import { useSearchParams } from 'react-router-dom'
 import { Bell, Building2, CircleCheck, ClipboardCheck, FileText, Info, Save, ShieldCheck, UserRound } from 'lucide-react'
 import { documentNumber, paymentExample, renderMessage, workspaceSettingsError, type SettingsRole } from '../../domain/settings'
 import { documentFieldLabels, documentFields } from '../../domain/settings-catalog'
-import { Button, FilterTabs, Input, PersonAvatar, Select } from '../../shared/ui'
+import { Button, FilterTabs, Input, PersonAvatar, Select, TimeSlotEditor, WeekdayPicker } from '../../shared/ui'
+import { formatTimeSlot, normaliseClockTime, readTimeSlot } from '../../shared/lib/clock-times'
 import { ShopProfileSettings } from './ShopProfileSettings'
 import { documentTabs, panels, quotePanels, sections, type SectionId } from './settings-schema'
 import { ImageSetting, MonitoringSimulator, NotificationsSettings, setSetting, SettingsFields, SettingsNotice, SettingsPanel, SettingsToggle, TemplateSettings, type SettingsUpdate } from './SettingsPanels'
@@ -65,9 +66,17 @@ export function SettingsPage({ role }: { role: SettingsRole }) {
  const save = () => {
   setError(''); setFeedback('')
   try {
-   if (admin) { const issue = workspaceSettingsError(settings, Boolean(user)); if (issue) throw new Error(issue) }
+   const n = settings.notifications
+   const next = { ...settings,
+    commissioning: { ...settings.commissioning, slots: settings.commissioning.slots.map(value => {
+     const { from, to } = readTimeSlot(value)
+     return formatTimeSlot({ from: normaliseClockTime(from), to: normaliseClockTime(to) })
+    }) },
+    notifications: { ...n, dailyTime: normaliseClockTime(n.dailyTime), quietStart: normaliseClockTime(n.quietStart), quietEnd: normaliseClockTime(n.quietEnd) },
+   }
+   if (admin) { const issue = workspaceSettingsError(next, Boolean(user)); if (issue) throw new Error(issue) }
    if (!personal.name.trim()) throw new Error('Vérifiez votre identité dans Mon compte.')
-   saveSettingsBundle(role,{...(admin&&JSON.stringify(JSON.parse(saved)[0])!==JSON.stringify(settings)?{workspace:settings}:{}),personal})
+   saveSettingsBundle(role,{...(admin&&JSON.stringify(JSON.parse(saved)[0])!==JSON.stringify(next)?{workspace:next}:{}),personal})
    const latest = readWorkspaceSettings(), profile = readPersonalSettings(role)
    setSettings(latest); setPersonal(profile); setSaved(JSON.stringify([latest, profile])); setFeedback('Configuration enregistrée et appliquée dans ce navigateur.')
   } catch (cause) { setError(cause instanceof Error ? cause.message : 'Enregistrement impossible. Vérifiez le stockage du navigateur.') }
@@ -80,7 +89,18 @@ export function SettingsPage({ role }: { role: SettingsRole }) {
  if (section === 'quotes') content = <><FilterTabs label="Rubriques des devis et documents" value={docTab} onChange={setDocTab} options={documentTabs.map((label, i) => ({ value: String(i), label }))} />{quotePanels[Number(docTab)].map(renderPanel)}{docTab === '3' && <SettingsPanel title="Statuts commerciaux" icon={ShieldCheck}><p>La visibilité concerne les listes commerciales. Le cycle de vie et les documents historiques sont conservés.</p>{settings.quoteStatuses.map((rule,index)=><div className="configurationStatusRule" key={rule.status}><b>{rule.status}</b><SettingsToggle label="Visible dans la liste" checked={rule.visible} onChange={visible=>update('quoteStatuses',settings.quoteStatuses.map((r,i)=>i===index?{...r,visible}:r))}/><SettingsToggle label="Activités et notifications" checked={rule.activity} onChange={activity=>update('quoteStatuses',settings.quoteStatuses.map((r,i)=>i===index?{...r,activity}:r))}/></div>)}</SettingsPanel>}{docTab === '4' && <TemplateSettings settings={settings} update={update} />}{docTab === '2' && <SettingsPanel title="Éléments affichés sur les devis" icon={FileText}><div className="configurationFields">{documentFields.map(id => <SettingsToggle key={id} label={documentFieldLabels[id]} checked={settings.documents.fields.includes(id)} onChange={checked => update('documents.fields', checked ? [...settings.documents.fields,id] : settings.documents.fields.filter(f => f !== id))} />)}</div></SettingsPanel>}</>
  if (section === 'notifications') content = <NotificationsSettings settings={settings} update={update} />
  if (section === 'monitoring') content = <>{content}<MonitoringSimulator settings={settings} /></>
- if (section === 'commissioning') content = <>{content}<SettingsPanel title="Jours de rendez-vous" icon={CircleCheck}><div className="configurationDayChoices">{['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'].map((day,index) => <label key={day}><input type="checkbox" checked={settings.commissioning.workingDays.includes(index)} onChange={e => update('commissioning.workingDays', e.target.checked ? [...settings.commissioning.workingDays,index] : settings.commissioning.workingDays.filter(d => d !== index))} />{day}</label>)}</div><SettingsNotice>Un dossier vient toujours d’un devis accepté. Les quatre états restent : À planifier, Planifiée, En retard, Terminée. La fin nécessite une confirmation explicite ; changer ces paramètres ne modifie jamais un dossier terminé.</SettingsNotice></SettingsPanel></>
+ if (section === 'commissioning') content = <>{content}
+  <SettingsPanel title="Jours et créneaux de rendez-vous" icon={ClipboardCheck} description="Les rendez-vous existants conservent le créneau déjà enregistré.">
+   <div className="configurationSchedule">
+    <b>Jours de rendez-vous</b>
+    <WeekdayPicker label="Jours de rendez-vous" selected={settings.commissioning.workingDays} onChange={days => update('commissioning.workingDays', days)} />
+    <b>Créneaux de rendez-vous</b>
+    <TimeSlotEditor slots={settings.commissioning.slots.map(readTimeSlot)} newSlot={{ from: '', to: '' }}
+      onChange={slots => update('commissioning.slots', slots.map(formatTimeSlot))} />
+   </div>
+   <SettingsNotice>Un dossier peut provenir d’un devis accepté ou d’un abonnement à un kit. La fin nécessite une confirmation explicite.</SettingsNotice>
+  </SettingsPanel>
+ </>
  if (section === 'account') content = <>
   <SettingsPanel title="Préférences du profil" icon={UserRound}><ImageSetting label="Photo de profil" value={personal.photo} onChange={v => updatePersonal('photo', v)} onError={setError} /></SettingsPanel>
   <SettingsToggle label="Utiliser les préférences de l’organisation" checked={personal.inheritOrganization} onChange={v => updatePersonal('inheritOrganization', v)} help="Désactivez pour utiliser vos propres formats, unités et fuseau horaire." />

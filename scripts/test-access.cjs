@@ -96,6 +96,16 @@ async function main() {
   repo.enterDemo('sales')
   assert.throws(() => repo.updateShopProfile(gombe.id, changes, rules.shopProfile(saved)), /ne pouvez pas/)
  })
+ await test('Organization admins can edit hours on a legacy shop with no contact details', () => {
+  repo.enterDemo('org')
+  const existing = repo.readAccess().shops.find(item => item.id === 'demo-limete')
+  const draft = { ...existing, address: '', phone: '', hours: 'Lun, 08:00 – 12:00 / 13:00 – 18:00' }
+  assert.throws(() => repo.saveShop({ ...draft, name: 'Nouveau shop' }), /l’adresse et le téléphone/)
+  const updated = repo.saveShop(draft, existing.id)
+  assert.equal(updated.hours, draft.hours)
+  assert.equal(updated.address, '')
+  assert.equal(updated.phone, '')
+ })
  await test('Assignments reject cross-organization users and pending activation, then persist for the assignee', () => {
   repo.enterDemo('shop')
   assert.throws(() => repo.assignWork('MES-ACCES-02', 'tech'), /périmètre/)
@@ -223,9 +233,9 @@ async function main() {
   assert.throws(() => applyKitCommand(state, sales, cancel, 'unauthorized', at), /administrateur/)
   state = applyKitCommand(state, scope, cancel, 'return', at)
   assert.deepEqual([stock(state), stock(state, otherShop)], [6, 2])
-  assert.throws(() => applyKitCommand(state, scope, cancel, 'duplicate-return', at), /déjà annulée/)
+  assert.throws(() => applyKitCommand(state, scope, cancel, 'duplicate-return', at), /déjà annulé/)
  })
- await test('Kit schedules total the exact price and sales honor the configured terms', () => {
+ await test('Kit subscriptions require the configured monthly terms and honor the exact price', () => {
   const { applyKitCommand, kitInstallments, kitSaleBalance, kitTariffTotal } = kitRules
   const at = '2026-11-28T08:00:00.000Z', shopId = 'demo-gombe'
   const scope = { role: 'admin', actorId: 'admin', actorName: 'Administrateur', shopIds: [shopId], activeShopIds: [shopId] }
@@ -249,7 +259,10 @@ async function main() {
   }, 'invalid-plan', at), /premier versement inférieur/)
   const payment = { amount: 30500, method: 'Mobile Money', reference: '' }
   const sale = { kind: 'sale', shopId, kitId: tvKitId, unitPrice: 75500, quantity: 1, customer: 'Client test', phone: '', payment }
-  assert.throws(() => applyKitCommand(before, scope, sale, 'underpayment', at), /échéancier prévu/)
+  assert.throws(() => applyKitCommand(before, scope, sale, 'underpayment', at), /échéancier mensuel est requis/)
+  assert.throws(() => applyKitCommand(before, scope, { ...sale, payment: { ...payment, amount: 75500 } }, 'one-time-payment', at), /échéancier mensuel est requis/)
+  const legacyOfferState = { ...before, kits: before.kits.map(item => item.id === tvKitId ? { ...item, paymentPlan: null } : item) }
+  assert.throws(() => applyKitCommand(legacyOfferState, scope, { ...sale, paymentPlan: kit.paymentPlan }, 'legacy-offer', at), /échéancier mensuel est requis/)
   assert.throws(() => applyKitCommand(before, scope, { ...sale, paymentPlan: { ...kit.paymentPlan, months: 12 } }, 'stale', at), /ont changé/)
   assert.throws(() => applyKitCommand(before, scope, { ...sale, paymentPlan: kit.paymentPlan, payment: { ...payment, amount: 100 } }, 'deposit', at), /montant prévu/)
   const zeroDeposit = { firstPayment: 0, months: 18 }
@@ -259,6 +272,34 @@ async function main() {
   assert.equal(kitSaleBalance(after.sales[0]), 75500)
   const restored = applyKitCommand(after, scope, { kind: 'offer', kit, expected: updated.kits.find(item => item.id === tvKitId) }, 'restore-plan', at)
   assert.deepEqual(restored.sales[0].paymentPlan, zeroDeposit)
+ })
+ await test('Kit subscriptions carry partial payments forward and end when the balance is zero', () => {
+  const { applyKitCommand, kitNextInstallment, kitSaleStatus } = kitRules
+  const shopId = 'demo-gombe', at = '2028-01-30T23:30:00.000Z'
+  const scope = { role: 'admin', actorId: 'admin', actorName: 'Administrateur', shopIds: [shopId], activeShopIds: [shopId] }
+  const before = initialKits(true), kit = before.kits.find(item => item.id === tvKitId)
+  const paymentPlan = { firstPayment: 10000, months: 3 }
+  const payment = { amount: 10000, method: 'Espèces', reference: '' }
+  const offered = applyKitCommand(before, scope, { kind: 'offer', kit: { ...kit, unitPrice: 25004, paymentPlan }, expected: kit }, 'new-tariff', at)
+  let state = applyKitCommand(offered, scope, { kind: 'sale', shopId, kitId: kit.id, unitPrice: 25004, quantity: 1, customer: 'Client test', phone: '', paymentPlan, payment }, 'subscription', at)
+  const pay = (amount, id) => {
+   state = applyKitCommand(state, scope, { kind: 'payment', saleId: 'subscription', payment: { ...payment, amount } }, id, at)
+  }
+  assert.equal(kitSaleStatus(state.sales[0]), 'En cours')
+  assert.deepEqual(kitNextInstallment(state.sales[0]), { number: 1, amount: 5001, date: '2028-02-29' })
+  pay(1000, 'partial')
+  assert.deepEqual(kitNextInstallment(state.sales[0]), { number: 1, amount: 4001, date: '2028-02-29' })
+  pay(4001, 'first-month')
+  assert.deepEqual(kitNextInstallment(state.sales[0]), { number: 2, amount: 5001, date: '2028-03-31' })
+  pay(5001, 'second-month')
+  assert.deepEqual(kitNextInstallment(state.sales[0]), { number: 3, amount: 5002, date: '2028-04-30' })
+  const legacy = { ...state, sales: [{ ...state.sales[0], paymentPlan: undefined }] }
+  assert.equal(kitNextInstallment(legacy.sales[0]), undefined)
+  const settledLegacy = applyKitCommand(legacy, scope, { kind: 'payment', saleId: 'subscription', payment: { ...payment, amount: 5002 } }, 'legacy-settlement', at)
+  assert.equal(kitSaleStatus(settledLegacy.sales[0]), 'Soldé')
+  pay(5002, 'final-month')
+  assert.equal(kitSaleStatus(state.sales[0]), 'Soldé')
+  assert.equal(kitNextInstallment(state.sales[0]), undefined)
  })
  await test('Kit stock transfers and counted corrections respect roles, shop scope, and current balances', () => {
   const { applyKitCommand, kitStock } = kitRules
@@ -288,8 +329,9 @@ async function main() {
   assert.deepEqual(kitComponentFromText('5 lampes avec interrupteurs'), { name: 'lampes avec interrupteurs', quantity: 5 })
   assert.deepEqual(kitComponentFromText('24 W lampe'), { name: '24 W lampe', quantity: 1 })
   const contents = [{ name: 'Panneau solaire 600 W', catalogueProductName: 'Panneau solaire 600 W', quantity: 2 }]
-  const kit = { id: 'test-kit', sku: 'test-kit', name: 'Kit test', unitPrice: 65000, lowStock: 1, active: true, contents }
+  const kit = { id: 'test-kit', sku: 'test-kit', name: 'Kit test', unitPrice: 65000, paymentPlan: { firstPayment: 8000, months: 18 }, lowStock: 1, active: true, contents }
   const state = initialKits(false)
+  assert.throws(() => applyKitCommand(state, scope, { kind: 'offer', kit: { ...kit, paymentPlan: null } }, 'no-tariff', at), /premier versement inférieur/)
   const created = applyKitCommand(state, scope, { kind: 'offer', kit }, 'offer', at)
   assert.deepEqual(created.kits[0].contents, contents)
   assert.throws(() => applyKitCommand(state, scope, { kind: 'offer', kit: { ...kit, contents: [{ ...contents[0], quantity: 1.5 }] } }, 'invalid', at), /quantité entière/)

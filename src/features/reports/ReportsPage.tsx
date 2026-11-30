@@ -36,10 +36,10 @@ function Breakdown({ title, description, rows, group = 'status' }: { title: stri
     Partagé: '#3A83E9', Finalisé: '#8067C5', Planifiée: '#8067C5', 'En cours': '#3A83E9', Installée: '#38B9A4', 'Mise en service': '#16A085', Affecté: '#5486CA', 'En attente de contact': '#E8935C', 'Intervention planifiée': '#8067C5',
     Gombe: '#FF8240', Kinshasa: '#5486CA', Kintambo: '#8067C5', Limete: '#38B9A4', Lingwala: '#F7AC16', Ngaliema: '#DD6E94',
     production: '#F7AC16', consumption: '#5486CA', integrity: '#F44246', communication: '#B8C3D6', Haute: '#F7AC16', Normale: '#08AF67',
-    Soldée: '#08AF67', 'Solde à régler': '#D58A00', Annulée: '#8898AF',
+    Soldé: '#08AF67', Annulé: '#8898AF',
   }
   const palette = ['#5486CA', '#8067C5', '#38B9A4', '#DD6E94', '#F7AC16', '#F68A24']
-  const noun = rows.every(row => row.module === 'kits') ? 'ventes' : rows.every(row => row.module === 'installations') ? 'installations' : rows.every(row => row.module === 'interventions') ? 'tickets' : rows.every(row => row.module === 'quotes') ? 'devis' : 'dossiers'
+  const noun = rows.every(row => row.module === 'kits') ? 'abonnements' : rows.every(row => row.module === 'installations') ? 'installations' : rows.every(row => row.module === 'interventions') ? 'tickets' : rows.every(row => row.module === 'quotes') ? 'devis' : 'dossiers'
   return <Card className="analyticsCard"><header className="analyticsCardHeading"><div><h2>{title}</h2><p>{description}</p></div><ChartViewSwitch value={view} onChange={setView} label={title} /></header>{data.length ? <Chart label={title} totalLabel={noun} items={data.map(item => ({ label: categoryNames[item.label] || item.label, value: item.count, color: colors[item.label] || palette[[...item.label].reduce((sum, character) => sum + character.charCodeAt(0), 0) % palette.length] }))} /> : <p className="analyticsNoData">Aucune donnée dans ce périmètre.</p>}</Card>
 }
 function ActivityChart({ rows }: { rows: ReportRow[] }) {
@@ -136,7 +136,7 @@ export function ReportsPage({ role }: { role: ReportRole }) {
   ])
   const exportColumns = exportMode === 'summary' ? ['Activité', 'Indicateur', 'Valeur', 'Définition'] : [
     'Référence', 'Activité', 'Client', 'Province', 'Ville', 'Shop', 'Zone', 'Statut', 'Responsable', 'Date d’enregistrement', 'Détail',
-    ...(selectedModules.includes('kits') ? ['Quantité de kits', 'Valeur de la vente (USD)', 'Montant encaissé (USD)', 'Solde (USD)'] : []),
+    ...(selectedModules.includes('kits') ? ['Quantité de kits', 'Montant total de l’abonnement (USD)', 'Montant encaissé (USD)', 'Solde (USD)'] : []),
   ]
   const saveTemplate = () => {
     if (!templateName.trim() || !customModules.length || !selectedMetrics.length) return
@@ -146,9 +146,9 @@ export function ReportsPage({ role }: { role: ReportRole }) {
   return <section className="workspacePage analyticsPage">
     <header className="analyticsHeading"><div><h1>Rapports</h1><p>Du devis à la résolution : mesurez vos activités commerciales et terrain.</p></div><div className="analyticsActions"><Button secondary aria-label="Actualiser les rapports" onClick={() => { refresh(); setKitRefresh(current => current + 1) }}><RefreshCw size={16} /></Button><Select aria-label="Contenu de l’export" value={exportMode} onChange={event => setExportMode(event.target.value)}><option value="summary">Exporter la synthèse</option><option value="details">Exporter les dossiers</option></Select><ExportMenu title={`Rapport Djúa · ${scopeLabel}${exportMode === 'details' ? ' · ' + (filters.status || 'Tous statuts') : ''}`} fileName={`rapport-djua-${tab}-${exportMode}`} columns={exportColumns} rows={kitDataPending ? [] : exportRows} /></div></header>
     <FilterTabs label="Vues du rapport" value={tab} onChange={chooseTab} options={[{ value: 'overview' as ReportTab, label: 'Vue d’ensemble' }, ...modules.map(module => ({ value: module as ReportTab, label: reportModuleLabels[module] })), { value: 'custom' as ReportTab, label: 'Personnalisé' }]} />
-    {kitDataPending && (kitError ? <p className="analyticsError" role="alert">Impossible de charger les ventes de kits. Actualisez les rapports pour réessayer.</p> : <p className="analyticsContext" role="status">Chargement des ventes de kits…</p>)}
+    {kitDataPending && (kitError ? <p className="analyticsError" role="alert">Impossible de charger les abonnements aux kits. Actualisez les rapports pour réessayer.</p> : <p className="analyticsContext" role="status">Chargement des abonnements aux kits…</p>)}
     {tab !== 'custom' && <>
-      <div className="analyticsContext"><Info size={15} /><p>{scopeLabel}. {tab === 'kits' ? 'La période sélectionne la date de vente. Les soldes et versements reflètent leur état actuel.' : 'Les statuts reflètent leur état actuel. Le parc reste un instantané actuel.'}</p></div>
+      <div className="analyticsContext"><Info size={15} /><p>{scopeLabel}. {tab === 'kits' ? 'La période s’applique à la date de souscription. Les soldes et versements reflètent leur état actuel.' : 'Les statuts reflètent leur état actuel. Le parc reste un instantané actuel.'}</p></div>
       {tab === 'overview' || tab === 'kits' ? cardMetrics.length > 0 && <ReportMetricCards metrics={cardMetrics} /> : <ReportActivityKpis module={tab} rows={rows} />}
     </>}
     <ReportScope principal={principal} organization={organization.name} shops={scopedShops} value={territory} dates={filters} onDateChange={update} invalidRange={invalidRange}
@@ -158,7 +158,7 @@ export function ReportsPage({ role }: { role: ReportRole }) {
       defaults={{ zone: '', technician: '', priority: '', category: '', kit: '', search: '', status: '' }}
       activeCount={Object.entries(filters).filter(([key, value]) => key !== 'start' && key !== 'end' && value).length}
       onApply={draft => setFilters(current => ({ ...current, ...draft }))}
-      note={tab === 'kits' ? 'La période s’applique à la date de vente.' : 'La période s’applique aux dates d’enregistrement. Le parc solaire présente son état actuel.'}>
+      note={tab === 'kits' ? 'La période s’applique à la date de souscription.' : 'La période s’applique aux dates d’enregistrement. Le parc solaire présente son état actuel.'}>
       {(draft, setDraft) => <>
         <label>Rechercher<Input aria-label="Rechercher dans le rapport" placeholder="Référence, client, problème…" value={draft.search} onChange={event => { const search = event.target.value; setDraft(current => ({ ...current, search })) }} /></label>
         <label>Statut<Select aria-label="Statut du rapport" value={draft.status} onChange={event => { const status = event.target.value; setDraft(current => ({ ...current, status })) }}><option value="">Tous les statuts</option>{[...new Set([...statuses, ...(draft.status ? [draft.status] : [])])].map(status => <option key={status}>{status}</option>)}</Select></label>
@@ -168,7 +168,7 @@ export function ReportsPage({ role }: { role: ReportRole }) {
         <label>Priorité des tickets<Select value={draft.priority} onChange={event => setDraft(current => ({ ...current, priority: event.target.value }))}><option value="">Toutes les priorités</option>{['Critique', 'Haute', 'Normale'].map(value => <option key={value}>{value}</option>)}</Select></label>
         <label>Type d’incident<Select value={draft.category} onChange={event => setDraft(current => ({ ...current, category: event.target.value }))}><option value="">Tous les incidents</option><option value="production">Production</option><option value="consumption">Consommation</option><option value="communication">Communication</option><option value="integrity">Intégrité du kit</option></Select></label>
         </>}
-        {(kitNames.length > 0 || draft.kit) && <label>{tab === 'kits' ? 'Kit vendu' : 'Kit'}<Select value={draft.kit} onChange={event => setDraft(current => ({ ...current, kit: event.target.value }))}><option value="">Tous les kits</option>{[...new Set([...kitNames, ...(draft.kit ? [draft.kit] : [])])].map(value => <option key={value}>{value}</option>)}</Select></label>}
+        {(kitNames.length > 0 || draft.kit) && <label>Kit<Select value={draft.kit} onChange={event => setDraft(current => ({ ...current, kit: event.target.value }))}><option value="">Tous les kits</option>{[...new Set([...kitNames, ...(draft.kit ? [draft.kit] : [])])].map(value => <option key={value}>{value}</option>)}</Select></label>}
       </>}
     </FilterPopover>{(Object.values(filters).some(Boolean) || territory.province || territory.city || territory.shopIds.length > 0) && <Button secondary onClick={reset}>Effacer les critères</Button>}
     </>} />

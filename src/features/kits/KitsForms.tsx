@@ -2,10 +2,10 @@ import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Boxes, CreditCard, ShoppingCart, type LucideIcon } from 'lucide-react'
 import { Button, CreationActions, CreationPage, CreationSection, CreationSummary, Drawer, Input, Select } from '../../shared/ui'
 import {
-  kitInstallments, kitPaymentMethods, kitSaleBalance, kitSalePaid, kitSaleReference, type Kit, type KitCommand, type KitPaymentMethod, type KitSale,
+  kitNextInstallment, kitOfferSchedule, kitPaymentMethods, kitSaleBalance, kitSalePaid, kitSaleReference, type Kit, type KitCommand, type KitPaymentMethod, type KitSale,
 } from '../../domain/kits'
 import type { IdentityShop } from '../../domain/identity-access'
-import { kitMoney, toCents } from './kit-format'
+import { kitDueDate, kitMoney, toCents } from './kit-format'
 import { KitInstallmentRows } from './KitPaymentTerms'
 
 export type KitFormProps = { close: () => void; run: (command: KitCommand, id: string) => Promise<void> }
@@ -128,27 +128,24 @@ export function KitSaleForm({ kits, shops, initialKit, initialShop, stock, ...fo
   const [quantity, setQuantity] = useState('1')
   const [customer, setCustomer] = useState('')
   const [phone, setPhone] = useState('')
-  const [partial, setPartial] = useState(false)
-  const [deposit, setDeposit] = useState('')
   const payment = useKitPayment()
   const kit = kits.find(kit => kit.id === kitId)
   const unitPrice = kit?.unitPrice || 0
   const available = stock(kitId, shopId)
   const total = unitPrice * Number(quantity)
-  const canPayPartially = Boolean(kit) && kit?.paymentPlan !== null
-  const plan = partial ? kit?.paymentPlan : undefined
-  const schedule = plan ? kitInstallments(unitPrice, plan, Number(quantity)) : undefined
-  const amount = plan ? schedule?.firstPayment ?? NaN : partial ? toCents(deposit) : total
-  return <CommandForm {...form} title="Enregistrer une vente" subtitle="Saisissez le paiement reçu et le shop qui remet le kit au client." label="Confirmer la vente"
-    page={{ section: 'Kit, client et paiement', icon: ShoppingCart, backLabel: 'Retour aux kits', summary:
-      <CreationSummary title="Résumé de la vente" icon={ShoppingCart} items={[
-        { label: 'Référence du kit', value: kit?.sku || '—' }, { label: 'Prix unitaire', value: kit ? kitMoney(unitPrice) : '—' },
+  const schedule = kit && kitOfferSchedule(kit, Number(quantity))
+  return <CommandForm {...form} title="Nouvel abonnement" subtitle="Enregistrez la souscription à la remise du kit. Le client règle le solde par mensualités." label="Ouvrir l’abonnement"
+    page={{ section: 'Kit, client et souscription', icon: ShoppingCart, backLabel: 'Retour aux kits', summary:
+      <CreationSummary title="Résumé de l’abonnement" icon={ShoppingCart} items={[
+        { label: 'Référence du kit', value: kit?.sku || '—' },
+        { label: 'Montant total', value: schedule ? kitMoney(total) : '—' },
+        { label: 'Solde après la souscription', value: schedule ? kitMoney(total - schedule.firstPayment) : '—' },
       ]} /> }}
-    disabled={!kit || !shopId || !available || (partial && !canPayPartially)}
+    disabled={!schedule || !shopId || Number(quantity) > available}
     command={() => ({ kind: 'sale', kitId, shopId, customer, phone, quantity: Number(quantity), unitPrice,
-      paymentPlan: plan ?? undefined, payment: { amount, method: payment.method, reference: payment.reference } })}>
+      paymentPlan: kit?.paymentPlan ?? undefined, payment: { amount: schedule?.firstPayment ?? NaN, method: payment.method, reference: payment.reference } })}>
     <KitSelect kits={kits} value={kitId} onChange={value => {
-      setKit(value); setPartial(false); setDeposit('')
+      setKit(value)
       if (!stock(value, shopId)) setShop(firstShop(value))
     }} />
     <ShopSelect shops={shops} value={shopId} onChange={setShop} />
@@ -158,31 +155,25 @@ export function KitSaleForm({ kits, shops, initialKit, initialShop, stock, ...fo
       <label>Nom du client<Input required maxLength={120} value={customer} onChange={event => setCustomer(event.target.value)} /></label>
       <label>Téléphone <small>(facultatif)</small><Input type="tel" maxLength={30} value={phone} onChange={event => setPhone(event.target.value)} /></label>
     </div>
-    <label>Règlement<Select aria-label="Règlement" value={partial ? 'partial' : 'full'} onChange={event => setPartial(event.target.value === 'partial')}>
-      <option value="full">Paiement intégral</option>
-      {(canPayPartially || partial) && <option value="partial" disabled={!canPayPartially}>{kit?.paymentPlan ? 'Échéancier mensuel' : 'Acompte et versements'}</option>}
-    </Select></label>
     {schedule && <dl className="kitTermsFacts"><KitInstallmentRows schedule={schedule} /></dl>}
-    {partial && canPayPartially && !plan && <label>Acompte reçu (USD)<Input required inputMode="decimal" value={deposit} onChange={event => setDeposit(event.target.value)} /></label>}
-    {partial && !canPayPartially && <p role="alert" className="kitError">Choisissez le paiement intégral pour ce kit.</p>}
-    {schedule?.firstPayment !== 0 && <PaymentFields payment={payment} />}
-    <p className="kitFormNote">Total de la vente <strong>{kitMoney(total)}</strong></p>
+    {schedule && schedule.firstPayment > 0 && <PaymentFields payment={payment} />}
   </CommandForm>
 }
 
 export function KitPaymentForm({ sale, ...form }: KitFormProps & { sale: KitSale }) {
   const balance = kitSaleBalance(sale)
-  const schedule = sale.paymentPlan ? kitInstallments(sale.unitPrice, sale.paymentPlan, sale.quantity) : undefined
-  const suggested = schedule ? (balance <= schedule.lastPayment ? balance : schedule.monthly) : undefined
-  const [amount, setAmount] = useState(suggested === undefined ? '' : (suggested / 100).toFixed(2))
+  const next = kitNextInstallment(sale)
+  const [amount, setAmount] = useState(next ? (next.amount / 100).toFixed(2) : '')
   const payment = useKitPayment()
   return <CommandForm {...form} title="Enregistrer un versement" subtitle={kitSaleReference(sale.id)} label="Enregistrer le versement"
-    page={{ section: 'Paiement reçu', icon: CreditCard, backLabel: 'Retour à la vente', summary:
-      <CreationSummary title="Résumé de la vente" icon={CreditCard} items={[
+    page={{ section: 'Paiement reçu', icon: CreditCard, backLabel: 'Retour à l’abonnement', summary:
+      <CreationSummary title="Résumé de l’abonnement" icon={CreditCard} items={[
         { label: 'Client', value: sale.customer }, { label: 'Kit', value: sale.kitName },
+        { label: 'Déjà encaissé', value: kitMoney(kitSalePaid(sale)) },
+        { label: 'Solde à régler', value: kitMoney(balance) },
       ]} /> }}
     command={() => ({ kind: 'payment', saleId: sale.id, payment: { amount: toCents(amount), method: payment.method, reference: payment.reference } })}>
-    <p className="kitFormNote">Solde à régler <strong>{kitMoney(balance)}</strong></p>
+    {next && <p className="kitFormNote">Mensualité {next.number}{next.date && ` · ${kitDueDate(next.date)}`} <strong>{kitMoney(next.amount)}</strong></p>}
     <label>Montant reçu (USD)<Input required inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} /></label>
     <PaymentFields payment={payment} />
   </CommandForm>
@@ -191,7 +182,7 @@ export function KitPaymentForm({ sale, ...form }: KitFormProps & { sale: KitSale
 export function KitCancellationForm({ sale, ...form }: KitFormProps & { sale: KitSale }) {
   const [reason, setReason] = useState('')
   const [returned, setReturned] = useState(false)
-  return <CommandForm {...form} title="Annuler la vente" subtitle={kitSaleReference(sale.id)} label="Annuler et remettre en stock"
+  return <CommandForm {...form} title="Annuler l’abonnement" subtitle={kitSaleReference(sale.id)} label="Annuler et remettre en stock"
     command={() => ({ kind: 'cancel', saleId: sale.id, reason })}>
     <p className="kitFormNote">Montant déjà enregistré <strong>{kitMoney(kitSalePaid(sale))}</strong></p>
     <p>Tout remboursement se fait auprès du client, en dehors de Djúa.</p>

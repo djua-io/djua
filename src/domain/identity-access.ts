@@ -11,7 +11,8 @@ export type ShopProfile = Required<Pick<IdentityShop, 'name' | 'city' | 'commune
 export function shopProfile({ name, city, commune, province, address, phone, email, hours }: Pick<IdentityShop, keyof ShopProfile>): ShopProfile {
  return { name, city, commune, province: province ?? '', address: address ?? '', phone: phone ?? '', email: email ?? '', hours: hours ?? '' }
 }
-export type IdentityWork = { id: string; organizationId: string; shopId: string; kind: 'commissioning' | 'intervention'; client: string; subject: string; status: string; assigneeId: string; installerId?: string; completed: boolean }
+export type IdentityWork = { id: string; organizationId: string; shopId: string; kind: 'commissioning' | 'intervention'; client: string; subject: string; status: string; assigneeId: string; installerId?: string; installerIds?: string[]; completed: boolean }
+export const workAssignedTo = (work: IdentityWork, userId: string) => work.assigneeId === userId || work.installerId === userId || Boolean(work.installerIds?.includes(userId))
 export type AccessDirectory = { organizations: IdentityOrganization[]; shops: IdentityShop[]; users: IdentityUser[]; work: IdentityWork[] }
 export type UserDraft = IdentityNames & { email: string; phone: string; role: IdentityRole; shopIds: string[] }
 export const identityName = (user: IdentityNames) => [user.prenom, user.nom, user.postnom].filter(Boolean).join(' ')
@@ -25,7 +26,7 @@ export function visibleUsers(actor: IdentityUser, data: AccessDirectory) {
  return data.users.filter(user => actor.role === 'platform-admin' ? user.role !== 'platform-admin' : user.organizationId === actor.organizationId && (actor.role === 'admin' || user.id === actor.id || actor.role === 'shop-admin' && user.role !== 'admin' && user.shopIds.some(id => actor.shopIds.includes(id))))
 }
 export function visibleShops(actor: IdentityUser, data: AccessDirectory) { return data.shops.filter(shop => actor.role === 'platform-admin' || shop.organizationId === actor.organizationId && (actor.role === 'admin' || actor.shopIds.includes(shop.id))) }
-export function visibleWork(actor: IdentityUser, data: AccessDirectory) { return data.work.filter(work => work.organizationId === actor.organizationId && (actor.role === 'admin' || actor.shopIds.includes(work.shopId) && (actor.role === 'shop-admin' || (work.assigneeId === actor.id || work.installerId === actor.id)))) }
+export function visibleWork(actor: IdentityUser, data: AccessDirectory) { return data.work.filter(work => work.organizationId === actor.organizationId && (actor.role === 'admin' || actor.shopIds.includes(work.shopId) && (actor.role === 'shop-admin' || workAssignedTo(work, actor.id)))) }
 export const canManageUsers = (actor: IdentityUser) => ['platform-admin', 'admin', 'shop-admin'].includes(actor.role)
 export const creatableRoles = (actor: IdentityUser): IdentityRole[] => actor.role === 'platform-admin' ? ['admin', 'shop-admin', 'sales', 'technician'] : actor.role === 'admin' ? ['shop-admin', 'sales', 'technician'] : actor.role === 'shop-admin' ? ['sales', 'technician'] : []
 export function userCreationError(actor: IdentityUser, organizationId: string, draft: UserDraft, data: AccessDirectory) {
@@ -49,7 +50,7 @@ export function membershipError(actor: IdentityUser, target: IdentityUser, shopI
  if (shopIds.some(id => !data.shops.some(shop => shop.id === id && shop.organizationId === target.organizationId && shop.active))) return 'Shop inactif ou d’une autre organisation.'
  if (actor.role === 'shop-admin' && [...target.shopIds.filter(id => !actor.shopIds.includes(id))].some(id => !shopIds.includes(id))) return 'Vous ne pouvez pas retirer l’accès à un autre shop.'
  if (actor.role === 'shop-admin' && shopIds.some(id => !target.shopIds.includes(id) && !actor.shopIds.includes(id))) return 'Vous ne pouvez pas affecter un autre shop.'
- if (data.work.some(work => !work.completed && (work.assigneeId === target.id || work.installerId === target.id) && !shopIds.includes(work.shopId))) return 'Réaffectez d’abord les mises en service et interventions ouvertes de ce shop.'
+ if (data.work.some(work => !work.completed && workAssignedTo(work, target.id) && !shopIds.includes(work.shopId))) return 'Réaffectez d’abord les mises en service et interventions ouvertes de ce shop.'
 }
 export function assignmentError(actor: IdentityUser, work: IdentityWork, assignee: IdentityUser | undefined, data: AccessDirectory) {
  if (!['admin', 'shop-admin'].includes(actor.role) || !visibleWork(actor, data).some(item => item.id === work.id)) return 'Cette affectation ne relève pas de votre périmètre.'

@@ -22,6 +22,6 @@ export function attachReportScope(rows: ReportRow[], principal: ReportPrincipal,
     const shopId = workspaceShopId(row.shopId) || (row.module === 'installations' ? installationShop(row.id, principal.organizationId) : '')
     const shop = shopNames.get(shopId)
     return { ...row, organizationId: principal.organizationId, shopId, shopName: shop?.name, city: shop?.city, province: shop?.province,
-      technicianId: technician(row.technicianId), installerId: row.installerId && technician(row.installerId) }
+      technicianId: technician(row.technicianId), installerId: row.installerId && technician(row.installerId), installerIds: row.installerIds?.map(technician) }
   })
 }

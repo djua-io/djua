@@ -1,12 +1,14 @@
-import { useState } from 'react'
+import { useState, type ComponentType } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, CircleCheck, MapPin, Pencil, Plus, Search, Store, UsersRound } from 'lucide-react'
 import { identityName, visibleShops, visibleUsers, type AccessDirectory, type IdentityShop, type IdentityUser } from '../../domain/identity-access'
 import { operationalLocationOptions, shopsMatchingOperationalFilters } from '../../domain/operational-filters'
+import { kitSaleBalance } from '../../domain/kits'
 import { calculateReportMetrics, reportModuleLabels, reportOverviewMetricIds, type OperationalReportModule } from '../../domain/reports'
 import { activatableRow, Button, DataTable, DetailCard, FilterTabs, Input, KpiCard, KpiGrid, Select, TableEmptyState } from '../../shared/ui'
 import { ReportActivityKpis, ReportMetricCards } from '../reports'
 import { readReportRows } from '../reports/data'
+import { useKitSales } from '../kits/data'
 import { ShopEditor } from './AccessForms'
 import { shopCreationPath } from './access-navigation'
 import { useAccessSession } from './AccessSession'
@@ -22,6 +24,7 @@ const activityModules: OperationalReportModule[] = ['quotes', 'commissioning', '
 const shopTabs = [
   { value: 'about' as const, label: 'À propos' },
   ...activityModules.map(value => ({ value, label: reportModuleLabels[value] })),
+  { value: 'kits' as const, label: reportModuleLabels.kits },
   { value: 'agents' as const, label: 'Agents' },
 ]
 
@@ -98,7 +101,9 @@ function ShopDirectory({ shops, members }: { shops: IdentityShop[]; members: Ide
   </section>
 }
 
-function ShopDetails({ shop, user, data }: { shop: IdentityShop; user: IdentityUser; data: AccessDirectory }) {
+type KitsPanel = ComponentType<{ shop: IdentityShop; actorId: string }>
+
+function ShopDetails({ shop, user, data, KitsPanel }: { shop: IdentityShop; user: IdentityUser; data: AccessDirectory; KitsPanel: KitsPanel }) {
   const [editing, setEditing] = useState(false)
   const [saved, setSaved] = useState(false)
   const { state } = useLocation()
@@ -107,6 +112,14 @@ function ShopDetails({ shop, user, data }: { shop: IdentityShop; user: IdentityU
   const rows = readReportRows().filter(row => row.shopId === shop.id)
   const activityRows = rows.filter(row => row.module === tab)
   const overview = calculateReportMetrics(rows).filter(metric => reportOverviewMetricIds.includes(metric.id))
+  const { sales, error: kitError } = useKitSales(user.id)
+  const shopSubscriptions = sales?.filter(sale => sale.shopId === shop.id && !sale.cancellation)
+  overview.push({
+    id: 'kits-sold', module: 'kits', label: 'Kits souscrits', unit: 'number',
+    value: shopSubscriptions?.reduce((quantity, sale) => quantity + sale.quantity, 0) ?? null,
+    detail: shopSubscriptions ? `${shopSubscriptions.filter(sale => kitSaleBalance(sale) > 0).length} en cours · ${shopSubscriptions.filter(sale => kitSaleBalance(sale) === 0).length} soldés`
+      : kitError ? 'Abonnements indisponibles' : 'Chargement des abonnements…',
+  })
   const location = [shop.commune, shop.city, shop.province].filter(Boolean)
 
   return <section className="workspacePage shopManagementPage">
@@ -124,6 +137,7 @@ function ShopDetails({ shop, user, data }: { shop: IdentityShop; user: IdentityU
     {(saved || state?.created) && <p role="status" className="accessSuccess"><CircleCheck size={17} />{saved ? 'Shop mis à jour.' : 'Shop créé.'}</p>}
     {tab === 'about' ? <ShopAbout shop={shop} administrators={shopAdministratorNames(visibleUsers(user, data).filter(member => member.shopIds.includes(shop.id)))} />
       : tab === 'agents' ? <AccessSettingsPanel user={user} data={data} section="access" shopId={shop.id} />
+      : tab === 'kits' ? <KitsPanel shop={shop} actorId={user.id} />
       : <>
         <ReportActivityKpis module={tab} rows={activityRows} />
         <ShopActivityTable module={tab} rows={activityRows} />
@@ -132,7 +146,7 @@ function ShopDetails({ shop, user, data }: { shop: IdentityShop; user: IdentityU
   </section>
 }
 
-export function ShopManagementPage() {
+export function ShopManagementPage({ KitsPanel }: { KitsPanel: KitsPanel }) {
   const { user, data } = useAccessSession()
   const { shopId } = useParams()
   if (user?.role !== 'admin') return null
@@ -141,7 +155,7 @@ export function ShopManagementPage() {
   if (!shopId) return <ShopDirectory shops={shops} members={visibleUsers(user, data)} />
 
   const shop = shops.find(item => item.id === shopId)
-  if (shop) return <ShopDetails key={shop.id} shop={shop} user={user} data={data} />
+  if (shop) return <ShopDetails key={user.id + ':' + shop.id} shop={shop} user={user} data={data} KitsPanel={KitsPanel} />
 
   return <section className="workspacePage shopManagementPage"><TableEmptyState icon={Store} title="Shop introuvable" description="Ce shop n’est pas disponible dans votre organisation." /><Link className="shopBackLink" to="/shops"><ArrowLeft size={16} />Retour aux shops</Link></section>
 }

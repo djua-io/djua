@@ -4,8 +4,7 @@ import { ArrowRight, CircleCheck, Clock3, Phone, Save, Store } from 'lucide-reac
 import { shopProfile, type IdentityShop, type ShopProfile } from '../../domain/identity-access'
 import { formatShopHours, readShopHours, shopHoursError, type ShopHoursGroup } from '../../domain/shop-hours'
 import { Button, Input, Select, TableEmptyState } from '../../shared/ui'
-import { ShopLocationFields, shopUsersPath, updateShopProfile } from '../access'
-import { ShopHoursSettings } from './ShopHoursSettings'
+import { ShopHoursEditor, ShopLocationFields, shopUsersPath, updateShopProfile } from '../access'
 import { SettingsPanel } from './SettingsPanels'
 
 type Draft = { original: ShopProfile; value: ShopProfile; hours?: ShopHoursGroup[] }
@@ -91,7 +90,7 @@ export function ShopProfileSettings({ title, description, shops }: { title: stri
       </div>
      </SettingsPanel>
      <SettingsPanel title="Horaires d’ouverture" icon={Clock3} description="Sélectionnez les jours qui partagent les mêmes créneaux.">
-      <ShopHoursSettings groups={draft?.hours ?? readShopHours(value.hours)} previous={value.hours} onChange={hours => update({}, hours)} />
+      <ShopHoursEditor groups={draft?.hours ?? readShopHours(value.hours)} previous={value.hours} onChange={hours => update({}, hours)} />
      </SettingsPanel>
     </div>
     <aside className="configurationContext" aria-label="Résumé des paramètres">

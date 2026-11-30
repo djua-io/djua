@@ -1,23 +1,24 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AlertCircle, BadgeCheck, Boxes, CircleDollarSign, Package, PackagePlus, Plus, ReceiptText, Search, ShoppingCart } from 'lucide-react'
 import { Button, CreationPage, FilterTabs, Input, KpiCard, KpiGrid, Select, TableEmptyState } from '../../shared/ui'
 import { useAccessSession } from '../access'
-import { canManageKitStock, canOpenKits, kitSaleBalance, kitSaleReference, type Kit, type KitCommand } from '../../domain/kits'
+import { canManageKitStock, canOpenKits, kitOfferSchedule, kitSaleBalance, kitSaleReference, type Kit, type KitCommand } from '../../domain/kits'
 import { visibleShops, type IdentityShop, type IdentityUser } from '../../domain/identity-access'
 import { demoOrganizationId } from '../../domain/workspace-access'
 import { KitCancellationForm, KitPaymentForm, KitSaleForm, KitStockForm } from './KitsForms'
 import { KitOfferForm } from './KitOfferEditor'
 import { KitInventory, KitOffersTable, KitSaleDetails, KitSales } from './KitsTables'
 import { KitDetails, type KitDetailsTab } from './KitDetails'
-import { readKits, saveKitCommand, subscribeToKits, type KitsView } from './kits-repository'
+import { saveKitCommand } from './kits-repository'
+import { useKitsView } from './useKitsView'
 import { kitMoney } from './kit-format'
 import './kits.css'
 
 type KitTab = 'offers' | 'stock' | 'sales'
 type Panel =
   | { kind: 'offer'; kit: Kit }
-  | { kind: 'details' | 'cancel'; saleId: string }
+  | { kind: 'cancel'; saleId: string }
 type KitAction = 'stock' | 'vente' | 'versement'
 
 const textKey = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('fr').trim()
@@ -26,8 +27,7 @@ function KitsWorkspace({ user, shops }: { user: IdentityUser; shops: IdentitySho
   const navigate = useNavigate()
   const { kitId } = useParams()
   const { state } = useLocation()
-  const [view, setView] = useState<KitsView>()
-  const [error, setError] = useState('')
+  const { view, setView, error } = useKitsView(user.id)
   const [feedback, setFeedback] = useState(() => state?.kitCreated ? 'Kit enregistré.' : '')
   const [query, setQuery] = useState('')
   const [panel, setPanel] = useState<Panel>()
@@ -39,6 +39,7 @@ function KitsWorkspace({ user, shops }: { user: IdentityUser; shops: IdentitySho
   const detailTab = requestedTab === 'stock' || requestedTab === 'payments' ? requestedTab : 'overview'
   const setTab = (value: KitTab | KitDetailsTab) => setParams(current => {
     const next = new URLSearchParams(current)
+    next.delete('subscription')
     if (value === 'offers' || value === 'overview') next.delete('tab')
     else next.set('tab', value)
     return next
@@ -55,31 +56,15 @@ function KitsWorkspace({ user, shops }: { user: IdentityUser; shops: IdentitySho
     const next = new URLSearchParams(current)
     if (id) next.set('shop', id)
     else next.delete('shop')
+    next.delete('subscription')
     return next
   })
   const preferredShop = selectedShop?.active ? selectedShop.id : undefined
   const inScope = (id: string) => (!selectedShop || id === selectedShop.id) && shops.some(shop => shop.id === id)
 
-  useEffect(() => {
-    let version = 0
-    const refresh = () => {
-      const request = ++version
-      readKits(user.id).then(next => {
-        if (request !== version) return
-        setView(next)
-        setError('')
-      }).catch(() => {
-        if (request === version) setError('Le registre des kits est indisponible. Réessayez.')
-      })
-    }
-    refresh()
-    const unsubscribe = subscribeToKits(refresh)
-    return () => { version++; unsubscribe() }
-  }, [user.id, user.role, user.organizationId])
-
   const kits = view?.kits ?? []
   const stock = view?.stock ?? []
-  const activeKits = kits.filter(kit => kit.active)
+  const activeKits = kits.filter(kit => kit.active && kitOfferSchedule(kit))
   const findStock = (kitId: string, shopId: string) => stock.find(row => row.kitId === kitId && row.shopId === shopId)?.quantity ?? 0
   const activeQuantity = (kitId: string) => activeShops.reduce((total, shop) => total + (inScope(shop.id) ? findStock(kitId, shop.id) : 0), 0)
   const scopedStock = stock.filter(row => inScope(row.shopId))
@@ -95,11 +80,10 @@ function KitsWorkspace({ user, shops }: { user: IdentityUser; shops: IdentitySho
   })
   const inventoryRows = inventory.filter(row => matching(row.kit.name, row.kit.sku, shopName(row.shopId)))
   const statuses = inventory.filter(row => row.activeShop && row.kit.active && row.quantity <= row.kit.lowStock)
-  const openSale = (saleId: string) => setPanel({ kind: 'details', saleId })
   const action = params.get('action')
   const actionKit = params.get('kit') ?? kitId
   const actionShop = params.get('boutique') ?? preferredShop
-  const paymentSale = view?.sales.find(item => item.id === params.get('vente') && !item.cancellation && kitSaleBalance(item) > 0)
+  const paymentSale = sales.find(item => item.id === params.get('vente') && !item.cancellation && kitSaleBalance(item) > 0)
   const clearActionParams = (current: URLSearchParams) => {
     const next = new URLSearchParams(current)
     for (const param of ['action', 'kit', 'boutique', 'vente']) next.delete(param)
@@ -116,7 +100,19 @@ function KitsWorkspace({ user, shops }: { user: IdentityUser; shops: IdentitySho
   }
   const closeAction = () => setParams(clearActionParams, { replace: true })
   const sellKit = (id: string) => startAction('vente', { kit: id, boutique: preferredShop })
-  const sale = panel && 'saleId' in panel ? view?.sales.find(item => item.id === panel.saleId && shops.some(shop => shop.id === item.shopId)) : undefined
+  const sale = sales.find(item => item.id === params.get('subscription'))
+  const openSale = (saleId: string, replace = false) => {
+    setPanel(undefined)
+    const next = clearActionParams(params)
+    next.set('subscription', saleId)
+    if (!kitId) next.set('tab', 'sales')
+    setParams(next, { replace })
+  }
+  const closeSale = () => setParams(current => {
+    const next = new URLSearchParams(current)
+    next.delete('subscription')
+    return next
+  }, { replace: true })
   const close = () => setPanel(undefined)
 
   async function run(command: KitCommand, id: string) {
@@ -132,17 +128,17 @@ function KitsWorkspace({ user, shops }: { user: IdentityUser; shops: IdentitySho
         return
       }
       case 'sale':
-        if (!kitId) {
-          const filters = new URLSearchParams({ tab: 'sales' })
-          if (selectedShop?.id === command.shopId) filters.set('shop', command.shopId)
-          setParams(filters, { replace: true })
-          setQuery('')
-        } else closeAction()
-        setFeedback('Vente enregistrée. Le stock du shop a été mis à jour.')
-        openSale(id)
+        setQuery('')
+        setFeedback('Abonnement ouvert. Le stock du shop a été mis à jour.')
+        openSale(id, true)
         return
-      case 'payment': closeAction(); setFeedback('Versement enregistré.'); openSale(command.saleId); return
-      case 'cancel': setFeedback('Vente annulée. Les kits ont été remis en stock.'); openSale(command.saleId); return
+      case 'payment': {
+        const updated = next.sales.find(item => item.id === command.saleId)
+        setFeedback(updated && kitSaleBalance(updated) === 0 ? 'Versement enregistré. L’abonnement est soldé.' : 'Versement enregistré.')
+        openSale(command.saleId, true)
+        return
+      }
+      case 'cancel': setFeedback('Abonnement annulé. Les kits ont été remis en stock.'); close(); return
     }
   }
 
@@ -157,32 +153,34 @@ function KitsWorkspace({ user, shops }: { user: IdentityUser; shops: IdentitySho
     if (view && validShop && activeShops.length && action === 'stock' && canManageStock && kits.length && (!actionKit || kits.some(kit => kit.id === actionKit))) {
       return <KitStockForm {...shopAndKit} kits={kits} run={run} close={closeAction} />
     }
-    if (view && validShop && activeShops.length && action === 'vente' && activeKits.length && (!actionKit || activeKits.some(kit => kit.id === actionKit))) {
-      return <KitSaleForm {...shopAndKit} kits={activeKits} run={run} close={closeAction} />
+    const subscriptionShops = activeShops.filter(shop => inScope(shop.id))
+    if (view && action === 'vente' && subscriptionShops.length && (!actionShop || subscriptionShops.some(shop => shop.id === actionShop))
+      && activeKits.length && (!actionKit || activeKits.some(kit => kit.id === actionKit))) {
+      return <KitSaleForm {...shopAndKit} shops={subscriptionShops} kits={activeKits} run={run} close={closeAction} />
     }
-    if (view && action === 'versement' && paymentSale) return <KitPaymentForm sale={paymentSale} run={run} close={() => { closeAction(); openSale(paymentSale.id) }} />
+    if (view && action === 'versement' && paymentSale) return <KitPaymentForm key={paymentSale.id} sale={paymentSale} run={run} close={() => openSale(paymentSale.id, true)} />
     return <CreationPage title="Opération indisponible" backLabel={backLabel} onBack={closeAction}>
-      <TableEmptyState icon={Package} title="Impossible d’ouvrir cette opération" description={error || 'Vérifiez que le kit, le shop ou la vente est accessible.'} />
+      <TableEmptyState icon={Package} title="Impossible d’ouvrir cette opération" description={error || 'Vérifiez que le kit, le shop ou l’abonnement est accessible.'} />
     </CreationPage>
   }
   return <section className={'workspacePage kitsPage' + (kitId ? ' productDetailPage' : '')}>
     {!kitId && <><header className="workspaceHeading workspacePageHeader">
-      <div><h1>Kits solaires</h1><p>Consultez les offres et enregistrez les ventes de kits par shop.</p></div>
+      <div><h1>Kits solaires</h1><p>Consultez les offres, gérez les stocks et suivez les abonnements par shop.</p></div>
       <div className="workspaceActions">
         {canEditOffers && <Link className="button secondary" to={createPath}><Plus size={17} aria-hidden="true" />Ajouter un kit</Link>}
         {tab === 'stock' && canManageStock && <Button secondary disabled={!kits.length || !activeShops.length} onClick={() => startAction('stock', { boutique: preferredShop })}><PackagePlus size={17} aria-hidden="true" />Mouvement de stock</Button>}
-        <Button disabled={!activeKits.some(kit => activeQuantity(kit.id) > 0)} onClick={() => startAction('vente', { boutique: preferredShop })}><ShoppingCart size={17} aria-hidden="true" />Nouvelle vente</Button>
+        <Button disabled={!activeKits.some(kit => activeQuantity(kit.id) > 0)} onClick={() => startAction('vente', { boutique: preferredShop })}><ShoppingCart size={17} aria-hidden="true" />Nouvel abonnement</Button>
       </div>
     </header>
     {view && <KpiGrid label="Indicateurs des kits">
-      <KpiCard icon={Package} label="Offres actives" value={activeKits.length} description="Kits proposés à la vente" tone="orange" />
+      <KpiCard icon={Package} label="Offres actives" value={activeKits.length} description="Kits ouverts à la souscription" tone="orange" />
       <KpiCard icon={Boxes} label="Kits en stock" value={inventory.reduce((total, row) => total + row.quantity, 0)}
         description={canManageStock ? `${statuses.length} références en stock bas ou en rupture par shop` : 'Unités dans le périmètre sélectionné'} tone="blue" />
-      <KpiCard icon={ReceiptText} label="Ventes enregistrées" value={sales.filter(sale => !sale.cancellation).length} description={canManageStock ? 'Ventes du périmètre sélectionné' : 'Vos ventes de kits'} tone="green" />
-      <KpiCard icon={CircleDollarSign} label="Solde à encaisser" value={kitMoney(sales.reduce((total, sale) => total + kitSaleBalance(sale), 0))} description="Reste dû sur les ventes" tone="amber" />
+      <KpiCard icon={ReceiptText} label="Abonnements en cours" value={sales.filter(sale => kitSaleBalance(sale) > 0).length} description={canManageStock ? 'Abonnements du périmètre sélectionné' : 'Vos abonnements avec un solde à régler'} tone="green" />
+      <KpiCard icon={CircleDollarSign} label="Solde à encaisser" value={kitMoney(sales.reduce((total, sale) => total + kitSaleBalance(sale), 0))} description="Reste dû sur les abonnements" tone="amber" />
     </KpiGrid>}
     <FilterTabs<KitTab> label="Rubriques des kits" value={tab} onChange={value => { setQuery(''); setFeedback(''); setTab(value) }}
-      options={[{ value: 'offers', label: 'Offres' }, ...(canManageStock ? [{ value: 'stock' as const, label: 'Inventaire' }] : []), { value: 'sales', label: 'Ventes' }]} />
+      options={[{ value: 'offers', label: 'Offres' }, ...(canManageStock ? [{ value: 'stock' as const, label: 'Inventaire' }] : []), { value: 'sales', label: 'Abonnements' }]} />
     <div className="kitFilters">
       <label><Search size={17} aria-hidden="true" /><Input aria-label="Rechercher" placeholder={tab === 'sales' ? 'Référence, nom du client ou kit…' : 'Nom, référence ou équipement…'} value={query} onChange={event => setQuery(event.target.value)} /></label>
       <Select aria-label="Filtrer par shop" disabled={!shops.length} value={selectedShop?.id ?? ''} onChange={event => setShopFilter(event.target.value)}>
@@ -214,15 +212,15 @@ function KitsWorkspace({ user, shops }: { user: IdentityUser; shops: IdentitySho
       <Link className="button secondary" to={'/kits' + shopSearch}>Voir les kits</Link>
     </>}
     {panel?.kind === 'offer' && canEditOffers && <KitOfferForm {...form} kit={panel.kit} />}
-    {sale && panel?.kind === 'details' && <KitSaleDetails sale={sale} shopName={shopName} close={close}
+    {sale && !panel && <KitSaleDetails sale={sale} shopName={shopName} close={closeSale}
       pay={() => startAction('versement', { vente: sale.id })}
       cancel={canManageStock ? () => setPanel({ kind: 'cancel', saleId: sale.id }) : undefined} />}
-    {sale && panel?.kind === 'cancel' && canManageStock && <KitCancellationForm sale={sale} {...form} close={() => openSale(sale.id)} />}
+    {sale && panel?.kind === 'cancel' && panel.saleId === sale.id && canManageStock && <KitCancellationForm sale={sale} {...form} />}
   </section>
 }
 
 export function KitsPage() {
   const { user, data } = useAccessSession()
   if (!user || !canOpenKits(user.role)) return null
-  return <KitsWorkspace user={user} shops={visibleShops(user, data)} />
+  return <KitsWorkspace key={user.id + ':' + user.organizationId + ':' + user.role} user={user} shops={visibleShops(user, data)} />
 }

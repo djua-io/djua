@@ -65,6 +65,18 @@ const addressRules = loadTypescript('src/domain/commissioning-address.ts')
 const sizingCustomer = loadTypescript('src/domain/sizing-customer.ts')
 const financing = loadTypescript('src/domain/financing.ts')
 const sizingPayment = loadTypescript('src/features/sizing/payment/payment-repository.ts')
+test('Time ranges preserve stored text and sizing totals handle split and overnight usage', () => {
+  const { formatTimeSlot, readTimeSlot, normaliseClockTime } = loadTypescript('src/shared/lib/clock-times.ts')
+  const { dailyUsageHours } = loadTypescript('src/domain/sizing.ts')
+  const ranges = ['22:00 – 02:00', '08:00–12:00'].map(readTimeSlot)
+  assert.equal(formatTimeSlot(ranges[0]), '22:00 – 02:00')
+  assert.equal(normaliseClockTime('930'), '09:30')
+  assert.equal(dailyUsageHours(ranges), 8)
+  assert.equal(dailyUsageHours(['00:00 – 03:00', '22:00 – 00:00'].map(readTimeSlot)), 5)
+  assert.equal(dailyUsageHours([...ranges, readTimeSlot('01:00 – 03:00')]), undefined)
+  assert.equal(dailyUsageHours([readTimeSlot('08:00 – ')]), undefined)
+  assert.equal(dailyUsageHours([readTimeSlot('08:00 – 09:00 – 12:00')]), undefined)
+})
 test('Payment selection uses the system duration and preserves quote data for both modes', () => {
   const original = { payment: 'plan', plan: 12, status: 'Brouillon', activities: ['Devis créé'], other: 'kept' }
   const selected = financing.systemPaymentSelection(original, 'plan')
@@ -552,6 +564,33 @@ test('Creation retains the accepted quote, allocates unique references and reope
   const planned = commissioning.createCommissioningFromAcceptedQuote(acceptedDemo(), [], { ...createOptions, technicianId: 'T1', scheduledDate: '2026-11-05' })
   assert.equal(planned.status, 'À planifier')
   assert.equal(move(planned, { acceptedQuote: undefined }).acceptedQuote.id, planned.quoteId)
+})
+test('Kit commissioning snapshots the subscription and saves a complete appointment for the team', () => {
+  const { createCommissioningFromKit, commissioningInstallers, commissioningScheduleError } = commissioning
+  const sale = { id: 'subscription-one', shopId: 'demo-limete', kitName: 'Kit TV', sku: 'KIT-TV', quantity: 2, sellerId: 'sales', customer: 'Client test', phone: '' }
+  const planning = { scheduledDate: '2026-11-06', timeSlot: '08:00 – 12:00', installerIds: ['T1', 'T2', 'T2'] }
+  const policy = { workingDays: [5], slots: ['08:00 – 12:00'] }
+  assert.equal(commissioningScheduleError(planning, '2026-11-05', policy), undefined)
+  assert.match(commissioningScheduleError({ ...planning, scheduledDate: '2026-11-07' }, '2026-11-05', policy), /jour de rendez-vous/)
+  assert.match(commissioningScheduleError({ ...planning, timeSlot: '12:00 – 18:00' }, '2026-11-05', policy), /créneau/)
+  const options = { ...createOptions, ...planning, address: '1 avenue de test', zone: 'Limete' }
+  const created = createCommissioningFromKit(sale, [], options)
+  assert.equal(created.status, 'Planifiée')
+  assert.deepEqual(commissioningInstallers(created), ['T1', 'T2'])
+  assert.equal(created.workflow.timeSlot, planning.timeSlot)
+  assert.equal(created.kitSubscription.quantity, 2)
+  assert.equal(commissioningQuote.withCommissioningQuote(created).acceptedQuote, undefined)
+  assert.equal(createCommissioningFromKit({ ...sale, kitName: 'Autre offre' }, [created], options), created)
+  assert.throws(() => createCommissioningFromKit({ ...sale, cancellation: {} }, [], options), /annulé/)
+  const quoteDossier = commissioning.createCommissioningFromAcceptedQuote(acceptedDemo(), [created], options)
+  assert.equal(quoteDossier.status, 'Planifiée')
+  assert.notEqual(quoteDossier.installationId, created.installationId)
+  const report = loadTypescript('src/domain/reports.ts')
+  const access = loadTypescript('src/domain/report-access.ts')
+  const [row] = report.buildReportRows({ quotes: [], commissions: [created], installations: [], tickets: [] }, '2026-11-05')
+  const principal = { role: 'technician', userId: 'T2', technicianId: 'T2', organizationId: 'org', shopIds: [sale.shopId] }
+  assert.equal(access.authorizeReportRows([{ ...row, organizationId: 'org' }], principal).length, 1)
+  assert.equal(access.authorizeReportRows([{ ...row, organizationId: 'org' }], { ...principal, shopIds: ['demo-gombe'] }).length, 0)
 })
 test('Existing demo dossiers gain their own complete quote while preserving all recorded work', () => {
   const old = { ...prepared(), quoteId: 'OE-2026-01124', client: 'Maison Bolingo', address: 'Avenue de la Justice, Gombe', history: [] }

@@ -71,3 +71,9 @@
 
 main .card.commissionFollowup--late { border-color:#f1ce9b; }
 .commissionFollowup--late .workflowSummaryNext { background:#fff8eb; border-color:#f1ce9b; }
+.commissionCreateFields,.commissionTeamFields { min-width:0; margin:0; padding:0; border:0; }
+.commissionTeamFields { display:grid; gap:8px; margin-bottom:8px; }
+.commissionTeamFields legend { margin-bottom:8px; padding:0; color:#17253d; font-weight:650; }
+.commissionTeamFields .commissionTeamOption { display:flex; align-items:flex-start; flex-direction:row; gap:9px; padding:9px 12px; border:1px solid #dce4ee; border-radius:7px; background:#fff; }
+.commissionTeamOption input { margin-top:3px; accent-color:#ff5a00; }
+.commissionTeamOption small { display:block; color:#596b87; }

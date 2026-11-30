@@ -1,0 +1,10 @@
+.shopHoursSettings { display:grid; gap:16px; min-width:0; }
+.shopHoursSettings .shopHoursGroup { position:relative; display:grid; gap:12px; min-width:0; margin:0; padding:14px; border:1px solid #e8e8e8; border-radius:8px; }
+.shopHoursGroup legend { padding:0 6px; color:#243650; font-size:14px; font-weight:650; }
+.shopHoursGroup .weekdayPicker { padding-right:34px; }
+.shopHoursAdd,.shopHoursDelete { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:33px; border:0; border-radius:6px; background:transparent; color:#ad4500; font:inherit; font-size:14px; font-weight:650; }
+.shopHoursAdd { justify-self:start; padding:4px 6px; }
+.shopHoursDelete { position:absolute; top:9px; right:12px; width:34px; color:#59677c; }
+.shopHoursAdd:hover,.shopHoursDelete:hover { background:#fff1e7; color:#ad4500; }
+.shopHoursSettings .shopHoursPrevious { margin:0; color:#526681; overflow-wrap:anywhere; }
+.shopHoursPrevious strong { display:block; color:#243650; }

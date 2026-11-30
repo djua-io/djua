@@ -17,8 +17,6 @@ function useKitOfferDraft(kit?: Kit) {
   const [draft, setDraft] = useState({
     name: kit?.name ?? '',
     sku: kit?.sku ?? '',
-    price: kit ? (kit.unitPrice / 100).toFixed(2) : '',
-    hasPaymentPlan: !kit || Boolean(kit.paymentPlan),
     firstPayment: kit?.paymentPlan ? (kit.paymentPlan.firstPayment / 100).toFixed(2) : '',
     monthly: originalSchedule ? (originalSchedule.monthly / 100).toFixed(2) : '',
     months: String(kit?.paymentPlan?.months ?? 18),
@@ -30,15 +28,13 @@ function useKitOfferDraft(kit?: Kit) {
   const updateContents = (change: (parts: KitComponent[]) => KitComponent[]) => {
     setDraft(current => ({ ...current, contents: change(current.contents) }))
   }
-  const paymentPlan = draft.hasPaymentPlan ? { firstPayment: toCents(draft.firstPayment), months: Number(draft.months) } : null
+  const paymentPlan = { firstPayment: toCents(draft.firstPayment), months: Number(draft.months) }
   const monthly = toCents(draft.monthly)
-  const keepsOriginalTariff = originalSchedule && paymentPlan && paymentPlan.firstPayment === originalSchedule.firstPayment
+  const keepsOriginalTariff = originalSchedule && paymentPlan.firstPayment === originalSchedule.firstPayment
     && paymentPlan.months === originalSchedule.months && monthly === originalSchedule.monthly
   // Preserve the final installment of existing plans that had a rounding adjustment.
-  const price = paymentPlan
-    ? (keepsOriginalTariff && kit ? kit.unitPrice : kitTariffTotal(paymentPlan, monthly) ?? NaN)
-    : toCents(draft.price)
-  const schedule = paymentPlan ? kitInstallments(price, paymentPlan) : undefined
+  const price = keepsOriginalTariff && kit ? kit.unitPrice : kitTariffTotal(paymentPlan, monthly) ?? NaN
+  const schedule = kitInstallments(price, paymentPlan)
   const command = (): KitCommand => ({
     kind: 'offer',
     kit: {
@@ -63,20 +59,16 @@ function KitInformationFields({ editor }: { editor: KitOfferDraft }) {
 function KitPaymentFields({ editor }: { editor: KitOfferDraft }) {
   const { draft, update, price, schedule } = editor
   return <div className="kitPaymentFields">
-    <label className="kitFormCheck"><Input type="checkbox" checked={draft.hasPaymentPlan}
-      onChange={event => update({ hasPaymentPlan: event.target.checked })} />Proposer un paiement mensuel</label>
-    {draft.hasPaymentPlan ? <>
-      <div className="kitFormPair">
-        <label>Souscription (USD)<Input required inputMode="decimal" value={draft.firstPayment}
-          onChange={event => update({ firstPayment: event.target.value })} /></label>
-        <label>Réabonnement mensuel (USD)<Input required inputMode="decimal" value={draft.monthly}
-          onChange={event => update({ monthly: event.target.value })} /></label>
-        <label>Durée de paiement (mois)<Input required type="number" min={1} step={1} value={draft.months}
-          onChange={event => update({ months: event.target.value })} /></label>
-      </div>
-      <p className="kitFormNote" aria-live="polite">Prix total <strong>{schedule ? kitMoney(price) : '—'}</strong></p>
-      {schedule && schedule.lastPayment !== schedule.monthly && <p className="kitFormNote">Dernière mensualité <strong>{kitMoney(schedule.lastPayment)}</strong></p>}
-    </> : <label>Prix de vente (USD)<Input required inputMode="decimal" value={draft.price} onChange={event => update({ price: event.target.value })} /></label>}
+    <div className="kitFormPair">
+      <label>Souscription initiale (USD)<Input required inputMode="decimal" value={draft.firstPayment}
+        onChange={event => update({ firstPayment: event.target.value })} /></label>
+      <label>Réabonnement mensuel (USD)<Input required inputMode="decimal" value={draft.monthly}
+        onChange={event => update({ monthly: event.target.value })} /></label>
+      <label>Durée de l’abonnement (mois)<Input required type="number" min={1} step={1} value={draft.months}
+        onChange={event => update({ months: event.target.value })} /></label>
+    </div>
+    <p className="kitFormNote" aria-live="polite">Montant total <strong>{schedule ? kitMoney(price) : '—'}</strong></p>
+    {schedule && schedule.lastPayment !== schedule.monthly && <p className="kitFormNote">Dernière mensualité <strong>{kitMoney(schedule.lastPayment)}</strong></p>}
   </div>
 }
 
@@ -85,7 +77,7 @@ function KitAvailabilityFields({ editor }: { editor: KitOfferDraft }) {
   return <>
     <label>Seuil d’alerte par shop<Input required type="number" min={0} step={1} value={draft.threshold}
       onChange={event => update({ threshold: event.target.value })} /></label>
-    <label className="kitFormCheck"><Input type="checkbox" checked={draft.active} onChange={event => update({ active: event.target.checked })} />Disponible à la vente</label>
+    <label className="kitFormCheck"><Input type="checkbox" checked={draft.active} onChange={event => update({ active: event.target.checked })} />Ouvert à la souscription</label>
   </>
 }
 
@@ -160,7 +152,7 @@ function KitCreateForm({ actorId }: { actorId: string }) {
   }, editor.command)
 
   return <section className="workspacePage productCreatePage kitCreatePage">
-    <header className="productCreateHead"><div><h1>Ajouter un kit</h1><p>Créez une offre à vendre et à suivre par shop.</p></div></header>
+    <header className="productCreateHead"><div><h1>Ajouter un kit</h1><p>Créez une offre d’abonnement disponible par shop.</p></div></header>
     <form onSubmit={submit}>
       <div className="productCreateLayout">
         <div className="productCreateForm">
@@ -171,7 +163,7 @@ function KitCreateForm({ actorId }: { actorId: string }) {
             <KitFormSection title="Composition du kit" description="Ajoutez les éléments du kit et indiquez leurs quantités." icon={Layers}>
               <KitComponentsFields editor={editor} />
             </KitFormSection>
-            <KitFormSection title="Modalités de paiement" description="Saisissez le montant de la souscription, le réabonnement mensuel et la durée, ou choisissez un paiement intégral." icon={CreditCard}>
+            <KitFormSection title="Modalités de paiement" description="Définissez le versement initial, le réabonnement mensuel et la durée." icon={CreditCard}>
               <KitPaymentFields editor={editor} />
             </KitFormSection>
           </fieldset>
@@ -187,7 +179,7 @@ function KitCreateForm({ actorId }: { actorId: string }) {
             <dl>
               <dt>Nom</dt><dd>{draft.name.trim() || '—'}</dd>
               <dt>Référence</dt><dd>{draft.sku.trim().toUpperCase() || '—'}</dd>
-              <dt>Prix de vente</dt><dd>{Number.isFinite(price) ? kitMoney(price) : '—'}</dd>
+              <dt>Montant total</dt><dd>{Number.isFinite(price) ? kitMoney(price) : '—'}</dd>
               {schedule && <KitInstallmentRows schedule={schedule} />}
               <dt>Éléments distincts</dt><dd>{draft.contents.length}</dd>
               <dt>Unités par kit</dt><dd>{units}</dd>

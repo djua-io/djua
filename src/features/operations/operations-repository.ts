@@ -1,4 +1,4 @@
-import { commissioningDate, commissioningStatus, normalizeCommissioningRecord, type CommissioningRecord } from '../../domain/commissioning'
+import { commissioningDate, commissioningInstallerFields, commissioningInstallers, commissioningStatus, nextCommissioningInstallationId, normalizeCommissioningRecord, type CommissioningRecord } from '../../domain/commissioning'
 import { identityName, type IdentityUser, type IdentityWork } from '../../domain/identity-access'
 import type { InterventionTicket } from '../../domain/interventions'
 import { canViewOwnedRecord, demoOrganizationId, demoRecordShop, demoTechnicianIdentity, workspaceManager, workspaceShopId } from '../../domain/workspace-access'
@@ -30,9 +30,11 @@ function allTickets(organizationId = organization()) {
 
 const technicianIdentity = (id: string, organizationId = organization()) => organizationId === demoOrganizationId ? demoTechnicianIdentity(id) : id
 export const commissioningAssignee = (record: CommissioningRecord) => record.assigneeId || technicianIdentity(record.technicianId)
+const installerIdentities = (record: CommissioningRecord, org = organization()) => [...new Set(commissioningInstallers(record).map(id => technicianIdentity(id, org)))]
 function canReadCommission(record: CommissioningRecord, actor = workspaceActor()) {
   return !actor || canViewOwnedRecord(actor, record.shopId || '', commissioningAssignee(record)) ||
-    (actor.role === 'technician' && canViewOwnedRecord(actor, record.shopId || '', technicianIdentity(record.technicianId)))
+    (actor.role === 'technician' && installerIdentities(record).some(id => canViewOwnedRecord(actor, record.shopId || '', id))) ||
+    (actor.role === 'sales' && !!record.kitSubscription && canViewOwnedRecord(actor, record.shopId || '', record.kitSubscription.sellerId))
 }
 function canReadTicket(ticket: InterventionTicket, actor = workspaceActor()) {
   return !actor || canViewOwnedRecord(actor, ticket.shopId || '', technicianIdentity(ticket.technicianId))
@@ -57,13 +59,19 @@ function checkInstallerChange(shopId: string, technicianId: string) {
 
 export function createCommission(record: CommissioningRecord) {
   const current = allCommissions(), actor = workspaceActor()
-  const existing = current.find(item => item.quoteId === record.quoteId)
-  if (existing) return existing
-  if (actor && (actor.role === 'technician' || !canReadCommission(record, actor))) throw new Error('Ce devis ne relève pas de votre périmètre.')
-  if (record.technicianId) checkInstallerChange(record.shopId || '', record.technicianId)
+  if (record.kitSubscription && !workspaceManager(actor)) throw new Error('Seul un responsable peut créer la mise en service d’un kit.')
+  if (actor && (actor.role === 'technician' || !canReadCommission(record, actor))) throw new Error('Ce dossier ne relève pas de votre périmètre.')
+  const existing = current.find(item => record.kitSubscription ? item.kitSubscription?.id === record.kitSubscription.id : item.quoteId === record.quoteId && !!record.quoteId)
+  if (existing) {
+    if (!canReadCommission(existing, actor)) throw new Error('Ce dossier ne relève pas de votre périmètre.')
+    return existing
+  }
+  for (const id of installerIdentities(record)) checkInstallerChange(record.shopId || '', id)
   if (current.some(item => item.id === record.id)) throw new Error('Cette référence de dossier existe déjà.')
-  writeCommissions([record, ...current])
-  return record
+  const usedIds = [...current.map(item => item.installationId), ...readCommissionedInstallations().map(item => item.summary.id)]
+  const saved = usedIds.includes(record.installationId) ? { ...record, installationId: nextCommissioningInstallationId(usedIds) } : record
+  writeCommissions([saved, ...current])
+  return saved
 }
 
 export function publishValidatedCommissions(records: CommissioningRecord[]) {
@@ -75,10 +83,15 @@ export function publishValidatedCommissions(records: CommissioningRecord[]) {
 export function saveCommissioningUpdate(next: CommissioningRecord) {
   const current = allCommissions(), previous = current.find(record => record.id === next.id), actor = workspaceActor()
   if (!previous || !canReadCommission(previous, actor)) throw new Error('Ce dossier ne relève pas de votre périmètre.')
-  if (next.technicianId !== previous.technicianId) checkInstallerChange(previous.shopId, next.technicianId)
+  const installers = installerIdentities(next), originalInstallers = installerIdentities(previous)
+  if (JSON.stringify(installers) !== JSON.stringify(originalInstallers)) {
+    if (!workspaceManager(actor)) throw new Error('Seul un responsable peut modifier une affectation.')
+    for (const id of installers.filter(id => !originalInstallers.includes(id))) checkInstallerChange(previous.shopId, id)
+  }
   if (next.status === 'Terminée' && previous.status !== 'Terminée' && !workspaceManager(actor)) throw new Error('Seul un responsable peut terminer ce dossier.')
   if (next.status === 'Terminée' && next.hasBox && next.boxId.trim() && current.some(record => record.id !== next.id && record.hasBox && record.boxId.trim() === next.boxId.trim())) throw new Error('Cette box est déjà associée à un autre dossier.')
-  const record = { ...next, shopId: previous.shopId, assigneeId: previous.assigneeId }
+  const assigneeId = previous.assigneeId && originalInstallers.includes(previous.assigneeId) && !installers.includes(previous.assigneeId) ? installers[0] : previous.assigneeId
+  const record = { ...next, shopId: previous.shopId, assigneeId }
   const previousPark = readCommissionedInstallations()
   if (record.status === 'Terminée') saveCommissionedInstallations([...previousPark.filter(item => item.summary.id !== record.installationId), commissionedInstallation(record)])
   try { writeCommissions(current.map(item => item.id === record.id ? record : item)) }
@@ -99,7 +112,7 @@ export function readWorkspaceWork(organizationId: string): IdentityWork[] {
   const policy = readWorkspaceSettings()
   const today = commissioningDate(new Date().toISOString(), policy.organization.timezone)
   return [
-    ...allCommissions(organizationId).map(record => ({ id: record.id, organizationId, shopId: record.shopId, kind: 'commissioning' as const, client: record.client, subject: record.kit, status: commissioningStatus(record, today, policy.commissioning.graceDays), assigneeId: record.assigneeId || technicianIdentity(record.technicianId, organizationId), installerId: technicianIdentity(record.technicianId, organizationId), completed: record.status === 'Terminée' })),
+    ...allCommissions(organizationId).map(record => ({ id: record.id, organizationId, shopId: record.shopId, kind: 'commissioning' as const, client: record.client, subject: record.kit, status: commissioningStatus(record, today, policy.commissioning.graceDays), assigneeId: record.assigneeId || technicianIdentity(record.technicianId, organizationId), installerId: technicianIdentity(record.technicianId, organizationId), installerIds: installerIdentities(record, organizationId), completed: record.status === 'Terminée' })),
     ...allTickets(organizationId).map(ticket => ({ id: ticket.ticketId, organizationId, shopId: ticket.shopId, kind: 'intervention' as const, client: ticket.client, subject: ticket.problem, status: ticket.status, assigneeId: technicianIdentity(ticket.technicianId, organizationId), completed: !openTicket(ticket) })),
   ]
 }
@@ -109,8 +122,8 @@ export function assignWorkspaceWork(work: IdentityWork, user: IdentityUser, acto
   if (work.kind === 'commissioning') {
     const records = allCommissions(work.organizationId), record = records.find(item => item.id === work.id)
     if (!record || record.status === 'Terminée') throw new Error('Ce dossier ne peut plus être réaffecté.')
-    const technicianId = user.role === 'technician' ? user.id : record.technicianId
-    writeCommissions(records.map(item => item.id === work.id ? { ...record, technicianId, assigneeId: user.id, history: [entry, ...record.history] } : item), work.organizationId)
+    const installers = user.role === 'technician' ? commissioningInstallerFields([user.id, ...installerIdentities(record, work.organizationId).slice(1)]) : {}
+    writeCommissions(records.map(item => item.id === work.id ? { ...record, ...installers, assigneeId: user.id, history: [entry, ...record.history] } : item), work.organizationId)
   } else {
     const tickets = allTickets(work.organizationId), ticket = tickets.find(item => item.ticketId === work.id)
     if (!ticket || !openTicket(ticket)) throw new Error('Ce ticket ne peut plus être réaffecté.')

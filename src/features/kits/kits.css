@@ -3,6 +3,8 @@
 .kitsPage .workspaceActions { flex-wrap:wrap; }
 .kitsPage .kpiSection { margin-bottom:20px; }
 .kitsPage .filterTabs { margin-bottom:16px; }
+.shopKitsPanel { display:grid; gap:18px; min-width:0; }
+.shopKitsActions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:10px; }
 .kitFilters { display:grid; grid-template-columns:minmax(0, 1fr) minmax(155px, 235px); gap:12px; margin-bottom:18px; }
 .kitFilters label { position:relative; display:block; min-width:0; }
 .kitFilters label svg { position:absolute; inset:0 auto 0 13px; margin-block:auto; color:#64748b; pointer-events:none; }

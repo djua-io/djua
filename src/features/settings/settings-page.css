@@ -31,25 +31,13 @@
 .configurationPage fieldset { border:0; padding:0; margin:0; min-width:0; }
 .configurationFields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:20px; }
 .configurationPage label { position:static; display:flex; flex-direction:column; gap:8px; font-size:15px!important; font-weight:550; min-width:0; color:#243650; }
-.configurationPage input:not([type=checkbox]),.configurationPage select,.configurationPage textarea { display:block; font:inherit; font-size:15px!important; line-height:1.5; width:100%; min-height:46px; padding:10px 12px; border:1px solid #dce2e9; border-radius:8px; background:#fff; color:#243650; min-width:0; }
+.configurationPage input:not([type=checkbox],.timeTextField),.configurationPage select,.configurationPage textarea { display:block; font:inherit; font-size:15px!important; line-height:1.5; width:100%; min-height:46px; padding:10px 12px; border:1px solid #dce2e9; border-radius:8px; background:#fff; color:#243650; min-width:0; }
 .configurationPage input[readonly],.configurationPage fieldset:disabled input,.configurationPage fieldset:disabled select,.configurationPage fieldset:disabled textarea { background:#f7f8fa; color:#52637c; opacity:1; }
 .configurationPage input:focus-visible,.configurationPage textarea:focus-visible,.configurationPage select:focus-visible,.configurationPage button:focus-visible,.configurationPage a:focus-visible { outline:2px solid #ff5a00; outline-offset:3px; }
 .configurationPage small { font-size:13px; font-weight:400; color:#657695; line-height:1.5; }
 .configurationFull { grid-column:1/-1; }
-.shopHoursSettings { display:grid; gap:16px; }
-.configurationPage .shopHoursGroup { position:relative; display:grid; gap:12px; padding:14px; border:1px solid #e8e8e8; border-radius:8px; }
-.shopHoursGroup legend { padding:0 6px; color:#243650; font-size:14px; font-weight:650; }
-.shopHoursDays { display:flex; flex-wrap:wrap; gap:6px; padding-right:34px; }
-.shopHoursDay { min-width:39px; min-height:34px; padding:4px 7px; border:1px solid #dce2e9; border-radius:7px; background:#fff; color:#526681; font:inherit; font-size:13px; }
-.shopHoursDay[aria-pressed=true] { border-color:#ffc9a8; background:#fff1e7; color:#a13e00; font-weight:650; }
-.shopHoursDay:hover:enabled { border-color:#ff5a00; }
-.shopHoursDay:disabled { opacity:.48; cursor:default; }
-.shopHoursAdd,.shopHoursDelete { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:33px; border:0; border-radius:6px; background:transparent; color:#ad4500; font:inherit; font-size:14px; font-weight:650; }
-.shopHoursAdd { justify-self:start; padding:4px 6px; }
-.shopHoursDelete { position:absolute; top:9px; right:12px; width:34px; color:#59677c; }
-.shopHoursAdd:hover,.shopHoursDelete:hover { background:#fff1e7; color:#ad4500; }
-.configurationPage .shopHoursPrevious { margin:0; color:#526681; overflow-wrap:anywhere; }
-.shopHoursPrevious strong { display:block; color:#243650; }
+.configurationSchedule { display:grid; gap:12px; min-width:0; }
+.configurationSchedule b { color:#243650; }
 .configurationPage .configurationCheck { flex-direction:row; align-items:flex-start; gap:12px; margin:0 0 20px; cursor:pointer; }
 .configurationCheck input { flex:0 0 19px; width:19px; height:19px; margin:3px 0 0; accent-color:#ff5a00; }
 .configurationCheck>span,.configurationCheck b { color:#243650; }
@@ -127,9 +115,8 @@
 .configurationNotificationRule { border-top:1px solid #e8e8e8; padding:10px 0 18px; }
 .configurationRuleOptions { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
 .configurationRuleOptions legend { color:#657695; font-size:13px; margin-bottom:8px; }
-.configurationPage .configurationRuleOptions label,.configurationPage .configurationDayChoices label { display:flex; flex-direction:row; align-items:center; gap:8px; font-size:13px!important; margin-bottom:8px; }
-.configurationRuleOptions input,.configurationDayChoices input { accent-color:#ff5a00; width:17px; height:17px; }
-.configurationDayChoices { display:flex; flex-wrap:wrap; gap:12px; }
+.configurationPage .configurationRuleOptions label { display:flex; flex-direction:row; align-items:center; gap:8px; font-size:13px!important; margin-bottom:8px; }
+.configurationRuleOptions input { accent-color:#ff5a00; width:17px; height:17px; }
 .configurationTemplateList { display:grid; gap:8px; margin-bottom:16px; }
 .configurationTemplateList button { display:flex; text-align:left; align-items:center; gap:12px; padding:12px; border:1px solid #e8e8e8; border-radius:8px; background:white; color:#243650; font:inherit; }
 .configurationTemplateList button[aria-pressed=true] { border-color:#ff5a00; background:#fff8f3; }

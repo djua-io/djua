@@ -2,9 +2,9 @@
 .timeSlotRow { display:grid; grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr); align-items:center; gap:9px; }
 .timeSlotRow--removable { grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr) 28px; }
 .timeSlotRow + .timeSlotRow { margin-top:8px; }
-.timeSlotEditor .timeSlotInput { position:relative; min-width:0; }
-.timeSlotEditor .timeSlotInput input.timeTextField { width:100%; min-width:0; min-height:43px; padding:0 12px; border:1px solid #dce2e9; border-radius:7px; outline-color:#ff5a00; background:#fff; color:#243650; font-size:15px; }
-.timeSlotEditor .timeSlotInput:has(.timePeriodTag) input.timeTextField { padding-right:86px; }
+.timeSlotInput { position:relative; display:block; min-width:0; container-type:inline-size; }
+.timeSlotInput input.timeTextField { width:100%; min-width:0; min-height:43px; padding:0 12px; border:1px solid #dce2e9; border-radius:7px; outline-color:#ff5a00; background:#fff; color:#243650; font-size:15px; }
+.timeSlotInput:has(.timePeriodTag) input.timeTextField { padding-right:86px; }
 .timePeriodTag { position:absolute; top:50%; right:8px; transform:translateY(-50%); pointer-events:none; display:inline-flex; align-items:center; min-height:25px; padding:3px 9px; border-radius:20px; color:#9b4300; background:#fff1e7; font-size:11.5px; font-weight:700; white-space:nowrap; }
 .timeSlotConnector { text-align:center; color:#596273; font-size:14px; }
 .timeSlotRemove,.timeSlotAdd { display:inline-flex; align-items:center; gap:6px; padding:0; border:0; background:transparent; }
@@ -14,8 +14,15 @@
 .timeSlotAdd:hover { text-decoration:underline; }
 .timeSlotSummary { display:flex; flex-wrap:wrap; align-items:center; gap:4px 13px; margin-top:8px; color:#59677c; font-size:13px; }
 .timeSlotSummary b { color:#17253d; }
+.weekdayPicker { display:flex; flex-wrap:wrap; gap:6px; }
+.weekdayPicker button { min-width:39px; min-height:34px; padding:4px 7px; border:1px solid #dce2e9; border-radius:7px; background:#fff; color:#526681; font:inherit; font-size:13px; }
+.weekdayPicker button[aria-pressed=true] { border-color:#ffc9a8; background:#fff1e7; color:#a13e00; font-weight:650; }
+.weekdayPicker button:hover:enabled { border-color:#ff5a00; }
+.weekdayPicker button:disabled { opacity:.48; cursor:default; }
 @container (max-width:365px) {
   .timeSlotRow { column-gap:5px; }
-  .timeSlotEditor .timeSlotInput:has(.timePeriodTag) input.timeTextField { padding-right:12px; }
-  .timeSlotEditor .timePeriodTag { display:none; }
+}
+@container (max-width:155px) {
+  .timeSlotInput:has(.timePeriodTag) input.timeTextField { padding-right:12px; }
+  .timeSlotInput .timePeriodTag { display:none; }
 }

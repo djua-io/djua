@@ -1,6 +1,6 @@
 import { Boxes, CreditCard, FileText, Layers, Package, Pencil, ShoppingCart, Tag } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { kitInstallments, type Kit } from '../../domain/kits'
+import { kitOfferSchedule, type Kit } from '../../domain/kits'
 import { Button, DataTable, ProductDetailLayout, ProductDetailPanel } from '../../shared/ui'
 import { getCatalogueProducts } from '../catalogue'
 import { KitVisual } from './KitVisual'
@@ -34,20 +34,20 @@ export function KitDetails({ kit, quantity, scopeLabel, tab, setTab, stock, canE
   edit: () => void; sell: () => void; shopName: (shopId: string) => string
 }) {
   const price = kitMoney(kit.unitPrice)
-  const schedule = kit.paymentPlan ? kitInstallments(kit.unitPrice, kit.paymentPlan) : undefined
+  const schedule = kitOfferSchedule(kit)
   const units = kit.contents.reduce((total, part) => total + part.quantity, 0)
   const status = <span className={'catalogueStatus ' + (kit.active ? 'active' : 'inactive')}><i />{kit.active ? 'Actif' : 'Inactif'}</span>
   return <ProductDetailLayout<KitDetailsTab>
     title={kit.name} metadata={<><span>{kit.sku}</span>{status}</>}
     actions={<>
       {canEdit && <Button secondary onClick={edit}><Pencil size={16} aria-hidden="true" />Modifier le kit</Button>}
-      <Button onClick={sell} disabled={!kit.active || quantity === 0}><ShoppingCart size={16} aria-hidden="true" />Vendre le kit</Button>
+      <Button onClick={sell} disabled={!kit.active || !schedule || quantity === 0}><ShoppingCart size={16} aria-hidden="true" />Souscrire au kit</Button>
     </>}
     visual={<KitVisual kitId={kit.id} />} metricsLabel="Indicateurs du kit" metrics={[
       { icon: Layers, label: 'Éléments distincts', value: kit.contents.length },
       { icon: Package, label: 'Unités par kit', value: units },
       { icon: Boxes, label: 'Kits disponibles', value: quantity },
-      { icon: Tag, label: 'Prix de vente', value: price },
+      { icon: Tag, label: 'Souscription initiale', value: schedule ? kitMoney(schedule.firstPayment) : '—' },
     ]}
     tabsLabel="Rubriques de la fiche du kit" currentTab={tab} onTabChange={setTab} tabs={[
       { value: 'overview', label: 'Vue d’ensemble' }, { value: 'payments', label: 'Modalités de paiement' }, { value: 'stock', label: 'Stock par shop' },
@@ -56,7 +56,8 @@ export function KitDetails({ kit, quantity, scopeLabel, tab, setTab, stock, canE
       <dl>
         <dt>Catégorie</dt><dd>Kit solaire</dd>
         <dt>Référence</dt><dd>{kit.sku}</dd>
-        <dt>Prix de vente</dt><dd>{price}</dd>
+        <dt>Montant total</dt><dd>{price}</dd>
+        {schedule && <><dt>Réabonnement</dt><dd>{kitMoney(schedule.monthly)} / mois</dd></>}
         <dt>Statut</dt><dd>{status}</dd>
         {canManageStock && <><dt>Seuil par shop</dt><dd>{kit.lowStock}</dd></>}
         <dt>Périmètre du stock</dt><dd>{scopeLabel}</dd>
@@ -65,7 +66,7 @@ export function KitDetails({ kit, quantity, scopeLabel, tab, setTab, stock, canE
     {tab === 'overview' && <ProductDetailPanel title="Informations générales" icon={FileText}>
       <div className="productDetailData">
         <span><small>Nom du kit</small><b>{kit.name}</b></span><span><small>Référence</small><b>{kit.sku}</b></span>
-        <span><small>Catégorie</small><b>Kit solaire</b></span><span><small>Prix de vente</small><b>{price}</b></span>
+        <span><small>Catégorie</small><b>Kit solaire</b></span><span><small>Montant total</small><b>{price}</b></span>
       </div>
     </ProductDetailPanel>}
     {tab === 'overview' && <KitComposition kit={kit} canOpenCatalogue={canEdit} />}
@@ -74,7 +75,7 @@ export function KitDetails({ kit, quantity, scopeLabel, tab, setTab, stock, canE
         <dt>Prix total par kit</dt><dd>{price}</dd>
         {schedule
           ? <KitInstallmentRows schedule={schedule} />
-          : <><dt>Règlement</dt><dd>{kit.paymentPlan === null ? 'Paiement intégral' : 'Aucun échéancier configuré'}</dd></>}
+          : <><dt>Échéancier</dt><dd>À configurer avant toute souscription</dd></>}
       </dl>
     </ProductDetailPanel>}
     {tab === 'stock' && <ProductDetailPanel title="Inventaire par shop" icon={Boxes}>

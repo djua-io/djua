@@ -4,7 +4,7 @@ import { quoteRecords, jeanQuoteItems } from '../quotes/data'
 
 /** Backfill older demo dossiers while keeping their client, references and recorded progress. */
 export function withCommissioningQuote(record: CommissioningRecord): CommissioningRecord {
-  if (record.acceptedQuote?.items?.length) return record
+  if (record.kitSubscription || record.acceptedQuote?.items?.length) return record
   const source = record.acceptedQuote || quoteRecords[record.quoteId]
   const quote: QuoteDirectoryEntry = source ? { ...source, status: 'Accepté', items: (source.items?.length ? source.items : jeanQuoteItems).map(item => ({ ...item })) } : {
     id: record.quoteId, client: record.client, address: record.address, phone: record.phone, email: '', city: record.zone,

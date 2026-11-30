@@ -23,7 +23,7 @@ export function authorizeReportRows(rows: ReportRow[], principal: ReportPrincipa
   if (principal.role === 'technician' && !principal.technicianId) return []
   const assigned = new Set(ownShops.filter(row => principal.role === 'sales'
     ? row.salesRepresentativeId === principal.userId || row.module === 'commissioning' && row.technicianId === principal.userId
-    : (row.module === 'commissioning' || row.module === 'interventions') && (row.technicianId === principal.technicianId || row.installerId === principal.technicianId)))
+    : (row.module === 'commissioning' || row.module === 'interventions') && (row.technicianId === principal.technicianId || row.installerId === principal.technicianId || row.installerIds?.includes(principal.technicianId!))))
   const installations = new Set([...assigned].map(row => row.installationId).filter(Boolean))
   return ownShops.filter(row => assigned.has(row) || row.module === 'installations' && installations.has(row.id))
 }

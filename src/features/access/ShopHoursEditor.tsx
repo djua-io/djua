@@ -1,12 +1,14 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { openingMinutes, shopWeekdays, type ShopHoursGroup } from '../../domain/shop-hours'
-import { TimeSlotEditor } from '../../shared/ui'
+import { TimeSlotEditor, WeekdayPicker } from '../../shared/ui'
+import './shop-hours-editor.css'
 
 const initialSlot = { from: '08:00', to: '18:00' }
 const additionalSlot = { from: '', to: '' }
 const hoursFormat = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 })
+const daysOfWeek = shopWeekdays.map((day, value) => ({ ...day, value }))
 
-export function ShopHoursSettings({ groups, previous, onChange }: {
+export function ShopHoursEditor({ groups, previous, onChange }: {
   groups: ShopHoursGroup[] | null
   previous: string
   onChange: (groups: ShopHoursGroup[]) => void
@@ -27,17 +29,8 @@ export function ShopHoursSettings({ groups, previous, onChange }: {
     {groups?.length === 0 && <p className="shopHoursPrevious">Aucun horaire configuré.</p>}
     {schedule.map((group, index) => <fieldset key={index} className="shopHoursGroup">
       <legend>{'Horaires ' + (index + 1)}</legend>
-      <div className="shopHoursDays" role="group" aria-label="Jours d’ouverture">
-        {shopWeekdays.map((day, dayIndex) => {
-          const selected = group.days.includes(dayIndex)
-          return <button key={day.short} className="shopHoursDay" type="button" aria-label={day.name} aria-pressed={selected}
-            disabled={!selected && assignedDays.has(dayIndex)}
-            onClick={() => replace(index, {
-              ...group,
-              days: selected ? group.days.filter(value => value !== dayIndex) : [...group.days, dayIndex].sort((a, b) => a - b),
-            })}>{day.short}</button>
-        })}
-      </div>
+      <WeekdayPicker label="Jours d’ouverture" days={daysOfWeek} selected={group.days} disabledDays={[...assignedDays]}
+        onChange={days => replace(index, { ...group, days })} />
       <TimeSlotEditor slots={group.slots} onChange={slots => replace(index, { ...group, slots })}
         newSlot={additionalSlot} total={<><b>{hoursFormat.format(openingMinutes(group.slots) / 60)} h</b> / jour</>} />
       <button className="shopHoursDelete" type="button" aria-label={'Supprimer les horaires ' + (index + 1)}

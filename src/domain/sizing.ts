@@ -1,3 +1,5 @@
+import { clockMinutes, type TimeSlot } from '../shared/lib/clock-times'
+
 export type Appliance = { id: string; name: string; category: string; watts: number; hours: number; quantity: number; period: 'Jour'|'Nuit'|'Les deux'; slots?: {from:string;to:string}[]; brand?: string; detailLabel?: string; detail?: string; notes?: string; images?: string[] }
 
 export type ApplianceVisualKey = 'bulb' | 'fridge' | 'blender' | 'tv' | 'decoder' | 'router' | 'fan' | 'microwave' | 'washer' | 'rice-cooker' | 'laptop' | 'iron' | 'cctv' | 'pump' | 'elevator' | 'gate' | 'safety-light'
@@ -60,6 +62,20 @@ export const seedAppliances: Appliance[] = [
   applianceFromCatalog('12', 'Ordinateur portable', 5, 1, 'Les deux')
 ]
 export const dailyWh=(a: Appliance)=>a.watts*a.hours*a.quantity
+
+export function dailyUsageHours(slots: TimeSlot[]) {
+  const intervals: { start: number; end: number }[] = []
+  for (const slot of slots) {
+    const start = clockMinutes(slot.from), end = clockMinutes(slot.to)
+    if (start === undefined || end === undefined || start >= 1440 || start === end) return undefined
+    intervals.push({ start, end: end < start ? 1440 : end })
+    if (end < start && end > 0) intervals.push({ start: 0, end })
+  }
+  intervals.sort((a, b) => a.start - b.start)
+  if (!intervals.length || intervals.some((span, index) => index > 0 && intervals[index - 1].end > span.start)) return undefined
+  return intervals.reduce((total, span) => total + span.end - span.start, 0) / 60
+}
+
 export const sizing=(items: Appliance[])=>{const daily=items.reduce((n,a)=>n+dailyWh(a),0);const peak=items.reduce((n,a)=>n+a.watts*a.quantity,0)*.24;const night=items.reduce((n,a)=>n+(a.period==='Nuit'?dailyWh(a):a.period==='Les deux'?dailyWh(a)*.62:0),0);return {daily,peak,night,panelCount:4,battery:5,inverter:3,production:9.5}}
 
 /** Technical recap used by the payment step; pricing belongs to the quote. */

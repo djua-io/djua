@@ -53,7 +53,7 @@ export const kitSaleTotal = (sale: Pick<KitSale, 'quantity' | 'unitPrice'>) => s
 export const kitSalePaid = (sale: KitSale) => sale.payments.reduce((total, payment) => total + payment.amount, 0)
 export const kitSaleBalance = (sale: KitSale) => sale.cancellation ? 0 : kitSaleTotal(sale) - kitSalePaid(sale)
 export const kitSaleReference = (id: string) => 'KIT-' + id.slice(0, 8).toUpperCase()
-export const kitSaleStatus = (sale: KitSale) => sale.cancellation ? 'Annulée' : kitSaleBalance(sale) > 0 ? 'Solde à régler' : 'Soldée'
+export const kitSaleStatus = (sale: KitSale) => sale.cancellation ? 'Annulé' : kitSaleBalance(sale) > 0 ? 'En cours' : 'Soldé'
 
 export function kitTariffTotal({ firstPayment, months }: KitPaymentPlan, monthly: number) {
   const total = firstPayment + months * monthly
@@ -73,6 +73,31 @@ export function kitInstallments(unitPrice: number, plan: KitPaymentPlan, quantit
   const monthly = Math.floor(remaining / months)
   // A final installment absorbs the cent remainder so the schedule totals the exact price.
   return { firstPayment: firstPayment * quantity, months, monthly: monthly * quantity, lastPayment: (monthly + remaining % months) * quantity }
+}
+
+export function kitOfferSchedule(kit: Kit, quantity = 1) {
+  return kit.paymentPlan ? kitInstallments(kit.unitPrice, kit.paymentPlan, quantity) : undefined
+}
+
+const kitCalendar = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Kinshasa' })
+
+export function kitNextInstallment(sale: KitSale) {
+  if (kitSaleBalance(sale) <= 0 || !sale.paymentPlan) return undefined
+  const schedule = kitInstallments(sale.unitPrice, sale.paymentPlan, sale.quantity)
+  if (!schedule) return undefined
+  const paid = kitSalePaid(sale)
+  const monthlyPaid = Math.max(0, paid - schedule.firstPayment)
+  const number = Math.min(schedule.months, Math.floor(monthlyPaid / schedule.monthly) + 1)
+  const cumulativeDue = schedule.firstPayment + (number - 1) * schedule.monthly
+    + (number === schedule.months ? schedule.lastPayment : schedule.monthly)
+  const openedAt = new Date(sale.at)
+  if (!Number.isFinite(openedAt.getTime())) return { number, amount: cumulativeDue - paid, date: undefined }
+  const [year, month, day] = kitCalendar.format(openedAt).split('-').map(Number)
+  const due = new Date(Date.UTC(year, month - 1 + number, 1))
+  if (!Number.isFinite(due.getTime())) return { number, amount: cumulativeDue - paid, date: undefined }
+  const lastDay = new Date(Date.UTC(due.getUTCFullYear(), due.getUTCMonth() + 1, 0)).getUTCDate()
+  due.setUTCDate(Math.min(day, lastDay))
+  return { number, amount: cumulativeDue - paid, date: due.toISOString().slice(0, 10) }
 }
 
 export function kitStock(movements: KitMovement[], kitId: string, shopId: string) {
@@ -134,7 +159,7 @@ export function applyKitCommand(state: KitsState, scope: KitsScope, command: Kit
       if (!part.name) throw new Error('Renseignez le nom de chaque élément du kit.')
       validateQuantity(part.quantity)
     }
-    if (kit.paymentPlan && !kitInstallments(kit.unitPrice, kit.paymentPlan)) {
+    if (!kitOfferSchedule(kit)) {
       throw new Error('Indiquez un premier versement inférieur au prix et une durée permettant au moins un centime par mois.')
     }
     validateQuantity(kit.lowStock, 0)
@@ -170,45 +195,44 @@ export function applyKitCommand(state: KitsState, scope: KitsScope, command: Kit
       }
       return next
     }
-    if (!kit.active) throw new Error('Cette offre n’est pas disponible à la vente.')
-    if (command.unitPrice !== kit.unitPrice) throw new Error('Le prix a changé. Rouvrez la vente pour consulter le nouveau tarif.')
+    if (!kit.active) throw new Error('Cette offre n’est pas ouverte à la souscription.')
+    if (command.unitPrice !== kit.unitPrice) throw new Error('Le prix a changé. Rouvrez la souscription pour consulter le nouveau tarif.')
     validateQuantity(command.quantity)
     const total = kit.unitPrice * command.quantity
-    if (!Number.isSafeInteger(total)) throw new Error('Le montant total de la vente est trop élevé.')
+    if (!Number.isSafeInteger(total)) throw new Error('Le montant total de la souscription est trop élevé.')
     const customer = command.customer.trim()
     if (!customer) throw new Error('Renseignez le nom du client.')
     const plan = command.paymentPlan
-    if (plan) {
-      if (!kit.paymentPlan || plan.firstPayment !== kit.paymentPlan.firstPayment || plan.months !== kit.paymentPlan.months) {
-        throw new Error('Les modalités de paiement ont changé. Vérifiez l’offre avant de confirmer.')
-      }
-      if (command.payment.amount !== plan.firstPayment * command.quantity) {
-        throw new Error('Le premier versement doit correspondre au montant prévu pour cette vente.')
-      }
-    } else if (kit.paymentPlan !== undefined && command.payment.amount !== total) {
-      throw new Error('Choisissez le règlement intégral ou l’échéancier prévu pour ce kit.')
+    const configuredPlan = kit.paymentPlan
+    const schedule = kitOfferSchedule(kit, command.quantity)
+    if (!schedule || !plan || !configuredPlan) throw new Error('Un échéancier mensuel est requis pour ouvrir un abonnement.')
+    if (plan.firstPayment !== configuredPlan.firstPayment || plan.months !== configuredPlan.months) {
+      throw new Error('Les modalités de paiement ont changé. Vérifiez l’offre avant de confirmer.')
+    }
+    if (command.payment.amount !== schedule.firstPayment) {
+      throw new Error('Le premier versement doit correspondre au montant prévu pour cet abonnement.')
     }
     const payments: KitPayment[] = []
-    if (!plan || command.payment.amount !== 0) {
+    if (command.payment.amount !== 0) {
       validatePayment(command.payment, total)
       payments.push(recordPayment(command.payment))
     }
     addMovement({ kitId, shopId, kind: 'sale', quantity: -command.quantity, note: kitSaleReference(id) })
     next.sales = [...state.sales, {
       ...audit, id, kitId, shopId, sku: kit.sku, kitName: kit.name, quantity: command.quantity, unitPrice: kit.unitPrice,
-      sellerId: scope.actorId, customer, phone: command.phone.trim(), payments, ...(plan && { paymentPlan: { ...plan } }),
+      sellerId: scope.actorId, customer, phone: command.phone.trim(), payments, paymentPlan: { ...plan },
     }]
     return next
   }
 
   const sale = state.sales.find(item => item.id === command.saleId && scope.shopIds.includes(item.shopId)
     && (canManageKitStock(scope.role) || item.sellerId === scope.actorId))
-  if (!sale || sale.cancellation) throw new Error('Cette vente est inaccessible ou déjà annulée.')
+  if (!sale || sale.cancellation) throw new Error('Cet abonnement est inaccessible ou déjà annulé.')
   if (command.kind === 'payment') {
     validatePayment(command.payment, kitSaleBalance(sale))
     next.sales = state.sales.map(item => item.id === sale.id ? { ...sale, payments: [...sale.payments, recordPayment(command.payment)] } : item)
   } else {
-    if (!canManageKitStock(scope.role)) throw new Error('Seul un administrateur peut annuler une vente et remettre les kits en stock.')
+    if (!canManageKitStock(scope.role)) throw new Error('Seul un administrateur peut annuler un abonnement et remettre les kits en stock.')
     const reason = command.reason.trim()
     if (!reason) throw new Error('Indiquez le motif de l’annulation.')
     addMovement({ kitId: sale.kitId, shopId: sale.shopId, kind: 'return', quantity: sale.quantity, note: kitSaleReference(sale.id) + ' · ' + reason })

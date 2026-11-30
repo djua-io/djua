@@ -7,7 +7,7 @@ import { useWorkspaceProfile, WorkspaceShell } from './WorkspaceShell'
 import { AccessRoutes, connectWorkspaceWork, OrganizationCreationPage, organizationCreationPath, ShopCreationPage, shopCreationPath, ShopManagementPage, ShopUsersPage, shopUsersPath, UserCreationPage, userCreationPath } from '../features/access'
 import { WorkspaceRoutes } from './WorkspaceRoutes'
 import { SettingsPage } from '../features/settings'
-import { KitCreatePage, KitsPage } from '../features/kits'
+import { KitCreatePage, KitsPage, ShopKitsPanel } from '../features/kits'
 import { CatalogueImport } from '../features/catalogue'
 
 connectWorkspaceWork({ read: readWorkspaceWork, assign: assignWorkspaceWork })
@@ -27,7 +27,7 @@ export function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <AccessRoutes><WorkspaceRoutes><Routes>
-        <Route path="/shops/:shopId?" element={<WorkspaceShell><ShopManagementPage /></WorkspaceShell>} />
+        <Route path="/shops/:shopId?" element={<WorkspaceShell><ShopManagementPage KitsPanel={ShopKitsPanel} /></WorkspaceShell>} />
         <Route path={shopCreationPath} element={<WorkspaceShell><ShopCreationPage /></WorkspaceShell>} />
         <Route path={organizationCreationPath} element={<WorkspaceShell><OrganizationCreationPage /></WorkspaceShell>} />
         <Route path={shopUsersPath} element={<WorkspaceShell><ShopUsersPage /></WorkspaceShell>} />
