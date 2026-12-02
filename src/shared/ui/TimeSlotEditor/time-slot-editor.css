@@ -14,11 +14,11 @@
 .timeSlotAdd:hover { text-decoration:underline; }
 .timeSlotSummary { display:flex; flex-wrap:wrap; align-items:center; gap:4px 13px; margin-top:8px; color:#59677c; font-size:13px; }
 .timeSlotSummary b { color:#17253d; }
-.weekdayPicker { display:flex; flex-wrap:wrap; gap:6px; }
-.weekdayPicker button { min-width:39px; min-height:34px; padding:4px 7px; border:1px solid #dce2e9; border-radius:7px; background:#fff; color:#526681; font:inherit; font-size:13px; }
-.weekdayPicker button[aria-pressed=true] { border-color:#ffc9a8; background:#fff1e7; color:#a13e00; font-weight:650; }
-.weekdayPicker button:hover:enabled { border-color:#ff5a00; }
-.weekdayPicker button:disabled { opacity:.48; cursor:default; }
+.choicePills { display:flex; flex-wrap:wrap; gap:6px; }
+.choicePills button { min-width:39px; min-height:34px; padding:4px 7px; border:1px solid #dce2e9; border-radius:7px; background:#fff; color:#526681; font:inherit; font-size:13px; }
+.choicePills button[aria-pressed=true] { border-color:#ffc9a8; background:#fff1e7; color:#a13e00; font-weight:650; }
+.choicePills button:hover:enabled { border-color:#ff5a00; }
+.choicePills button:disabled { opacity:.48; cursor:default; }
 @container (max-width:365px) {
   .timeSlotRow { column-gap:5px; }
 }

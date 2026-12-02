@@ -65,7 +65,7 @@ export function WeekdayPicker({ label, days = frenchWeekdays, selected, onChange
   label: string; days?: typeof frenchWeekdays; selected: number[]; onChange: (days: number[]) => void
   disabledDays?: number[]; single?: boolean
 }) {
-  return <div className="weekdayPicker" role="group" aria-label={label}>
+  return <div className="weekdayPicker choicePills" role="group" aria-label={label}>
     {days.map(day => {
       const active = selected.includes(day.value)
       return <button key={day.value} type="button" aria-label={day.name} aria-pressed={active} disabled={!active && disabledDays.includes(day.value)}

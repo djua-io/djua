@@ -38,6 +38,11 @@
 .configurationPage input:focus-visible,.configurationPage textarea:focus-visible,.configurationPage select:focus-visible,.configurationPage button:focus-visible,.configurationPage a:focus-visible { outline:2px solid #ff5a00; outline-offset:3px; }
 .configurationPage small { font-size:13px; font-weight:400; color:#657695; line-height:1.5; }
 .configurationFull { grid-column:1/-1; }
+.configurationDurations { display:grid; gap:8px; }
+.configurationDurationsTitle { color:#243650; font-size:15px; font-weight:550; }
+.configurationDurationEntry { display:flex; align-items:flex-end; flex-wrap:wrap; gap:8px; }
+.configurationDurationEntry label { flex:1 1 120px; }
+.configurationDurations .choicePills button[aria-pressed=true]:disabled { opacity:1; }
 .configurationSchedule { display:grid; gap:12px; min-width:0; }
 .configurationSchedule b { color:#243650; }
 .configurationPage .configurationCheck { flex-direction:row; align-items:flex-start; gap:12px; margin:0 0 20px; cursor:pointer; }
@@ -119,11 +124,6 @@
 .configurationRuleOptions legend { color:#657695; font-size:13px; margin-bottom:8px; }
 .configurationPage .configurationRuleOptions label { display:flex; flex-direction:row; align-items:center; gap:8px; font-size:13px!important; margin-bottom:8px; }
 .configurationRuleOptions input { accent-color:#ff5a00; width:17px; height:17px; }
-.configurationTemplateList { display:grid; gap:8px; margin-bottom:16px; }
-.configurationTemplateList button { display:flex; text-align:left; align-items:center; gap:12px; padding:12px; border:1px solid #e8e8e8; border-radius:8px; background:white; color:#243650; font:inherit; }
-.configurationTemplateList button[aria-pressed=true] { border-color:#ff5a00; background:#fff8f3; }
-.configurationTemplateList small { display:block; }
-.configurationBlock { display:block; margin-top:12px; }
 .configurationIntegration { padding:12px 0; border-bottom:1px solid #edf0f4; display:flex; flex-direction:column; gap:6px; font-size:14px; overflow-wrap:anywhere; }
 .configurationSummary,.configurationDocumentPreview dl { display:grid; grid-template-columns:1fr auto; gap:14px 12px; font-size:14px; margin-top:20px; }
 .configurationSummary dt { color:#657695; }
