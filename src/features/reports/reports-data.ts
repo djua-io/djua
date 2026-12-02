@@ -1,4 +1,4 @@
-import { readWorkspaceSettings } from '../settings/data'
+import { readCommissioningSettings, readWorkspaceSettings } from '../settings/data'
 import { commissioningDate } from '../../domain/commissioning'
 import { kitSaleBalance, kitSalePaid, kitSaleReference, kitSaleStatus, kitSaleTotal } from '../../domain/kits'
 import { demoOrganizationId, demoRecordShop } from '../../domain/workspace-access'
@@ -18,8 +18,9 @@ export function readReportRows() {
   const policy = readWorkspaceSettings()
   const quotes = principal.role === 'technician' ? [] : readQuotesForOverview().map(quote => ({ ...quote, shopId: quoteShop(quote), salesRepresentativeId: quoteOwner(quote) }))
   const commissions = readCommissions().map(record => ({ ...record, assigneeId: commissioningAssignee(record) }))
+  const commissioning = readCommissioningSettings(policy.commissioning)
   const rows = buildReportRows({ quotes, commissions, installations: readInstallationRecords(), tickets: readTickets() },
-    commissioningDate(new Date().toISOString(), policy.organization.timezone), policy.commissioning.graceDays)
+    commissioningDate(new Date().toISOString(), policy.organization.timezone), shopId => commissioning(shopId).graceDays)
   const scoped = attachReportScope(rows, principal, policy.directory.shops)
   if (principal.role !== 'sales') return authorizeReportRows(scoped, principal)
 

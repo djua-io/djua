@@ -6,7 +6,7 @@ import { browserStorage } from '../../shared/lib/browser-storage'
 import { organizationStorageKey, workspaceActor, workspaceMembers } from '../access/workspace'
 import { commissionedInstallation } from '../../domain/commissioned-installations'
 import { installationShop, readCommissionedInstallations, saveCommissionedInstallations } from '../installations'
-import { readWorkspaceSettings } from '../settings/data'
+import { readCommissioningSettings, readWorkspaceSettings } from '../settings/data'
 import { demoCommissions, demoTickets, historyEntry } from './operations-data'
 import { withCommissioningQuote } from './commissioning-quote'
 
@@ -111,8 +111,9 @@ export function saveTicket(next: InterventionTicket) {
 export function readWorkspaceWork(organizationId: string): IdentityWork[] {
   const policy = readWorkspaceSettings()
   const today = commissioningDate(new Date().toISOString(), policy.organization.timezone)
+  const commissioning = readCommissioningSettings(policy.commissioning)
   return [
-    ...allCommissions(organizationId).map(record => ({ id: record.id, organizationId, shopId: record.shopId, kind: 'commissioning' as const, client: record.client, subject: record.kit, status: commissioningStatus(record, today, policy.commissioning.graceDays), assigneeId: record.assigneeId || technicianIdentity(record.technicianId, organizationId), installerId: technicianIdentity(record.technicianId, organizationId), installerIds: installerIdentities(record, organizationId), completed: record.status === 'Terminée' })),
+    ...allCommissions(organizationId).map(record => ({ id: record.id, organizationId, shopId: record.shopId, kind: 'commissioning' as const, client: record.client, subject: record.kit, status: commissioningStatus(record, today, commissioning(record.shopId).graceDays), assigneeId: record.assigneeId || technicianIdentity(record.technicianId, organizationId), installerId: technicianIdentity(record.technicianId, organizationId), installerIds: installerIdentities(record, organizationId), completed: record.status === 'Terminée' })),
     ...allTickets(organizationId).map(ticket => ({ id: ticket.ticketId, organizationId, shopId: ticket.shopId, kind: 'intervention' as const, client: ticket.client, subject: ticket.problem, status: ticket.status, assigneeId: technicianIdentity(ticket.technicianId, organizationId), completed: !openTicket(ticket) })),
   ]
 }

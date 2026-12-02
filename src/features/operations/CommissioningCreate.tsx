@@ -5,7 +5,7 @@ import { commissioningScheduleError, type CommissioningPlanning } from '../../do
 import type { QuoteDirectoryEntry } from '../../domain/quotes'
 import { Button, CreationActions, CreationPage, CreationSection, CreationSummary, Input, PhoneLink, Select } from '../../shared/ui'
 import { quoteShop } from '../quotes/data'
-import { readWorkspaceSettings } from '../settings/data'
+import { readCommissioningSettings, readWorkspaceSettings } from '../settings/data'
 import { formatOperationDate } from './operations-data'
 import { OperationsBadge } from './OperationsUI'
 import { CommissioningTeamFields, CommissioningTeamSummary } from './CommissioningTeamFields'
@@ -27,6 +27,7 @@ export function CommissioningCreate({ quote, sales, kitError, today, canAssign, 
   const source = quote ? { quote } : sale ? { sale, address, zone } : undefined
   const policy = readWorkspaceSettings()
   const shopId = quote ? quoteShop(quote) : sale?.shopId
+  const commissioning = readCommissioningSettings(policy.commissioning)(shopId)
   const shopName = policy.directory.shops.find(shop => shop.id === shopId)?.name
   const client = quote || sale
   function update(patch: Partial<CommissioningPlanning>) {
@@ -40,7 +41,7 @@ export function CommissioningCreate({ quote, sales, kitError, today, canAssign, 
     sourceFields = <div className="opsContextCard"><b>{quote.id} · {quote.client}</b><span>{quote.address}</span><PhoneLink phone={quote.phone} /><OperationsBadge text="Accepté" /></div>
   } else if (availableSales?.length) {
     sourceFields = <div className="creationFields">
-      <label>Abonnement<Select required value={saleId} onChange={event => { setSaleId(event.target.value); update({ installerIds: [] }) }}>
+      <label>Abonnement<Select required value={saleId} onChange={event => { setSaleId(event.target.value); update({ installerIds: [], timeSlot: '' }) }}>
         <option value="">Sélectionnez un abonnement</option>
         {availableSales.map(item => <option key={item.id} value={item.id}>{kitSaleReference(item.id)} · {item.customer} · {item.kitName}</option>)}
       </Select></label>
@@ -64,7 +65,7 @@ export function CommissioningCreate({ quote, sales, kitError, today, canAssign, 
     <form className="creationForm" onSubmit={async event => {
       event.preventDefault()
       if (!source || submitting.current) return
-      const issue = commissioningScheduleError(planning, today, policy.commissioning, false)
+      const issue = commissioningScheduleError(planning, today, commissioning, false)
       setError(issue || '')
       if (issue) return
       submitting.current = true
@@ -80,7 +81,7 @@ export function CommissioningCreate({ quote, sales, kitError, today, canAssign, 
           {canAssign && <CommissioningTeamFields key={shopId} shopId={shopId} selected={planning.installerIds} disabled={busy} onChange={installerIds => update({ installerIds })} />}
           <label>Date d’installation<Input type="date" min={today} value={planning.scheduledDate} onInput={event => update({ scheduledDate: event.currentTarget.value })} /></label>
           <label>Créneau<Select value={planning.timeSlot} onChange={event => update({ timeSlot: event.target.value })}>
-            <option value="">À définir</option>{policy.commissioning.slots.map(slot => <option key={slot}>{slot}</option>)}
+            <option value="">À définir</option>{commissioning.slots.map(slot => <option key={slot}>{slot}</option>)}
           </Select></label>
         </fieldset>
       </CreationSection>}

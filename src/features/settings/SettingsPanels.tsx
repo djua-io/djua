@@ -52,8 +52,3 @@ export function NotificationsSettings({ settings, update }: { settings: Workspac
   </div>
  </SettingsPanel></>
 }
-export function MonitoringSimulator({ settings }: { settings: WorkspaceSettings }) {
- const [drop, setDrop] = useState(35), [rise, setRise] = useState(20), [silence, setSilence] = useState(2), [movement, setMovement] = useState(0)
- const m = settings.monitoring, alerts = [m.productionEnabled && drop >= m.productionDrop && 'Production anormale', m.consumptionEnabled && rise >= m.consumptionRise && 'Consommation anormale', m.communicationEnabled && silence >= m.silenceHours && 'Communication interrompue', m.movementEnabled && movement >= m.movementMeters && 'Déplacement détecté'].filter(Boolean)
- return <SettingsPanel title="Tester vos seuils" icon={Radio} description="Simulation sans création d’alerte ni modification d’installation. Les valeurs du formulaire sont utilisées immédiatement."><div className="configurationFields">{[['Baisse production (%)', drop, setDrop], ['Hausse consommation (%)', rise, setRise], ['Silence (h)', silence, setSilence], ['Déplacement (m)', movement, setMovement]].map(([label, value, setter]) => <label key={String(label)}>{String(label)}<Input type="number" min={0} value={Number(value)} onChange={e => (setter as (n: number) => void)(Number(e.target.value))} /></label>)}</div><SettingsNotice>{alerts.length ? alerts.join(' · ') : 'Aucun seuil dépassé.'}</SettingsNotice></SettingsPanel>
-}

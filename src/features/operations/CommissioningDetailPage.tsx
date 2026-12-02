@@ -1,9 +1,10 @@
+import { readCommissioningSettings } from '../settings/data'
 import {ConfiguredDocumentExport} from '../settings/documents'
 import {useWorkspaceSettings} from '../settings/preferences'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, CircleCheck, Phone } from 'lucide-react'
-import { commissioningInstallerFields, commissioningInstallers, commissioningScheduleError, commissioningStatus, normalizeCommissioningRecord, type CommissioningRecord, type CommissioningStatus, type CommissioningWorkflow } from '../../domain/commissioning'
+import { commissioningInstallerFields, commissioningInstallers, commissioningStatus, normalizeCommissioningRecord, type CommissioningRecord, type CommissioningStatus, type CommissioningWorkflow } from '../../domain/commissioning'
 import { kitSaleReference } from '../../domain/kits'
 import { Button, ChoiceGroup, DetailCard, DetailLayout, Drawer, FilterTabs, SchedulePanel } from '../../shared/ui'
 import { quoteRecords, QuoteContextCards, QuoteDetails } from '../quotes'
@@ -18,9 +19,10 @@ import { CommissioningTeamFields, CommissioningTeamSummary, commissioningTeamNam
 import './commissioning-detail.css'
 
 export function CommissioningDetailPage({ record, canValidate, canAssign, onBack, onSave }: { record: CommissioningRecord; canValidate: boolean; canAssign: boolean; onBack: () => void; onSave: (draft: CommissioningRecord, target?: CommissioningStatus) => string | undefined }) {
-  const policy = useWorkspaceSettings()
+  const { commissioning } = useWorkspaceSettings()
+  const policy = readCommissioningSettings(commissioning)(record.shopId)
   const today = useCommissioningDate()
-  const status = commissioningStatus(record, today, policy.commissioning.graceDays)
+  const status = commissioningStatus(record, today, policy.graceDays)
   const [draft, setDraft] = useState(() => normalizeCommissioningRecord(record))
   const [tab, setTab] = useState('overview')
   const [error, setError] = useState('')
@@ -61,17 +63,13 @@ export function CommissioningDetailPage({ record, canValidate, canAssign, onBack
     if (!issue) { setNotice(target ? `Étape enregistrée : ${target}.` : 'Modifications enregistrées.'); setConfirmOpen(false); setPlanning(false) }
     return issue
   }
-  const planVisit = () => {
-    const issue = commissioningScheduleError({ scheduledDate: draft.scheduledDate, timeSlot: workflow.timeSlot, installerIds: installers }, today, policy.commissioning)
-    if (issue) { setError(issue); return }
-    save('Planifiée')
-  }
+  const planVisit = () => save('Planifiée')
   const advance = () => { setError(''); setConfirmOpen(true) }
   const planningPanel = planning && !locked ? <SchedulePanel
     title={record.status === 'À planifier' ? 'Planifier l’installation' : 'Replanifier l’installation'}
     prompt={'Quand souhaitez-vous intervenir chez ' + record.client + ' ?'}
     today={today}
-    isDateDisabled={date=>!policy.commissioning.workingDays.includes(new Date(date+'T12:00:00Z').getUTCDay())}
+    isDateDisabled={date=>!policy.workingDays.includes(new Date(date+'T12:00:00Z').getUTCDay())}
     date={draft.scheduledDate} onDateChange={date => update('scheduledDate', date)}
     submitLabel={record.status === 'Planifiée' ? 'Enregistrer la planification' : 'Planifier l’installation'}
     onSubmit={planVisit} error={error}
@@ -87,7 +85,7 @@ export function CommissioningDetailPage({ record, canValidate, canAssign, onBack
       </section>
       <Button secondary type="button" onClick={() => { setPlanning(false); setError(''); setDraft(normalizeCommissioningRecord(record)) }}>Annuler</Button>
     </>}
-  ><ChoiceGroup label="Créneau" value={workflow.timeSlot} onChange={timeSlot => updateWorkflow({ timeSlot })} options={policy.commissioning.slots.map(value => ({ value, label: value }))} /></SchedulePanel> : null
+  ><ChoiceGroup label="Créneau" value={workflow.timeSlot} onChange={timeSlot => updateWorkflow({ timeSlot })} options={policy.slots.map(value => ({ value, label: value }))} /></SchedulePanel> : null
   const kitPanel = kit && <DetailCard title="Kit souscrit"><div className="opsContextCard"><b>{kit.quantity} × {kit.kitName}</b><span>{kit.sku} · {kitSaleReference(kit.id)}</span><span>{record.client}</span></div></DetailCard>
   const sourcePanel = <>
     {planning && tab === 'overview' && !locked && <DetailCard title="Équipe d’installation"><CommissioningTeamSummary ids={installers} /></DetailCard>}
@@ -102,7 +100,7 @@ export function CommissioningDetailPage({ record, canValidate, canAssign, onBack
       {dirty && <p className="commissionUnsaved">Modifications non enregistrées</p>}
       <DetailLayout sidebarLabel="Source du dossier" sidebar={kit && tab === 'system' && !locked ? undefined : sourcePanel}>
       {tab === 'overview' && <>
-        {!planning && <CommissioningFollowup record={record} today={today} canValidate={canValidate} onEdit={() => setPlanning(true)} onAdvance={advance} />}
+        {!planning && <CommissioningFollowup record={record} status={status} today={today} canValidate={canValidate} onEdit={() => setPlanning(true)} onAdvance={advance} />}
         {planning && planningPanel}
       </>}
       {tab === 'system' && (kit ? kitPanel : <QuoteDetails quote={quote} reference={record.quoteId} client={record.client} />)}

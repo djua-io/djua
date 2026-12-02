@@ -1,5 +1,5 @@
 import {useDisplayPreferences} from '../settings/preferences'
-import { readWorkspaceSettings } from '../settings/data'
+import { readCommissioningSettings, readWorkspaceSettings } from '../settings/data'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, CalendarDays, CheckCircle2, ClipboardCheck, FileText, RefreshCw, SolarPanel, Wrench, type LucideIcon } from 'lucide-react'
@@ -40,7 +40,9 @@ export function DashboardPage({ readOnlyQuotes = false }: { readOnlyQuotes?: boo
     return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh); window.removeEventListener('storage', refresh); document.removeEventListener('visibilitychange', visible) }
   }, [refresh])
   const display=useDisplayPreferences()
-  const overview = getDashboardOverview(snapshot.records, commissioningDate(snapshot.updatedAt.toISOString(), readWorkspaceSettings().organization.timezone), readWorkspaceSettings().commissioning.graceDays)
+  const workspace = readWorkspaceSettings()
+  const commissioning = readCommissioningSettings(workspace.commissioning)
+  const overview = getDashboardOverview(snapshot.records, commissioningDate(snapshot.updatedAt.toISOString(), workspace.organization.timezone), shopId => commissioning(shopId).graceDays)
   const quotes: FocusItem[] = overview.quotesToFollow.map(quote => ({ id: quote.id, title: quote.action, client: quote.client, detail: quote.actionCopy || 'Prochaine étape à traiter', status: quote.status, tone: quote.status === 'Expiré' || quote.status === 'Partagé' ? 'warning' : 'info', to: `/devis/${encodeURIComponent(quote.id)}`, action: readOnlyQuotes ? 'Consulter le devis' : 'Ouvrir le devis' }))
   const commissions: FocusItem[] = overview.commissionsOpen.map(record => ({ id: record.id, title: commissionActions[record.status] || 'Consulter le dossier', client: record.client, detail: `${record.scheduledDate || 'Date à définir'} · ${record.zone}`, status: record.status, tone: record.status === 'En retard' || record.status === 'À planifier' ? 'warning' : 'info', to: `/mise-en-service?dossier=${encodeURIComponent(record.id)}`, action: 'Ouvrir le dossier de mise en service' }))
   const installations: FocusItem[] = overview.installationsToCheck.map(installation => {

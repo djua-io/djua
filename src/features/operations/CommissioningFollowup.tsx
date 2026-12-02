@@ -1,15 +1,13 @@
-import { readWorkspaceSettings } from '../settings/data'
 import { ArrowRight, CalendarClock, Check, ClockAlert, MapPin, Pencil, UserRound, Wrench } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { commissioningDelayDays, commissioningInstallers, commissioningStatus, normalizeCommissioningRecord, type CommissioningRecord } from '../../domain/commissioning'
+import { commissioningDelayDays, commissioningInstallers, normalizeCommissioningRecord, type CommissioningRecord, type CommissioningStatus } from '../../domain/commissioning'
 import { Button, PersonAvatar, WorkflowSummary } from '../../shared/ui'
 import { formatOperationDate } from './operations-data'
 import { readFieldTeam, technicianName } from './field-team'
 import { commissioningTeamName } from './CommissioningTeamFields'
 import fieldTeamPortrait from '../../assets/field-team-demo.png'
 
-export function CommissioningFollowup({ record, today, canValidate, onEdit, onAdvance }: { record: CommissioningRecord; today: string; canValidate: boolean; onEdit: () => void; onAdvance: () => void }) {
-  const status = commissioningStatus(record, today, readWorkspaceSettings().commissioning.graceDays)
+export function CommissioningFollowup({ record, status, today, canValidate, onEdit, onAdvance }: { record: CommissioningRecord; status: CommissioningStatus; today: string; canValidate: boolean; onEdit: () => void; onAdvance: () => void }) {
   const { workflow } = normalizeCommissioningRecord(record)
   const late = status === 'En retard', done = status === 'Terminée', toPlan = status === 'À planifier'
   const days = commissioningDelayDays(record, today)

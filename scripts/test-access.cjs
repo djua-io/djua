@@ -5,6 +5,8 @@ registerHooks({ resolve(specifier, context, nextResolve) { return nextResolve(sp
 const rules = require('../src/domain/identity-access.ts')
 const repo = require('../src/features/access/access-repository.ts')
 const settings = require('../src/features/settings/settings-repository.ts')
+const { readCommissioningSettings, saveShopCommissioningSettings } = require('../src/features/settings/commissioning-settings-repository.ts')
+const { commissioningScheduleError, commissioningStatus } = require('../src/domain/commissioning.ts')
 const workspace = require('../src/features/access/workspace.ts')
 const workspaceRules = require('../src/domain/workspace-access.ts')
 const navigation = require('../src/app/navigation.ts')
@@ -151,6 +153,36 @@ async function main() {
   assert.equal(updated.hours, draft.hours)
   assert.equal(updated.address, '')
   assert.equal(updated.phone, '')
+ })
+ await test('Only shop administrators can change commissioning policies for their active shops', () => {
+  const id = 'demo-gombe', outside = 'demo-limete'
+  const baseline = settings.readWorkspaceSettings(), original = baseline.commissioning
+  const policy = { defaultHasBox: false, graceDays: 3, slots: ['09:00 – 11:00'], workingDays: [1] }
+  assert.throws(() => saveShopCommissioningSettings(id, policy, original), /Seul un administrateur de shop/)
+  const workspaceDraft = { ...baseline, commissioning: policy }
+  settings.saveWorkspaceSettings('admin', workspaceDraft)
+  assert.deepEqual(settings.parseSettingsImport(JSON.stringify(workspaceDraft)).commissioning, original)
+  assert.deepEqual(settings.readWorkspaceSettings().commissioning, original)
+
+  repo.enterDemo('shop')
+  assert.throws(() => saveShopCommissioningSettings(outside, policy, original), /ses shops actifs/)
+  assert.throws(() => saveShopCommissioningSettings(id, { ...policy, slots: ['09:00 – 11:00', '10:00 – 12:00'] }, original), /chevaucher/)
+  assert.deepEqual(readCommissioningSettings()(id), original)
+  saveShopCommissioningSettings(id, policy, original)
+  assert.throws(() => saveShopCommissioningSettings(id, original, original), /autre onglet/)
+
+  repo.enterDemo('sales')
+  const commissioning = readCommissioningSettings()
+  assert.deepEqual(commissioning('shop-gombe'), policy)
+  assert.deepEqual(commissioning(outside), original)
+  assert.deepEqual(commissioning(), original)
+  assert.throws(() => saveShopCommissioningSettings(id, original, policy), /Seul un administrateur de shop/)
+  const graceDays = shopId => commissioning(shopId).graceDays
+  const visit = { status: 'Planifiée', scheduledDate: '2026-11-30', installerIds: ['tech'], timeSlot: policy.slots[0] }
+  assert.equal(commissioningStatus({ ...visit, shopId: id }, '2026-12-02', graceDays), 'Planifiée')
+  assert.equal(commissioningStatus({ ...visit, shopId: outside }, '2026-12-02', graceDays), 'En retard')
+  assert.equal(commissioningScheduleError(visit, '2026-11-30', commissioning(id)), undefined)
+  assert.match(commissioningScheduleError(visit, '2026-11-30', commissioning(outside)), /créneau/)
  })
  await test('Assignments reject cross-organization users and pending activation, then persist for the assignee', () => {
   repo.enterDemo('shop')

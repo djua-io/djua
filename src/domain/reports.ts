@@ -1,4 +1,4 @@
-import { commissioningInstallers, commissioningStatus } from './commissioning'
+import { commissioningInstallers, commissioningStatus, type CommissioningGraceDays } from './commissioning'
 import type { DashboardRecords } from './dashboard'
 import { installationHasMissingData } from './dashboard'
 import { getInstallationHeader, type InstallationSummary } from './installations'
@@ -25,7 +25,7 @@ export function quoteDateKey(value: string) {
   if (!match || !months.includes(match[2])) return ''
   return `${match[3]}-${String(months.indexOf(match[2]) + 1).padStart(2, '0')}-${match[1].padStart(2, '0')}`
 }
-export function buildReportRows(data: DashboardRecords, today: string, graceDays = 0): ReportRow[] {
+export function buildReportRows(data: DashboardRecords, today: string, graceDays: CommissioningGraceDays = 0): ReportRow[] {
   const zones = [...new Set([...data.commissions.map(row => row.zone), ...data.installations.map(row => row.location), 'Lingwala'])].filter(Boolean)
   return [
     ...data.quotes.map(row => ({ id: row.id, quoteId: row.id, shopId: row.shopId, salesRepresentativeId: row.salesRepresentativeId, module: 'quotes' as const, client: row.client, zone: zones.find(zone => fold(row.address).includes(fold(zone))) || row.city.split(',')[0], status: row.status, technicianId: '', date: quoteDateKey(row.date), detail: row.type, amount: quoteAmountInUsd(row) })),

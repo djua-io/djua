@@ -61,6 +61,7 @@ function prepareWorkspaceSettings(role: SettingsRole, settings: WorkspaceSetting
   if (actor ? actor.role !== 'admin' : !canManageOrganizationSettings(role)) throw new Error('Seul l’administrateur peut modifier les règles de l’organisation.')
   const previous = readWorkspaceSettings()
   const next = structuredClone(preserveOrganizationIdentity(settings, previous.organization))
+  if (actor) next.commissioning = previous.commissioning
   const error = workspaceSettingsError(next, Boolean(actor))
   if (error) throw new Error(error)
   const sections = (Object.keys(next) as (keyof WorkspaceSettings)[]).filter(key => key !== 'audit' && JSON.stringify(next[key]) !== JSON.stringify(previous[key]))
@@ -95,7 +96,10 @@ export function parseSettingsImport(text: string) {
   const current = readWorkspaceSettings()
   const value = preserveOrganizationIdentity(mergeSettings(workspaceDefaults(), parsed), current.organization)
   value.audit = current.audit
-  if (workspaceActor()) value.directory = current.directory
+  if (workspaceActor()) {
+    value.directory = current.directory
+    value.commissioning = current.commissioning
+  }
   const issue = workspaceSettingsError(value, Boolean(workspaceActor()))
   if (issue) throw new Error(issue)
   return value

@@ -1,4 +1,4 @@
-import { commissioningStatus, type CommissioningRecord } from './commissioning'
+import { commissioningStatus, type CommissioningGraceDays, type CommissioningRecord } from './commissioning'
 import type { InstallationSummary } from './installations'
 import type { InterventionTicket } from './interventions'
 import type { QuoteDirectoryEntry } from './quotes'
@@ -8,7 +8,7 @@ export const installationHasMissingData = (installation: InstallationSummary) =>
 const installationIsCritical = (installation: InstallationSummary) => !installationHasMissingData(installation) && installation.global === 'Critique'
 
 /** Derive the overview from the module records without changing their order. */
-export function getDashboardOverview({ quotes, commissions, installations, tickets }: DashboardRecords, today: string, graceDays = 0) {
+export function getDashboardOverview({ quotes, commissions, installations, tickets }: DashboardRecords, today: string, graceDays: CommissioningGraceDays = 0) {
   const quoteOrder = ['Partagé', 'Expiré', 'Finalisé', 'Brouillon']
   const quotesToFollow = quotes.filter(quote => quoteOrder.includes(quote.status)).sort((a, b) => quoteOrder.indexOf(a.status) - quoteOrder.indexOf(b.status) || a.id.localeCompare(b.id))
   const commissionOrder = ['En retard', 'À planifier', 'Planifiée']

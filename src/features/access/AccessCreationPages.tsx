@@ -32,12 +32,13 @@ export function UserCreationPage() {
   const shop = visibleShops(user, data).find(item => item.id === requestedShop && item.organizationId === organizationId)
   const lockToShop = user.role === 'admin' && params.get('origine') === 'shop'
   const search = new URLSearchParams()
-  if (user.role !== 'shop-admin') search.set('section', 'access')
+  if (user.role === 'platform-admin') search.set('section', 'access')
   if (user.role === 'platform-admin' && organization) search.set('organization', organization.id)
   if (shop) search.set('shop', shop.id)
-  const backLabel = lockToShop ? 'Retour aux agents du shop' : user.role === 'shop-admin' ? 'Retour aux agents' : 'Retour aux utilisateurs'
+  const backLabel = lockToShop && shop ? 'Retour aux agents du shop' : user.role === 'admin' ? 'Retour aux shops' : user.role === 'shop-admin' ? 'Retour aux agents' : 'Retour aux utilisateurs'
   const back = () => {
     if (lockToShop && shop) navigate('/shops/' + encodeURIComponent(shop.id) + '?tab=agents', { replace: true })
+    else if (user.role === 'admin') navigate('/shops', { replace: true })
     else navigate({ pathname: user.role === 'shop-admin' ? shopUsersPath : '/parametres', search: search.toString() }, { replace: true })
   }
 

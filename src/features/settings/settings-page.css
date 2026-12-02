@@ -92,7 +92,7 @@
 .configurationPage { max-width:none; }
 .configurationLayout { grid-template-columns:216px minmax(0,1fr); }
 .configurationWorkspace { min-width:0; }
-.configurationWorkColumns { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:24px; align-items:start; }
+.configurationWorkColumns { display:grid; grid-template-columns:minmax(0,1fr); gap:24px; align-items:start; }
 .configurationContext { min-width:0; }
 .configurationContext .configurationCard { padding:20px; }
 .configurationContext p { font-size:14px; color:#657695; overflow-wrap:anywhere; }
@@ -125,18 +125,15 @@
 .configurationPage .configurationRuleOptions label { display:flex; flex-direction:row; align-items:center; gap:8px; font-size:13px!important; margin-bottom:8px; }
 .configurationRuleOptions input { accent-color:#ff5a00; width:17px; height:17px; }
 .configurationIntegration { padding:12px 0; border-bottom:1px solid #edf0f4; display:flex; flex-direction:column; gap:6px; font-size:14px; overflow-wrap:anywhere; }
-.configurationSummary,.configurationDocumentPreview dl { display:grid; grid-template-columns:1fr auto; gap:14px 12px; font-size:14px; margin-top:20px; }
+.configurationSummary { display:grid; grid-template-columns:1fr auto; gap:14px 12px; font-size:14px; margin-top:20px; }
 .configurationSummary dt { color:#657695; }
-.configurationSummary dd,.configurationDocumentPreview dd { margin:0; font-weight:600; text-align:right; }
-.configurationDocumentPreview { border:1px solid #e8e8e8; border-top:3px solid var(--document-color); border-radius:8px; padding:16px; }
-.configurationDocumentPreview h3 { color:var(--document-color); margin-bottom:8px; }
-.configurationDocumentPreview img { width:64px; height:64px; object-fit:contain; margin-bottom:12px; }
+.configurationSummary dd { margin:0; font-weight:600; text-align:right; }
 .configurationProfile { display:flex; align-items:center; gap:16px; margin-bottom:22px; }
-@container (max-width:1320px) { .configurationWorkColumns { grid-template-columns:minmax(0,1fr); } .configurationContext { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:20px; } }
+@container (max-width:1320px) { .configurationContext { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:20px; } }
 @container (max-width:950px) { .configurationLayout { grid-template-columns:minmax(0,1fr); } }
 @container (max-width:500px) { .configurationRuleOptions { grid-template-columns:1fr; } .configurationPage .configurationFields { grid-template-columns:1fr; } .configurationPage .configurationSectionHeading .button { width:100%; } .configurationPagination .button { padding:8px; font-size:12px; } }
 .configurationPage .configurationCardHeading { position:static; height:auto; min-height:0; padding:0; border:0; background:none; box-shadow:none; }
 .configurationPage .configurationFields { grid-template-columns:repeat(2,minmax(0,1fr)); }
-@container (min-width:1051px) { .configurationPage .configurationWorkColumns { grid-template-columns:minmax(0,1fr) 300px; } .configurationPage .configurationContext { display:block; } }
+@container (min-width:1051px) { .configurationPage .configurationWorkColumns:has(>.configurationContext) { grid-template-columns:minmax(0,1fr) 300px; } .configurationPage .configurationContext { display:block; } }
 @container (max-width:500px) { .configurationPage .configurationFields { grid-template-columns:1fr; } }
 .configurationStatusRule { display:grid; grid-template-columns:1fr 1fr 1fr; align-items:center; gap:16px; border-top:1px solid #e8e8e8; padding:12px 0; } @container(max-width:600px){.configurationStatusRule{grid-template-columns:1fr;gap:4px;}}

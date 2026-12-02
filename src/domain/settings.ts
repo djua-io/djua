@@ -63,6 +63,7 @@ export const defaultWorkspaceSettings = {
   audit: [] as { at: string; author: string; sections: string[] }[],
 }
 export type WorkspaceSettings = typeof defaultWorkspaceSettings
+export type CommissioningSettings = WorkspaceSettings['commissioning']
 export const defaultPersonalSettings = { ...basePersonalSettings, inheritOrganization: true, phone: '', photo: '', language: 'fr', timezone: 'Africa/Kinshasa', dateFormat: 'short', powerUnit: 'W', energyUnit: 'kWh' }
 export type PersonalSettings = typeof defaultPersonalSettings
 
@@ -77,6 +78,17 @@ export function mergeSettings<T>(defaults: T, value: unknown): T {
 }
 const emailValid = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
 const imageValid = (value: string) => !value || /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value) && value.length <= 2_800_000
+export function commissioningSettingsError(settings: CommissioningSettings): string | undefined {
+  const shape = settingsShapeError(defaultWorkspaceSettings.commissioning, settings, 'commissioning')
+  if (shape) return shape
+  if (typeof settings.defaultHasBox !== 'boolean') return 'Vérifiez les règles de mise en service.'
+  if (!Number.isFinite(settings.graceDays) || settings.graceDays < 0 || settings.graceDays > 30) return 'Tolérance de retard : choisissez une valeur entre 0 et 30.'
+  if (!settings.workingDays?.length || settings.workingDays.some(day => !Number.isInteger(day) || day < 0 || day > 6)) return 'Sélectionnez au moins un jour de travail.'
+  if (!settings.slots?.length || settings.slots.some(slot => typeof slot !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d – ([01]\d|2[0-3]):[0-5]\d$/.test(slot) || slot.slice(0, 5) >= slot.slice(-5))) return 'Les créneaux doivent respecter HH:MM – HH:MM avec une fin après le début.'
+  if (new Set(settings.slots).size !== settings.slots.length) return 'Les créneaux doivent être distincts.'
+  const slots = [...settings.slots].sort()
+  if (slots.some((slot, index) => index > 0 && slot.slice(0, 5) < slots[index - 1].slice(-5))) return 'Les créneaux de rendez-vous ne doivent pas se chevaucher.'
+}
 export function workspaceSettingsError(settings: WorkspaceSettings, managed = false): string | undefined {
   const shape = settingsShapeError(defaultWorkspaceSettings, settings)
   if (shape) return shape
@@ -85,7 +97,7 @@ export function workspaceSettingsError(settings: WorkspaceSettings, managed = fa
   const numeric: [number, number, number, string][] = [
     [settings.sizing.solarHours, 1, 12, 'Heures solaires'], [settings.sizing.performanceRatio, 10, 100, 'Rendement solaire'], [settings.sizing.batteryUsable, 10, 100, 'Capacité utile de la batterie'], [settings.sizing.panelWatts, 50, 1000, 'Puissance du panneau'], [settings.sizing.inverterMargin, 0, 100, 'Marge onduleur'],
     [settings.quotes.depositPercent, 0, 100, 'Apport initial'], [settings.quotes.minimumDeposit, 0, 1e8, 'Apport minimum'], [settings.quotes.annualInterest, 0, 100, 'Taux annuel'], [settings.quotes.vat, 0, 100, 'TVA'], [settings.quotes.capacityPercent, 1, 100, 'Seuil de capacité'], [settings.quotes.installationFee, 0, 1e8, 'Frais d’installation'], [settings.quotes.deliveryFee, 0, 1e8, 'Frais de livraison'], [settings.quotes.expiryWarningDays, 0, settings.quotes.validityDays, 'Alerte avant expiration'], [settings.quotes.extensionDays, 1, 365, 'Prolongation maximale'], [settings.quotes.draftExpiryDays, 0, 365, 'Expiration des brouillons'], [settings.quotes.archiveRefusedDays, 0, 3650, 'Archivage des refus'],
-    [settings.commissioning.graceDays, 0, 30, 'Tolérance de retard'], [settings.monitoring.baselineDays, 1, 365, 'Historique de référence'], [settings.interventions.criticalHours, 1, 720, 'Délai critique'], [settings.interventions.highHours, 1, 720, 'Délai haute priorité'], [settings.interventions.normalHours, 1, 720, 'Délai normal'],
+    [settings.monitoring.baselineDays, 1, 365, 'Historique de référence'], [settings.interventions.criticalHours, 1, 720, 'Délai critique'], [settings.interventions.highHours, 1, 720, 'Délai haute priorité'], [settings.interventions.normalHours, 1, 720, 'Délai normal'],
     [settings.documents.exchangeRate, .000001, 1000000, 'Taux de conversion'], [settings.quotes.warrantyYears, 0, 30, 'Garantie'], [settings.quotes.importantAmount, 0, 1e8, 'Seuil de devis important'],
   ]
   const invalid = numeric.find(([value, min, max]) => !Number.isFinite(value) || value < min || value > max)
@@ -102,11 +114,8 @@ export function workspaceSettingsError(settings: WorkspaceSettings, managed = fa
   if (!/^#[a-f\d]{6}$/i.test(settings.documents.color) || !settings.documents.brand.trim()) return 'Renseignez une identité de document et une couleur hexadécimale valides.'
   if (![settings.organization.logo, settings.documents.logo].every(imageValid)) return 'Logo invalide : PNG, JPEG ou WebP de 2 Mo maximum.'
   if (settings.organization.website && !/^https?:\/\/[^\s]+$/.test(settings.organization.website)) return 'Le site web doit commencer par https:// ou http://.'
-  if (!settings.commissioning.workingDays.length || settings.commissioning.workingDays.some(d => !Number.isInteger(d) || d < 0 || d > 6)) return 'Sélectionnez au moins un jour de travail.'
-  if (!settings.commissioning.slots.length || settings.commissioning.slots.some(s => !/^([01]\d|2[0-3]):[0-5]\d – ([01]\d|2[0-3]):[0-5]\d$/.test(s) || s.slice(0, 5) >= s.slice(-5))) return 'Les créneaux doivent respecter HH:MM – HH:MM avec une fin après le début.'
-  if (new Set(settings.commissioning.slots).size !== settings.commissioning.slots.length) return 'Les créneaux doivent être distincts.'
-  const slots = [...settings.commissioning.slots].sort()
-  if (slots.some((slot,index) => index > 0 && slot.slice(0,5) < slots[index-1].slice(-5))) return 'Les créneaux de rendez-vous ne doivent pas se chevaucher.'
+  const commissioningIssue = commissioningSettingsError(settings.commissioning)
+  if (commissioningIssue) return commissioningIssue
   for (const value of [settings.notifications.dailyTime, settings.notifications.quietStart, settings.notifications.quietEnd]) if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return 'Vérifiez les horaires des notifications.'
   if (settings.notifications.quiet && settings.notifications.quietStart === settings.notifications.quietEnd) return 'La période de silence doit avoir un début et une fin différents.'
   if (!managed && !settings.directory.members.some(m => m.role === 'admin' && m.status === 'active')) return 'Conservez au moins un administrateur actif.'

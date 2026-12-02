@@ -67,7 +67,7 @@ export function commissioningScheduleError(planning: CommissioningPlanning, toda
   if (complete || scheduledDate) {
     const issue = scheduledDateError(scheduledDate, today)
     if (issue) return issue
-    if (!policy.workingDays.includes(new Date(scheduledDate + 'T12:00:00Z').getUTCDay())) return 'Choisissez un jour de rendez-vous autorisé par l’organisation.'
+    if (!policy.workingDays.includes(new Date(scheduledDate + 'T12:00:00Z').getUTCDay())) return 'Choisissez un jour de rendez-vous disponible pour ce shop.'
   }
   if ((complete || timeSlot) && !policy.slots.includes(timeSlot)) return 'Choisissez un créneau de rendez-vous proposé.'
   if (complete && !installerIds.length) return 'Affectez au moins un installateur pour planifier le passage.'
@@ -114,11 +114,13 @@ export function nextCommissioningInstallationId(ids: string[]) {
 export function commissioningDate(at: string, timeZone = 'Africa/Kinshasa'): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(at))
 }
+export type CommissioningGraceDays = number | ((shopId?: string) => number)
 /** Late is a calendar-derived state, never a manually persisted transition. */
-export function commissioningStatus(record: Pick<CommissioningRecord, 'status' | 'scheduledDate'>, today: string, graceDays = 0): CommissioningStatus {
+export function commissioningStatus(record: Pick<CommissioningRecord, 'status' | 'scheduledDate' | 'shopId'>, today: string, graceDays: CommissioningGraceDays = 0): CommissioningStatus {
   if (record.status === 'Terminée') return 'Terminée'
   if (record.status === 'À planifier') return 'À planifier'
-  return validDate(record.scheduledDate) && Date.parse(today) - Date.parse(record.scheduledDate) > graceDays * 86400000 ? 'En retard' : 'Planifiée'
+  const tolerance = typeof graceDays === 'number' ? graceDays : graceDays(record.shopId)
+  return validDate(record.scheduledDate) && Date.parse(today) - Date.parse(record.scheduledDate) > tolerance * 86400000 ? 'En retard' : 'Planifiée'
 }
 function validDate(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value
