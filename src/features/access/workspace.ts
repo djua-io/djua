@@ -6,7 +6,8 @@ import { currentUser, isExploringDemo, readAccess } from './access-repository'
 export { isExploringDemo } from './access-repository'
 export const workspaceActor = currentUser
 export const isDemoWorkspace = (actor = workspaceActor()) => !actor || actor.organizationId === demoOrganizationId
-export const workspaceName = () => readAccess().organizations.find(org => org.id === workspaceActor()?.organizationId)?.name
+export const workspaceOrganization = (actor = workspaceActor()) => actor?.organizationId ? readAccess().organizations.find(org => org.id === actor.organizationId) : undefined
+export const workspaceName = () => workspaceOrganization()?.name
 export const workspacePersonName = () => { const actor = workspaceActor(); return actor ? identityName(actor) : 'Chris M.' }
 export const workspaceShops = (actor = workspaceActor(), includeInactive = false) => actor?.organizationId ? visibleShops(actor, readAccess()).filter(shop => includeInactive || shop.active) : []
 export const workspaceMembers = () => { const actor = workspaceActor(); return actor?.organizationId ? readAccess().users.filter(user => user.organizationId === actor.organizationId) : [] }

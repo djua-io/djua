@@ -4,6 +4,7 @@ const { registerHooks } = require('node:module')
 registerHooks({ resolve(specifier, context, nextResolve) { return nextResolve(specifier.startsWith('.') && !path.extname(specifier) ? specifier + '.ts' : specifier, context) } })
 const rules = require('../src/domain/identity-access.ts')
 const repo = require('../src/features/access/access-repository.ts')
+const settings = require('../src/features/settings/settings-repository.ts')
 const workspace = require('../src/features/access/workspace.ts')
 const workspaceRules = require('../src/domain/workspace-access.ts')
 const navigation = require('../src/app/navigation.ts')
@@ -18,23 +19,39 @@ global.window = { dispatchEvent() {} }
 let checks = 0
 async function test(name, run) { await run(); checks++; console.log('PASS', name) }
 const draft = (suffix, role = 'admin', shopIds = []) => ({ nom: 'Test', postnom: '', prenom: suffix, email: suffix + '@example.test', phone: '', role, shopIds })
+const organizationDraft = {
+ name: 'Itel Test', legalName: 'Itel Test SARL', country: 'République démocratique du Congo',
+ phone: '+243 81 000 1234', email: ' Contact@Example.Test ', city: 'Kinshasa', avenue: 'Avenue du Commerce',
+ district: 'Gombe', streetNumber: '12 bis', taxId: 'NIF-TEST', registration: 'RCCM-TEST',
+}
 async function main() {
  await test('Anonymous callers cannot create organizations, invite users or assign work', async () => {
-  await assert.rejects(repo.createOrganization('Client', [draft('a'), draft('b')]), /Reconnectez/)
+  await assert.rejects(repo.createOrganization(organizationDraft, [draft('a'), draft('b')]), /Reconnectez/)
   await assert.rejects(repo.inviteUser('orange-demo', draft('a')), /Reconnectez/)
   assert.throws(() => repo.assignWork('MES-ACCES-01', 'tech'), /Reconnectez/)
  })
  repo.enterDemo('djua')
  await test('Organization onboarding requires two or three admins and commits atomically', async () => {
-  await assert.rejects(repo.createOrganization('Client', [draft('a')]), /deux ou trois/)
-  await assert.rejects(repo.createOrganization('Client', [draft('duplicate'), draft('duplicate')]), /déjà/)
+  await assert.rejects(repo.createOrganization(organizationDraft, [draft('a')]), /deux ou trois/)
+  await assert.rejects(repo.createOrganization(organizationDraft, [draft('duplicate'), draft('duplicate')]), /déjà/)
+  for (const key of Object.keys(organizationDraft)) {
+   await assert.rejects(repo.createOrganization({ ...organizationDraft, [key]: ' ' }, [draft('a'), draft('b')]), /Renseignez le champ/)
+  }
+  await assert.rejects(repo.createOrganization({ ...organizationDraft, website: 'javascript:alert(1)' }, [draft('a'), draft('b')]), /site web valide/)
   assert.equal(repo.readAccess().organizations.length, 1)
  })
  let invitations
  await test('New organization is isolated and invitations do not persist plaintext credentials', async () => {
-  invitations = await repo.createOrganization('Itel Test', [draft('admin-one'), draft('admin-two')])
+  invitations = await repo.createOrganization(organizationDraft, [draft('admin-one'), draft('admin-two')])
   assert.equal(invitations.length, 2)
   const data = repo.readAccess(), admin = invitations[0].user
+  const registered = data.organizations.find(item => item.id === admin.organizationId)
+  assert.equal(registered.name, organizationDraft.name)
+  assert.deepEqual(registered.profile, {
+   legalName: organizationDraft.legalName, country: organizationDraft.country, phone: organizationDraft.phone, email: 'contact@example.test',
+   address: { city: 'Kinshasa', avenue: 'Avenue du Commerce', district: 'Gombe', streetNumber: '12 bis' },
+   taxId: 'NIF-TEST', registration: 'RCCM-TEST', website: '',
+  })
   assert.equal(rules.visibleWork(admin, data).length, 0)
   assert.equal(rules.visibleShops(admin, data).length, 0)
   assert.equal(rules.visibleUsers(admin, data).length, 2)
@@ -53,6 +70,21 @@ async function main() {
   repo.signOut()
   await assert.rejects(repo.signIn('admin-one@example.test', invitations[0].password), /incorrect/)
   await repo.signIn('admin-one@example.test', 'Une phrase de passe unique 2026')
+ })
+ await test('Organization settings read registered identity and preserve its read-only fields on save and import', () => {
+  const current = settings.readWorkspaceSettings()
+  const { name, country, phone, email, address, legalName, taxId, registration, website } = current.organization
+  assert.equal(name, organizationDraft.name)
+  assert.equal(country, organizationDraft.country)
+  assert.equal(phone, organizationDraft.phone)
+  assert.equal(email, 'contact@example.test')
+  assert.equal(address, 'Avenue du Commerce, n° 12 bis, Gombe, Kinshasa, République démocratique du Congo')
+  assert.deepEqual({ legalName, taxId, registration, website }, { legalName: 'Itel Test SARL', taxId: 'NIF-TEST', registration: 'RCCM-TEST', website: '' })
+  const changed = { ...current, organization: { ...current.organization, name: 'Autre nom', country: 'Autre pays', phone: '+243 81 000 1235', email: 'other@example.test', address: 'Autre adresse', website: 'https://example.test' } }
+  const expected = { ...current.organization, website: changed.organization.website }
+  assert.deepEqual(settings.parseSettingsImport(JSON.stringify(changed)).organization, expected)
+  settings.saveWorkspaceSettings('admin', changed)
+  assert.deepEqual(settings.readWorkspaceSettings().organization, expected)
  })
  let shop, technicianInvite
  await test('Org admins create their shops and scoped users, but cannot create organization admins', async () => {

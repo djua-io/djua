@@ -4,6 +4,7 @@ import { Building2, Check, Clock3, Copy, IdCard, Mail, MapPin, Plus, ShieldCheck
 import { Button, CreationActions, CreationPage, CreationSection, CreationSummary, Drawer, Input, Select } from '../../shared/ui'
 import { creatableRoles, identityName, identityRoleLabels, userCreationError, visibleShops, type AccessDirectory, type IdentityUser, type UserDraft } from '../../domain/identity-access'
 import { formatShopHours, readShopHours, shopHoursError, type ShopHoursGroup } from '../../domain/shop-hours'
+import { emptyOrganizationRegistration, formatOrganizationAddress, organizationRegistrationError, organizationRegistrationFields, type OrganizationRegistration } from '../../domain/organization-registration'
 import { changeMembership, createOrganization, createShop, saveShop, inviteUser, type InvitationReceipt, type ShopDraft } from './access-repository'
 import { ShopHoursEditor } from './ShopHoursEditor'
 export const emptyUser = (): UserDraft => ({ nom: '', postnom: '', prenom: '', email: '', phone: '', role: 'sales', shopIds: [] })
@@ -159,9 +160,37 @@ export function ShopEditor({ shop, administrators = [], onClose, onSaved }: { sh
   </form>
  </CreationPage>
 }
+function OrganizationRegistrationFields({ draft, onChange }: { draft: OrganizationRegistration; onChange: (draft: OrganizationRegistration) => void }) {
+ const field = (key: keyof OrganizationRegistration) => {
+  const { label, maxLength } = organizationRegistrationFields[key]
+  const required = key !== 'website'
+  const type = key === 'email' ? 'email' : key === 'phone' ? 'tel' : 'text'
+  return <label className="accessField">{required ? `${label} *` : `${label} (facultatif)`}
+   <Input required={required} type={type} value={draft[key] ?? ''} maxLength={maxLength} inputMode={key === 'website' ? 'url' : undefined}
+    onChange={event => onChange({ ...draft, [key]: event.target.value })} />
+  </label>
+ }
+
+ return <>
+  <CreationSection title="Informations générales" icon={Building2}>
+   <div className="accessFormGrid">{field('name')}{field('legalName')}{field('phone')}{field('email')}{field('website')}</div>
+  </CreationSection>
+  <CreationSection title="Adresse de l’organisation" icon={MapPin}>
+   <div className="creationFields">
+    <div className="accessFormGrid">{field('country')}{field('city')}</div>
+    <div className="accessFormGrid">{field('avenue')}{field('streetNumber')}</div>
+    {field('district')}
+   </div>
+  </CreationSection>
+  <CreationSection title="Informations légales" icon={ShieldCheck}>
+   <div className="accessFormGrid">{field('taxId')}{field('registration')}</div>
+  </CreationSection>
+ </>
+}
+
 export function CreateOrganization({ onClose, onCreated }: { onClose: () => void; onCreated: (receipts: InvitationReceipt[]) => void }) {
  const [step, setStep] = useState(0)
- const [name, setName] = useState('')
+ const [organization, setOrganization] = useState(emptyOrganizationRegistration)
  const [admins, setAdmins] = useState<UserDraft[]>([emptyUser(), emptyUser()])
  const [error, setError] = useState('')
  const [busy, setBusy] = useState(false)
@@ -171,26 +200,28 @@ export function CreateOrganization({ onClose, onCreated }: { onClose: () => void
   event.preventDefault()
   if (submitting.current) return
   setError('')
-  if (step === 0 && !name.trim()) { setError('Renseignez le nom de l’organisation.'); return }
+  if (step === 0) {
+   const issue = organizationRegistrationError(organization)
+   if (issue) { setError(issue); return }
+  }
   if (step === 1 && admins.some(admin => !admin.nom.trim() || !admin.prenom.trim() || !admin.email.trim() && !admin.phone.trim())) {
    setError('Renseignez le nom, le prénom et un contact pour chaque administrateur.'); return
   }
   if (step < 2) { setStep(step + 1); return }
   submitting.current = true; setBusy(true)
-  try { onCreated(await createOrganization(name, admins)) }
+  try { onCreated(await createOrganization(organization, admins)) }
   catch (cause) { setError((cause as Error).message) }
   finally { submitting.current = false; setBusy(false) }
  }
  const steps = ['Organisation', 'Administrateurs', 'Vérification']
  return <CreationPage title="Créer une organisation" description="Renseignez l’organisation et désignez ses premiers administrateurs."
   backLabel="Retour aux organisations" onBack={cancel} summary={<CreationSummary title="Résumé de l’organisation" icon={Building2} items={[
-   { label: 'Nom de l’organisation', value: name.trim() || '—' }, { label: 'Administrateurs', value: admins.length },
+   { label: 'Nom de l’organisation', value: organization.name.trim() || '—' },
+   { label: 'Pays', value: organization.country.trim() || '—' }, { label: 'Administrateurs', value: admins.length },
   ]} />}>
   <form onSubmit={submit} className="creationForm">
    <ol className="accessSteps" aria-label="Étapes de création">{steps.map((label, index) => <li key={label} aria-current={step === index ? 'step' : undefined}><span>{index + 1}</span>{label}</li>)}</ol>
-   {step === 0 && <CreationSection title="Informations générales" icon={Building2}>
-    <label className="accessField">Nom de l’organisation<Input required maxLength={120} value={name} onChange={event => setName(event.target.value)} /></label>
-   </CreationSection>}
+   {step === 0 && <OrganizationRegistrationFields draft={organization} onChange={setOrganization} />}
    {step === 1 && <CreationSection title="Premiers administrateurs" icon={IdCard}>
     <div className="creationForm">{admins.map((admin, index) => <div className="accessAdminForm" key={index}>
      <NamesAndContact prefix={`Administrateur ${index + 1}`} value={admin} onChange={value => setAdmins(admins.map((item, i) => i === index ? value : item))} />
@@ -198,10 +229,24 @@ export function CreateOrganization({ onClose, onCreated }: { onClose: () => void
     </div>)}</div>
     {admins.length < 3 && <Button secondary onClick={() => setAdmins([...admins, emptyUser()])}><Plus size={16} />Ajouter un troisième administrateur</Button>}
    </CreationSection>}
-   {step === 2 && <CreationSection title="Vérifier les accès" icon={ShieldCheck}>
-    <h3>{name}</h3><p>Ces personnes pourront gérer l’organisation et tous ses shops.</p>
-    <ul>{admins.map((admin, index) => <li key={index}>{identityName(admin)} · {admin.email || admin.phone}</li>)}</ul>
-   </CreationSection>}
+   {step === 2 && <>
+    <CreationSection title="Vérifier l’organisation" icon={Building2}>
+     <dl className="detailFacts">
+      <dt>Nom de l’organisation</dt><dd>{organization.name}</dd>
+      <dt>Dénomination sociale</dt><dd>{organization.legalName}</dd>
+      <dt>Téléphone principal</dt><dd>{organization.phone}</dd>
+      <dt>E-mail principal</dt><dd>{organization.email}</dd>
+      <dt>Adresse</dt><dd>{formatOrganizationAddress(organization, organization.country)}</dd>
+      <dt>Identifiant fiscal</dt><dd>{organization.taxId}</dd>
+      <dt>Numéro RCCM</dt><dd>{organization.registration}</dd>
+      {organization.website?.trim() && <><dt>Site web</dt><dd>{organization.website}</dd></>}
+     </dl>
+    </CreationSection>
+    <CreationSection title="Vérifier les accès" icon={ShieldCheck}>
+     <p>Ces personnes pourront gérer l’organisation et tous ses shops.</p>
+     <ul>{admins.map((admin, index) => <li key={index}>{identityName(admin)} · {admin.email || admin.phone}</li>)}</ul>
+    </CreationSection>
+   </>}
    {error && <p role="alert" className="accessError">{error}</p>}
    <CreationActions onCancel={cancel} disabled={busy}>
     {step > 0 && <Button secondary disabled={busy} onClick={() => { setError(''); setStep(step - 1) }}>Précédent</Button>}

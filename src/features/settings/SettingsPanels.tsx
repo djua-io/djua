@@ -31,6 +31,9 @@ function ListField({ field, value, update }: { field: SettingField; value: unkno
 export function SettingsFields({ panel, settings, update, onError }: { panel: SettingPanel; settings: unknown; update: SettingsUpdate; onError: (error: string) => void }) {
  return <SettingsPanel {...panel}><div className="configurationFields">{panel.fields.map(field => {
  const value = getSetting(settings, field.path)
+ if (field.readOnly) return <label key={field.path} className={field.type === 'textarea' ? 'configurationFull' : undefined}>{field.label}
+  {field.type === 'textarea' ? <textarea rows={3} readOnly value={String(value || '')} placeholder="Non renseignée" /> : <Input readOnly value={String(value || '')} placeholder="Non renseigné" />}
+ </label>
  if (field.type === 'toggle') return <SettingsToggle key={field.path} label={field.label} checked={!!value} onChange={v => update(field.path, v)} help={field.help} />
  if (field.type === 'image') return <ImageSetting key={field.path} label={field.label} value={String(value || '')} onChange={v => update(field.path, v)} onError={onError} />
  if (field.type === 'list') return <ListField key={field.path} field={field} value={value as unknown[]} update={update} />

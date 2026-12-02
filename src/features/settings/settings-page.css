@@ -30,6 +30,8 @@
 .configurationCardHeading p { color:#657695; font-size:14px; }
 .configurationPage fieldset { border:0; padding:0; margin:0; min-width:0; }
 .configurationFields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:20px; }
+.configurationFields :is(input, textarea)[readonly] { background: #f7f9fc; }
+.configurationFields textarea[readonly] { resize: none; }
 .configurationPage label { position:static; display:flex; flex-direction:column; gap:8px; font-size:15px!important; font-weight:550; min-width:0; color:#243650; }
 .configurationPage input:not([type=checkbox],.timeTextField),.configurationPage select,.configurationPage textarea { display:block; font:inherit; font-size:15px!important; line-height:1.5; width:100%; min-height:46px; padding:10px 12px; border:1px solid #dce2e9; border-radius:8px; background:#fff; color:#243650; min-width:0; }
 .configurationPage input[readonly],.configurationPage fieldset:disabled input,.configurationPage fieldset:disabled select,.configurationPage fieldset:disabled textarea { background:#f7f8fa; color:#52637c; opacity:1; }

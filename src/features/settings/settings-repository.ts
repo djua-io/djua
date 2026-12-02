@@ -1,24 +1,33 @@
 import { canManageOrganizationSettings, defaultPersonalSettings, defaultWorkspaceSettings, mergeSettings, workspaceSettingsError, settingsShapeError, personalSettingsError, type PersonalSettings, type SettingsRole, type WorkspaceSettings } from '../../domain/settings'
 import { identityName } from '../../domain/identity-access'
+import { formatOrganizationAddress } from '../../domain/organization-registration'
 import { demoOrganizationId, workspaceShopId } from '../../domain/workspace-access'
-import { isExploringDemo, isDemoWorkspace, workspaceActor, workspaceName, workspaceShops, workspaceStorage as browserStorage } from '../access/workspace'
+import { isExploringDemo, isDemoWorkspace, workspaceActor, workspaceOrganization, workspaceShops, workspaceStorage as browserStorage } from '../access/workspace'
 const workspaceKey = 'djua-settings-orange-cd-v1'
 const personalKey = (role: SettingsRole) => `djua-preferences-chris-${role}-v1`
 export const settingsChanged = 'djua-settings-changed'
 const notify = () => { if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') window.dispatchEvent(new Event(settingsChanged)) }
-function workspaceDefaults(): WorkspaceSettings {
+function workspaceDefaults(organization = workspaceOrganization()): WorkspaceSettings {
  const defaults = structuredClone(defaultWorkspaceSettings)
  if (isDemoWorkspace()) return defaults
- defaults.organization = { ...defaults.organization, name: workspaceName() || 'Djúa', email: '', address: '', phone: '', website: '', legalName: '' }
+ const profile = organization?.profile
+ defaults.organization = { ...defaults.organization, name: organization?.name || 'Djúa', email: '', address: '', phone: '', website: '', legalName: '' }
+ if (profile) defaults.organization = { ...defaults.organization, ...profile, address: formatOrganizationAddress(profile.address, profile.country) }
  defaults.directory = { members: [], shops: [], team: [], devices: [] }
  return defaults
 }
 
+function preserveOrganizationIdentity(settings: WorkspaceSettings, identity: WorkspaceSettings['organization']): WorkspaceSettings {
+ const { name, country, email, phone, address } = identity
+ return { ...settings, organization: { ...settings.organization, name, country, email, phone, address } }
+}
+
 export function readWorkspaceSettings(): WorkspaceSettings {
- const defaults = workspaceDefaults(), actor = workspaceActor()
+ const actor = workspaceActor(), organization = workspaceOrganization(actor), defaults = workspaceDefaults(organization)
  let value: WorkspaceSettings
  try {
   value = mergeSettings(defaults, browserStorage.get<unknown>(workspaceKey, {}))
+  if (organization?.profile) value = preserveOrganizationIdentity(value, defaults.organization)
   if (workspaceSettingsError(value, Boolean(actor))) value = defaults
  } catch { value = defaults }
  if (actor) {
@@ -50,11 +59,11 @@ export function readPersonalSettings(role: SettingsRole): PersonalSettings {
 function prepareWorkspaceSettings(role: SettingsRole, settings: WorkspaceSettings) {
   const actor = workspaceActor()
   if (actor ? actor.role !== 'admin' : !canManageOrganizationSettings(role)) throw new Error('Seul l’administrateur peut modifier les règles de l’organisation.')
-  const error = workspaceSettingsError(settings, Boolean(actor))
-  if (error) throw new Error(error)
   const previous = readWorkspaceSettings()
-  const sections = (Object.keys(settings) as (keyof WorkspaceSettings)[]).filter(key => key !== 'audit' && JSON.stringify(settings[key]) !== JSON.stringify(previous[key]))
-  const next = structuredClone(settings)
+  const next = structuredClone(preserveOrganizationIdentity(settings, previous.organization))
+  const error = workspaceSettingsError(next, Boolean(actor))
+  if (error) throw new Error(error)
+  const sections = (Object.keys(next) as (keyof WorkspaceSettings)[]).filter(key => key !== 'audit' && JSON.stringify(next[key]) !== JSON.stringify(previous[key]))
   next.audit = sections.length ? [{ at: new Date().toISOString(), author: readPersonalSettings(role).name, sections }, ...previous.audit].slice(0, 50) : previous.audit
   return next
 }
@@ -84,7 +93,7 @@ export function parseSettingsImport(text: string) {
   const shape = settingsShapeError(defaultWorkspaceSettings, parsed)
   if(shape) throw new Error(shape)
   const current = readWorkspaceSettings()
-  const value = mergeSettings(workspaceDefaults(), parsed)
+  const value = preserveOrganizationIdentity(mergeSettings(workspaceDefaults(), parsed), current.organization)
   value.audit = current.audit
   if (workspaceActor()) value.directory = current.directory
   const issue = workspaceSettingsError(value, Boolean(workspaceActor()))

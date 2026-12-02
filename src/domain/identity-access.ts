@@ -1,10 +1,12 @@
 /** Identity contracts and access rules. The server must enforce the same boundaries. */
+import type { RegisteredOrganizationProfile } from './organization-registration'
+
 export const identityRoles = ['platform-admin', 'admin', 'shop-admin', 'sales', 'technician'] as const
 export type IdentityRole = typeof identityRoles[number]
 export const identityRoleLabels: Record<IdentityRole, string> = { 'platform-admin': 'Équipe Djúa', admin: 'Administrateur d’organisation', 'shop-admin': 'Administrateur de shop', sales: 'Commercial', technician: 'Technicien' }
 export type IdentityNames = { nom: string; postnom: string; prenom: string }
 export type IdentityUser = IdentityNames & { id: string; organizationId: string | null; role: IdentityRole; email: string; phone: string; shopIds: string[]; status: 'invited' | 'active' | 'suspended'; mustChangePassword: boolean; credentialVersion: number }
-export type IdentityOrganization = { id: string; name: string; active: boolean; createdAt: string }
+export type IdentityOrganization = { id: string; name: string; active: boolean; createdAt: string; profile?: RegisteredOrganizationProfile }
 export type IdentityShop = { id: string; organizationId: string; name: string; city: string; commune: string; address?: string; phone?: string; code?: string; province?: string; email?: string; hours?: string; active: boolean }
 export type ShopProfile = Required<Pick<IdentityShop, 'name' | 'city' | 'commune' | 'province' | 'address' | 'phone' | 'email' | 'hours'>>
 

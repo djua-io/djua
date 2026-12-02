@@ -1,4 +1,5 @@
 import { shopCommunes } from '../../domain/shop-location'
+import { registeredOrganization, type OrganizationRegistration } from '../../domain/organization-registration'
 import { assignmentError, availableShopAdministrators, identityName, membershipError, normalizeLogin, passwordError, shopProfile, userCreationError, userManagementError, workAssignedTo, type AccessDirectory, type IdentityRole, type IdentityShop, type IdentityUser, type IdentityWork, type ShopProfile, type UserDraft } from '../../domain/identity-access'
 import { defaultFieldTeam, defaultShops, type SettingsShop } from '../../domain/settings-catalog'
 import { demoOrganizationId, workspaceShopId } from '../../domain/workspace-access'
@@ -79,11 +80,11 @@ export async function inviteUser(organizationId: string, draft: UserDraft): Prom
  const actor = requireActor(), original = readAccess(); fail(userCreationError(actor, organizationId, draft, original)); const user = newUser(organizationId, draft), prepared = await prepareReceipt(user, original.organizations.find(org => org.id === organizationId)!.name, 'Un accès à votre organisation et à votre équipe vous a été attribué.')
  const latest = readAccess(); fail(userCreationError(requireActor(), organizationId, draft, latest)); latest.users.push(user); latest.secrets[user.id] = prepared.secret; write(latest, actor, `Invitation de ${identityName(user)}`); return prepared.receipt
 }
-export async function createOrganization(name: string, admins: UserDraft[]): Promise<InvitationReceipt[]> {
+export async function createOrganization(draft: OrganizationRegistration, admins: UserDraft[]): Promise<InvitationReceipt[]> {
  const actor = requireActor(); if (actor.role !== 'platform-admin') throw new Error('La création d’organisations est réservée à l’équipe Djúa.')
- if (!name.trim() || name.length > 120) throw new Error('Renseignez un nom d’organisation (120 caractères maximum).')
+ const registered = registeredOrganization(draft)
  if (admins.length < 2 || admins.length > 3) throw new Error('Ajoutez deux ou trois administrateurs pour ouvrir cette organisation.')
- const data = readAccess(), organization = { id: crypto.randomUUID(), name: name.trim(), active: true, createdAt: new Date().toISOString() }; data.organizations.push(organization)
+ const data = readAccess(), organization = { ...registered, id: crypto.randomUUID(), active: true, createdAt: new Date().toISOString() }; data.organizations.push(organization)
  const users: IdentityUser[] = []
  for (const draft of admins) { fail(userCreationError(actor, organization.id, { ...draft, role: 'admin', shopIds: [] }, data)); const user = newUser(organization.id, { ...draft, role: 'admin', shopIds: [] }); data.users.push(user); users.push(user) }
  const prepared = await Promise.all(users.map(user => prepareReceipt(user, organization.name, `Djúa vous a désigné administrateur de ${organization.name}. Vous pourrez créer les shops et leurs équipes.`)))

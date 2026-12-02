@@ -43,7 +43,7 @@ module.exports = function settingsChecks() {
   assert.equal(store.get('djua-settings-orange-cd-v1'),before)
  }))
  test('Saved configuration is audited only after successful validation and respects role boundaries',()=>inStore(store=>{
-  const next=clone();next.organization.name='Client A';repository.saveWorkspaceSettings('admin',next)
+  const next=clone();next.organization.website='https://client-a.example.test';repository.saveWorkspaceSettings('admin',next)
   assert.deepEqual(repository.readWorkspaceSettings().audit[0].sections,['organization'])
   const before=store.get('djua-settings-orange-cd-v1');next.quotes.cashEnabled=false;next.quotes.planEnabled=false
   assert.throws(()=>repository.saveWorkspaceSettings('admin',next));assert.equal(store.get('djua-settings-orange-cd-v1'),before)
@@ -105,7 +105,7 @@ module.exports = function settingsChecks() {
  test('Configuration bundles commit account and organization with one write and survive storage failure atomically',()=>inStore(store=>{
   const first=clone(),personal=structuredClone(settings.defaultPersonalSettings);repository.saveSettingsBundle('admin',{workspace:first,personal})
   const before=store.get('djua-settings-orange-cd-v1');const originalSet=global.localStorage.setItem;global.localStorage.setItem=()=>{throw new Error('Quota exceeded')}
-  first.organization.name='New Client';personal.name='New Name';assert.throws(()=>repository.saveSettingsBundle('admin',{workspace:first,personal}))
+  first.organization.website='https://new.example.test';personal.name='New Name';assert.throws(()=>repository.saveSettingsBundle('admin',{workspace:first,personal}))
   assert.equal(store.get('djua-settings-orange-cd-v1'),before);global.localStorage.setItem=originalSet
   assert.equal(repository.readPersonalSettings('admin').name,'Chris M.')
  }))
@@ -123,9 +123,9 @@ module.exports = function settingsChecks() {
   assert.deepEqual(JSON.parse(store.get('djua-quote')),old);assert.equal(JSON.parse(store.get('djua-sizing-payment-v2')).plan,18)
  }))
  test('Concurrent settings drafts cannot silently overwrite a more recent configuration',()=>inStore(()=>{
-  const old=clone(),next=clone();next.organization.name='Updated elsewhere';repository.saveWorkspaceSettings('admin',next)
-  old.organization.name='Stale draft';assert.throws(()=>repository.saveSettingsBundle('admin',{workspace:old,personal:structuredClone(settings.defaultPersonalSettings)}),/autre onglet/)
-  assert.equal(repository.readWorkspaceSettings().organization.name,'Updated elsewhere')
+  const old=clone(),next=clone();next.organization.website='https://updated.example.test';repository.saveWorkspaceSettings('admin',next)
+  old.organization.website='https://stale.example.test';assert.throws(()=>repository.saveSettingsBundle('admin',{workspace:old,personal:structuredClone(settings.defaultPersonalSettings)}),/autre onglet/)
+  assert.equal(repository.readWorkspaceSettings().organization.website,'https://updated.example.test')
  }))
  return count
 }
