@@ -21,6 +21,7 @@ export { CreationPage, CreationSection, CreationSummary, CreationActions } from 
 export { Modal } from './Modal/Modal'
 export { Page } from './Page/Page'
 export { PersonAvatar } from './PersonAvatar/PersonAvatar'
+export { ProfileCard } from './ProfileCard/ProfileCard'
 export { ProductDetailLayout, ProductDetailPanel } from './ProductDetailLayout/ProductDetailLayout'
 export { Select } from './Select/Select'
 export { SchedulePanel, scheduleDateOffset } from './SchedulePanel/SchedulePanel'

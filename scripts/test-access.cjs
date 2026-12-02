@@ -6,7 +6,9 @@ const rules = require('../src/domain/identity-access.ts')
 const repo = require('../src/features/access/access-repository.ts')
 const settings = require('../src/features/settings/settings-repository.ts')
 const { readCommissioningSettings, saveShopCommissioningSettings } = require('../src/features/settings/commissioning-settings-repository.ts')
+const { readNotificationRules, saveShopNotificationRules } = require('../src/features/settings/notification-rules-repository.ts')
 const { commissioningScheduleError, commissioningStatus } = require('../src/domain/commissioning.ts')
+const { localNotifications } = require('../src/domain/notifications.ts')
 const workspace = require('../src/features/access/workspace.ts')
 const workspaceRules = require('../src/domain/workspace-access.ts')
 const navigation = require('../src/app/navigation.ts')
@@ -183,6 +185,33 @@ async function main() {
   assert.equal(commissioningStatus({ ...visit, shopId: outside }, '2026-12-02', graceDays), 'En retard')
   assert.equal(commissioningScheduleError(visit, '2026-11-30', commissioning(id)), undefined)
   assert.match(commissioningScheduleError(visit, '2026-11-30', commissioning(outside)), /créneau/)
+ })
+ await test('Shop notification rules are scoped, validated and applied to events with that shop', () => {
+  const id = 'demo-gombe', outside = 'demo-limete'
+  repo.enterDemo('org')
+  const baseline = settings.readWorkspaceSettings()
+  const original = baseline.notifications.rules
+  const edited = original.map(rule => rule.id === 'critical' ? { ...rule, roles: [...rule.roles, 'shop-admin'] } : rule)
+  assert.throws(() => saveShopNotificationRules(id, edited, original), /Seul un administrateur de shop/)
+  repo.enterDemo('shop')
+  assert.throws(() => saveShopNotificationRules(outside, edited, original), /ses shops actifs/)
+  assert.throws(() => saveShopNotificationRules(id, edited.map(rule => rule.id === 'critical' ? { ...rule, channels: [] } : rule), original), /canal valide/)
+  saveShopNotificationRules(id, edited, original)
+  assert.throws(() => saveShopNotificationRules(id, original, original), /autre onglet/)
+  assert.deepEqual(readNotificationRules()(outside), original)
+  assert.deepEqual(readNotificationRules()(id), edited)
+  assert.deepEqual(settings.readWorkspaceSettings().notifications.rules, original)
+  const event = { module: 'installations', status: 'Critique', client: 'Démo' }
+  const events = localNotifications([{ ...event, id: 'A', shopId: id }, { ...event, id: 'B', shopId: outside }], baseline,
+    settings.readPersonalSettings('shop-admin'), 'shop-admin', '2026-12-02T10:00:00Z', readNotificationRules())
+  assert.deepEqual(events.map(item => item.id), ['A:Critique'])
+
+  repo.enterDemo('org')
+  baseline.notifications.rules = original.map(rule => rule.id === 'reminder' ? { ...rule, enabled: false } : rule)
+  settings.saveWorkspaceSettings('admin', baseline)
+  const resolved = readNotificationRules()(id)
+  assert.equal(resolved.find(rule => rule.id === 'reminder').enabled, false)
+  assert.ok(resolved.find(rule => rule.id === 'critical').roles.includes('shop-admin'))
  })
  await test('Assignments reject cross-organization users and pending activation, then persist for the assignee', () => {
   repo.enterDemo('shop')

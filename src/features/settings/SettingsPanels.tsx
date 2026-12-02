@@ -1,8 +1,6 @@
-import { useState, type ReactNode } from 'react'
-import { Bell, FileText, Info, Radio, Upload, type LucideIcon } from 'lucide-react'
-import type { WorkspaceSettings } from '../../domain/settings'
-import { memberRoles } from '../../domain/settings-catalog'
-import { Button, Card, ClockTimeField, Input, Select, FilterTabs, TimeSlotEditor, WeekdayPicker } from '../../shared/ui'
+import type { ReactNode } from 'react'
+import { FileText, Info, Upload, type LucideIcon } from 'lucide-react'
+import { Button, Card, Input, Select } from '../../shared/ui'
 import type { SettingField, SettingPanel } from './settings-schema'
 export type SettingsUpdate = (path: string, value: unknown) => void
 export const getSetting = (value: unknown, path: string): unknown => path.split('.').reduce((v, key) => v && typeof v === 'object' ? (v as Record<string, unknown>)[key] : undefined, value)
@@ -24,31 +22,8 @@ export function ImageSetting({ label, value, onChange, onError }: { label: strin
 export function SettingsFields({ panel, settings, update, onError, children }: { panel: SettingPanel; settings: unknown; update: SettingsUpdate; onError: (error: string) => void; children?: ReactNode }) {
  return <SettingsPanel {...panel}><div className="configurationFields">{panel.fields.map(field => {
  const value = getSetting(settings, field.path)
- if (field.readOnly) return <label key={field.path} className={field.type === 'textarea' ? 'configurationFull' : undefined}>{field.label}
-  {field.type === 'textarea' ? <textarea rows={3} readOnly value={String(value || '')} placeholder="Non renseignée" /> : <Input readOnly value={String(value || '')} placeholder="Non renseigné" />}
- </label>
  if (field.type === 'toggle') return <SettingsToggle key={field.path} label={field.label} checked={!!value} onChange={v => update(field.path, v)} help={field.help} />
  if (field.type === 'image') return <ImageSetting key={field.path} label={field.label} value={String(value || '')} onChange={v => update(field.path, v)} onError={onError} />
  return <label key={field.path} className={field.type === 'textarea' ? 'configurationFull' : undefined}>{field.label}{field.type === 'select' ? <Select value={String(value)} onChange={e => update(field.path, e.target.value)}>{field.options?.map(option => { const [id, label] = Array.isArray(option) ? option : [option, option]; return <option key={id} value={id}>{label}</option> })}</Select> : field.type === 'textarea' ? <textarea rows={3} maxLength={4000} value={String(value)} onChange={e => update(field.path, e.target.value)} /> : <Input type={field.type === 'number' ? 'number' : 'text'} min={field.min} max={field.max} step="any" value={String(value)} onChange={e => update(field.path, field.type === 'number' ? Number(e.target.value) : e.target.value)} />}{field.help && <small>{field.help}</small>}</label>
  })}{children}</div></SettingsPanel>
-}
-export function NotificationsSettings({ settings, update }: { settings: WorkspaceSettings; update: SettingsUpdate }) {
- const [group, setGroup] = useState('monitoring'), n = settings.notifications
- const patchRule = (id: string, patch: object) => update('notifications.rules', n.rules.map(rule => rule.id === id ? { ...rule, ...patch } : rule))
- return <><SettingsPanel title="Canaux disponibles" icon={Radio} description="Les notifications dans l’application fonctionnent localement. L’envoi e-mail, SMS et WhatsApp requiert un service serveur."><div className="configurationFields">{(['app', 'email', 'sms', 'whatsapp'] as const).map(key => <SettingsToggle key={key} label={{ app: 'Dans l’application', email: 'E-mail', sms: 'SMS', whatsapp: 'WhatsApp' }[key]} checked={n[key]} onChange={v => update('notifications.' + key, v)} help={key === 'app' ? 'Centre de notifications local' : 'Préférence enregistrée · envoi non connecté'} />)}</div></SettingsPanel>
- <SettingsPanel title="Règles de notification" icon={Bell}><FilterTabs label="Famille des notifications" value={group} onChange={setGroup} options={[['monitoring', 'Monitoring'], ['quotes', 'Suivi commercial'], ['commissioning', 'Mise en service'], ['interventions', 'Interventions']].map(([value, label]) => ({ value, label }))} />{n.rules.filter(rule => rule.group === group).map(rule => <article className="configurationNotificationRule" key={rule.id}><SettingsToggle label={rule.label} checked={rule.enabled} onChange={enabled => patchRule(rule.id, { enabled })} /><div className="configurationRuleOptions"><fieldset><legend>Destinataires</legend>{Object.entries(memberRoles).filter(([key]) => key !== 'reader').map(([id, label]) => <label key={id}><input type="checkbox" checked={rule.roles.includes(id)} onChange={e => patchRule(rule.id, { roles: e.target.checked ? [...rule.roles, id] : rule.roles.filter(r => r !== id) })} />{label}</label>)}</fieldset><fieldset><legend>Canaux</legend>{['app', 'email', 'sms', 'whatsapp'].map(id => <label key={id}><input type="checkbox" checked={rule.channels.includes(id)} onChange={e => patchRule(rule.id, { channels: e.target.checked ? [...rule.channels, id] : rule.channels.filter(r => r !== id) })} />{{ app: 'Application', email: 'E-mail', sms: 'SMS', whatsapp: 'WhatsApp' }[id]}</label>)}</fieldset></div></article>)}</SettingsPanel>
- <SettingsPanel title="Résumés et périodes de silence" icon={Bell}>
-  <div className="configurationSchedule">
-   <SettingsToggle label="Résumé quotidien" checked={n.dailyDigest} onChange={v => update('notifications.dailyDigest', v)} help="Regroupement dans le centre local ; aucun e-mail automatique." />
-   <label>Heure du résumé<ClockTimeField label="Heure du résumé" value={n.dailyTime} onChange={v => update('notifications.dailyTime', v)} /></label>
-   <SettingsToggle label="Résumé hebdomadaire" checked={n.weeklyDigest} onChange={v => update('notifications.weeklyDigest', v)} />
-   <b>Jour du résumé</b>
-   <WeekdayPicker label="Jour du résumé" selected={[n.weeklyDay]} single onChange={([day]) => update('notifications.weeklyDay', day)} />
-   <SettingsToggle label="Mode silencieux" checked={n.quiet} onChange={v => update('notifications.quiet', v)} />
-   <b>Période de silence</b>
-   <TimeSlotEditor slots={[{ from: n.quietStart, to: n.quietEnd }]} labels={{ from: 'Début du silence', to: 'Fin du silence' }}
-     onChange={([slot]) => update('notifications', { ...n, quietStart: slot.from, quietEnd: slot.to })} />
-   <SettingsToggle label="Toujours signaler les alertes critiques" checked={n.criticalBypass} onChange={v => update('notifications.criticalBypass', v)} />
-  </div>
- </SettingsPanel></>
 }

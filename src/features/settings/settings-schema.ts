@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import { Bell, Building2, Calculator, ClipboardCheck, FileText, Link2, Radio, Settings2, UserRound, UsersRound, Wrench, Store, ShieldCheck, CalendarDays } from 'lucide-react'
-export type SettingField = { path: string; label: string; type?: 'number' | 'textarea' | 'toggle' | 'select' | 'image' | 'text'; options?: (string | [string, string])[]; min?: number; max?: number; help?: string; readOnly?: boolean }
+export type SettingField = { path: string; label: string; type?: 'number' | 'textarea' | 'toggle' | 'select' | 'image' | 'text'; options?: (string | [string, string])[]; min?: number; max?: number; help?: string }
 export type SettingPanel = { title: string; icon: LucideIcon; description?: string; fields: SettingField[] }
 export const sections = [
   { id: 'organization', label: 'Organisation', icon: Building2, description: 'Identité et préférences de votre espace de travail.' },
@@ -27,7 +27,7 @@ export const documentTabs: { value: DocumentTab; label: string }[] = [
 ]
 export const panels: Partial<Record<SectionId, SettingPanel[]>> = {
  organization: [
-  { title: 'Informations générales', icon: Building2, fields: [field('organization.name', 'Nom de l’organisation', 'text', { readOnly: true }), field('organization.country', 'Pays', 'text', { readOnly: true }), field('organization.email', 'Contact principal · e-mail', 'text', { readOnly: true }), field('organization.phone', 'Téléphone', 'text', { readOnly: true }), field('organization.address', 'Adresse', 'textarea', { readOnly: true }), field('organization.website', 'Site web'), select('organization.timezone', 'Fuseau horaire', [['Africa/Kinshasa', 'Kinshasa · UTC+1'], ['Africa/Lubumbashi', 'Lubumbashi · UTC+2']]), select('organization.currency', 'Devise commerciale', ['USD', 'CDF', 'EUR']), field('organization.logo', 'Logo de l’organisation', 'image')] },
+  { title: 'Préférences de l’organisation', icon: Settings2, fields: [field('organization.website', 'Site web'), select('organization.timezone', 'Fuseau horaire', [['Africa/Kinshasa', 'Kinshasa · UTC+1'], ['Africa/Lubumbashi', 'Lubumbashi · UTC+2']]), select('organization.currency', 'Devise commerciale', ['USD', 'CDF', 'EUR']), field('organization.logo', 'Logo de l’organisation', 'image')] },
   { title: 'Configuration de Djúa', icon: Settings2, fields: [select('organization.language', 'Langue', [['fr', 'Français']]), select('organization.dateFormat', 'Format des dates', [['short', '31/08/2026'], ['long', '31 août 2026']]), select('organization.powerUnit', 'Unité de puissance', ['W', 'kW']), select('organization.energyUnit', 'Unité d’énergie', ['Wh', 'kWh'])] },
  ],
  sizing: [{ title: 'Hypothèses techniques', icon: Calculator, description: 'Les recommandations et le récapitulatif technique utilisent ces valeurs. Les devis existants restent inchangés.', fields: [num('sizing.safetyMargin', 'Marge énergétique (%)', 0, 50), num('sizing.solarHours', 'Heures solaires équivalentes / jour', 1, 12), num('sizing.performanceRatio', 'Rendement global solaire (%)', 10, 100), num('sizing.batteryUsable', 'Capacité utile batterie (%)', 10, 100), num('sizing.panelWatts', 'Puissance du panneau de référence (W)', 50, 1000), num('sizing.inverterMargin', 'Marge onduleur (%)', 0, 100)] }],

@@ -1,4 +1,4 @@
-import { defaultFieldTeam, defaultMembers, defaultNotificationRules, defaultShops, defaultTemplates, documentFields, type SettingsDevice } from './settings-catalog'
+import { defaultFieldTeam, defaultMembers, defaultNotificationRules, defaultShops, defaultTemplates, documentFields, type NotificationRule, type SettingsDevice } from './settings-catalog'
 export type SettingsRole = 'admin' | 'shop-admin' | 'sales' | 'technician'
 export type BaseWorkspaceSettings = {
   organization: { name: string; email: string; phone: string; address: string; timezone: string }
@@ -89,6 +89,13 @@ export function commissioningSettingsError(settings: CommissioningSettings): str
   const slots = [...settings.slots].sort()
   if (slots.some((slot, index) => index > 0 && slot.slice(0, 5) < slots[index - 1].slice(-5))) return 'Les créneaux de rendez-vous ne doivent pas se chevaucher.'
 }
+export function notificationRulesError(rules: NotificationRule[]): string | undefined {
+  const shape = settingsShapeError(defaultNotificationRules, rules, 'notifications.rules')
+  if (shape) return shape
+  const ids = new Set(defaultNotificationRules.map(rule => rule.id))
+  if (rules.length !== ids.size || new Set(rules.map(rule => rule.id)).size !== ids.size || rules.some(rule => !ids.has(rule.id))) return 'Conservez une règle unique pour chaque type de notification.'
+  if (rules.some(rule => typeof rule.enabled !== 'boolean' || !rule.roles || !rule.channels || rule.roles.some(role => !['admin', 'shop-admin', 'sales', 'technician', 'reader'].includes(role)) || rule.channels.some(channel => !['app', 'email', 'sms', 'whatsapp'].includes(channel)) || rule.enabled && (!rule.roles.length || !rule.channels.length))) return 'Chaque notification active doit avoir au moins un destinataire et un canal valide.'
+}
 export function workspaceSettingsError(settings: WorkspaceSettings, managed = false): string | undefined {
   const shape = settingsShapeError(defaultWorkspaceSettings, settings)
   if (shape) return shape
@@ -132,8 +139,8 @@ export function workspaceSettingsError(settings: WorkspaceSettings, managed = fa
   if (settings.templates.some(t => !t.name.trim() || !['quote','order','commissioning','intervention'].includes(t.kind) || !['all','individual','business'].includes(t.audience) || !['all','cash','plan'].includes(t.payment) || !Number.isInteger(t.publishedVersion) || t.publishedVersion < 0 || t.fields.some(f => !documentFields.includes(f)) || t.publishedFields.some(f=>!documentFields.includes(f)))) return 'Vérifiez le nom, le contexte et les champs des modèles.'
   if (settings.notifications.weeklyDay < 0 || settings.notifications.weeklyDay > 6 || !Number.isInteger(settings.notifications.weeklyDay)) return 'Choisissez un jour de résumé valide.'
   if (!unique(settings.templates.map(t=>t.id)) || !unique(settings.directory.members.map(t=>t.id)) || !unique(settings.directory.shops.map(t=>t.id)) || !unique(settings.directory.team.map(t=>t.id))) return 'Les identifiants des fiches doivent être uniques.'
-  if (settings.notifications.rules.some(r => !defaultNotificationRules.some(d=>d.id===r.id) || r.roles.some(role=>!['admin','shop-admin','sales','technician','reader'].includes(role)) || r.channels.some(c=>!['app','email','sms','whatsapp'].includes(c)) || r.enabled && (!r.roles.length || !r.channels.length))) return 'Chaque notification active doit avoir au moins un destinataire et un canal valide.'
-  if (settings.notifications.rules.length !== defaultNotificationRules.length || !unique(settings.notifications.rules.map(r=>r.id))) return 'Conservez une règle unique pour chaque type de notification.'
+  const notificationIssue = notificationRulesError(settings.notifications.rules)
+  if (notificationIssue) return notificationIssue
   if (settings.audit.some(e=>!e || typeof e.at!=='string' || typeof e.author!=='string' || !Array.isArray(e.sections) || e.sections.some(s=>typeof s!=='string'))) return 'Historique de configuration invalide.'
   if (settings.quoteStatuses.length !== 6 || !unique(settings.quoteStatuses.map(s=>s.status)) || settings.quoteStatuses.some(s=>!['Brouillon','Finalisé','Partagé','Accepté','Refusé','Expiré'].includes(s.status))) return 'Conservez les six statuts existants du devis.'
   if (!settings.templates.some(t => t.kind === 'quote' && t.active && t.publishedVersion > 0)) return 'Conservez un modèle de devis publié et actif.'

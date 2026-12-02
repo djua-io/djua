@@ -1,16 +1,15 @@
 import type { ReactNode } from 'react'
-import { Info, ShieldCheck, type LucideIcon } from 'lucide-react'
+import { Info, type LucideIcon } from 'lucide-react'
 import { Select } from '../../shared/ui'
 import './settings-page.css'
 
 export type SettingsSection = { id: string; label: string; icon: LucideIcon; description: string }
 
-export function SettingsLayout({ workspaceName, workspaceLabel = 'Organisation', description = 'Gérez votre organisation, vos équipes et votre compte.', logo, scope, notice, sections, section, onSectionChange, children }: {
+export function SettingsLayout({ workspaceName, workspaceLabel = 'Organisation', description = 'Gérez votre organisation, vos équipes et votre compte.', logo, notice, sections, section, onSectionChange, children }: {
   workspaceName: string
   workspaceLabel?: string
   description?: string
   logo?: string
-  scope: string
   notice: string
   sections: readonly SettingsSection[]
   section: string
@@ -20,7 +19,6 @@ export function SettingsLayout({ workspaceName, workspaceLabel = 'Organisation',
   return <section className="workspacePage configurationPage">
     <div className="configurationPageHeading">
       <div><h1>Paramètres</h1><p>{description}</p></div>
-      <span className="configurationScope"><ShieldCheck size={17} />{scope}</span>
     </div>
     <div className="configurationLocal"><Info size={17} /><span>{notice}</span></div>
     <label className="configurationMobileNav">Rubrique

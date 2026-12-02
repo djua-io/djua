@@ -6,9 +6,8 @@
 .configurationPage p { margin:6px 0 0; }
 .configurationPageHeading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px; margin-bottom:18px; }
 .configurationPageHeading p,.configurationSectionHeading p { color:#657695; max-width:720px; }
-.configurationScope { display:inline-flex; align-items:center; gap:8px; padding:8px 12px; border:1px solid #e8e8e8; border-radius:8px; font-size:14px; background:#fff; }
 .configurationLocal { display:flex; align-items:flex-start; gap:9px; color:#657695; margin-bottom:24px; font-size:14px; }
-.configurationLocal svg,.configurationScope svg { flex-shrink:0; margin-top:2px; }
+.configurationLocal svg { flex-shrink:0; margin-top:2px; }
 .configurationLayout { display:grid; grid-template-columns:230px minmax(0,1fr); align-items:start; gap:24px; }
 .configurationNav { background:#fff; border:1px solid #e8e8e8; border-radius:12px; padding:16px 10px; min-width:0; }
 .configurationIdentity { display:flex; align-items:center; gap:10px; padding:4px 8px 20px; overflow-wrap:anywhere; }
@@ -30,11 +29,9 @@
 .configurationCardHeading p { color:#657695; font-size:14px; }
 .configurationPage fieldset { border:0; padding:0; margin:0; min-width:0; }
 .configurationFields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:20px; }
-.configurationFields :is(input, textarea)[readonly] { background: #f7f9fc; }
-.configurationFields textarea[readonly] { resize: none; }
 .configurationPage label { position:static; display:flex; flex-direction:column; gap:8px; font-size:15px!important; font-weight:550; min-width:0; color:#243650; }
 .configurationPage input:not([type=checkbox],.timeTextField),.configurationPage select,.configurationPage textarea { display:block; font:inherit; font-size:15px!important; line-height:1.5; width:100%; min-height:46px; padding:10px 12px; border:1px solid #dce2e9; border-radius:8px; background:#fff; color:#243650; min-width:0; }
-.configurationPage input[readonly],.configurationPage fieldset:disabled input,.configurationPage fieldset:disabled select,.configurationPage fieldset:disabled textarea { background:#f7f8fa; color:#52637c; opacity:1; }
+.configurationPage fieldset:disabled input,.configurationPage fieldset:disabled select,.configurationPage fieldset:disabled textarea { background:#f7f8fa; color:#52637c; opacity:1; }
 .configurationPage input:focus-visible,.configurationPage textarea:focus-visible,.configurationPage select:focus-visible,.configurationPage button:focus-visible,.configurationPage a:focus-visible { outline:2px solid #ff5a00; outline-offset:3px; }
 .configurationPage small { font-size:13px; font-weight:400; color:#657695; line-height:1.5; }
 .configurationFull { grid-column:1/-1; }
@@ -128,10 +125,10 @@
 .configurationSummary { display:grid; grid-template-columns:1fr auto; gap:14px 12px; font-size:14px; margin-top:20px; }
 .configurationSummary dt { color:#657695; }
 .configurationSummary dd { margin:0; font-weight:600; text-align:right; }
-.configurationProfile { display:flex; align-items:center; gap:16px; margin-bottom:22px; }
 @container (max-width:1320px) { .configurationContext { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:20px; } }
 @container (max-width:950px) { .configurationLayout { grid-template-columns:minmax(0,1fr); } }
 @container (max-width:500px) { .configurationRuleOptions { grid-template-columns:1fr; } .configurationPage .configurationFields { grid-template-columns:1fr; } .configurationPage .configurationSectionHeading .button { width:100%; } .configurationPagination .button { padding:8px; font-size:12px; } }
+.configurationOrganizationProfile { margin-bottom:20px; }
 .configurationPage .configurationCardHeading { position:static; height:auto; min-height:0; padding:0; border:0; background:none; box-shadow:none; }
 .configurationPage .configurationFields { grid-template-columns:repeat(2,minmax(0,1fr)); }
 @container (min-width:1051px) { .configurationPage .configurationWorkColumns:has(>.configurationContext) { grid-template-columns:minmax(0,1fr) 300px; } .configurationPage .configurationContext { display:block; } }

@@ -1,17 +1,19 @@
 import { AccessSettingsPanel, defaultSettingsSection, useAccessSession, type AccessSection } from '../access'
-import { identityRoleLabels, visibleShops } from '../../domain/identity-access'
+import { visibleShops } from '../../domain/identity-access'
 import { SettingsLayout, type SettingsSection } from './SettingsLayout'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Bell, Building2, CircleCheck, ClipboardCheck, Info, Save, ShieldCheck, UserRound } from 'lucide-react'
 import { workspaceSettingsError, type SettingsRole } from '../../domain/settings'
-import { Button, FilterTabs, Input, PersonAvatar } from '../../shared/ui'
+import { Button, FilterTabs, PersonAvatar, ProfileCard } from '../../shared/ui'
 import { normaliseClockTime } from '../../shared/lib/clock-times'
 import { PaymentDurations } from './PaymentDurations'
+import { NotificationsSettings } from './NotificationsSettings'
 import { ShopCommissioningSettings } from './ShopCommissioningSettings'
+import { ShopNotificationSettings } from './ShopNotificationSettings'
 import { ShopProfileSettings } from './ShopProfileSettings'
 import { documentTabs, panels, quotePanels, sections, type DocumentTab, type SectionId, type SettingPanel } from './settings-schema'
-import { ImageSetting, NotificationsSettings, setSetting, SettingsFields, SettingsNotice, SettingsPanel, SettingsToggle, type SettingsUpdate } from './SettingsPanels'
+import { ImageSetting, setSetting, SettingsFields, SettingsNotice, SettingsPanel, SettingsToggle, type SettingsUpdate } from './SettingsPanels'
 import { readPersonalSettings, readWorkspaceSettings, saveSettingsBundle } from './settings-repository'
 import './settings-page.css'
 
@@ -26,6 +28,7 @@ export function SettingsPage({ role }: { role: SettingsRole }) {
  const [params, setParams] = useSearchParams()
  const requested = params.get('section')
  const managedShops = shopAdmin ? visibleShops(user, data) : []
+ const activeShops = managedShops.filter(shop => shop.active)
  const shopLabel = managedShops.length === 1 ? 'Mon shop' : 'Mes shops'
  const shopSection = { ...sections.find(item => item.id === 'shops')!, label: shopLabel, description: 'Mettez à jour les coordonnées et les horaires de vos shops.' }
  const assignmentsSection = { id: 'assignments' as const, label: manager ? 'Affectations' : 'Mes activités', icon: ClipboardCheck, description: manager ? 'Attribuez les dossiers et tickets de vos shops.' : 'Consultez les activités qui vous sont attribuées.' }
@@ -94,25 +97,40 @@ export function SettingsPage({ role }: { role: SettingsRole }) {
    </div>)}
   </SettingsPanel>}
  </>
- if (section === 'notifications') content = <NotificationsSettings settings={settings} update={update} />
+ if (section === 'organization') {
+  const { name, country, email, phone, address, logo } = settings.organization
+  content = <>
+   <div className="configurationOrganizationProfile">
+    <ProfileCard title="Informations générales" name={name} image={logo || undefined} facts={[
+     { label: 'Pays', value: country || 'Non renseigné' },
+     { label: 'Contact principal · e-mail', value: email || 'Non renseigné' },
+     { label: 'Téléphone', value: phone || 'Non renseigné' },
+     { label: 'Adresse', value: address || 'Non renseignée' },
+    ]} />
+   </div>
+   {content}
+  </>
+ }
+ if (section === 'notifications' && admin) content = <NotificationsSettings notifications={settings.notifications} rules={settings.notifications.rules}
+  onRulesChange={rules => update('notifications.rules', rules)} update={update} />
  if (section === 'account') content = <>
   <SettingsPanel title="Préférences du profil" icon={UserRound}><ImageSetting label="Photo de profil" value={personal.photo} onChange={v => updatePersonal('photo', v)} onError={setError} /></SettingsPanel>
   <SettingsToggle label="Utiliser les préférences de l’organisation" checked={personal.inheritOrganization} onChange={v => updatePersonal('inheritOrganization', v)} help="Désactivez pour utiliser vos propres formats, unités et fuseau horaire." />
   <SettingsFields panel={{ title: 'Préférences personnelles', icon: UserRound, fields: [{ path: 'language', label: 'Langue', type: 'select', options: [['fr','Français']] }, { path: 'timezone', label: 'Fuseau horaire', type: 'select', options: ['Africa/Kinshasa','Africa/Lubumbashi'] }, { path: 'dateFormat', label: 'Date', type: 'select', options: [['short','31/08/2026'],['long','31 août 2026']] }, { path: 'powerUnit', label: 'Puissance', type: 'select', options: ['W','kW'] }, { path: 'energyUnit', label: 'Énergie', type: 'select', options: ['Wh','kWh'] }] }} settings={personal} update={updatePersonal} onError={setError} />
   <SettingsPanel title="Notifications personnelles" icon={Bell}>{Object.entries(personal.notifications).map(([key, checked]) => <SettingsToggle key={key} label={{ quotes:'Devis', commissioning:'Mise en service', monitoring:'Monitoring', interventions:'Interventions' }[key] || key} checked={checked} onChange={v => updatePersonal('notifications.' + key, v)} />)}</SettingsPanel>
  </>
- const showContext = section === 'organization' || section === 'account'
+ const shopSettings = shopAdmin && (section === 'commissioning' || section === 'notifications')
  const workspaceName = shopAdmin ? (managedShops.length === 1 ? managedShops[0].name : shopLabel) : platform ? 'Djúa' : settings.organization.name
  return <SettingsLayout workspaceName={workspaceName}
   workspaceLabel={shopAdmin ? 'Périmètre shop' : undefined} logo={shopAdmin ? undefined : settings.organization.logo}
   description={shopAdmin ? 'Gérez les informations de vos shops et votre compte.' : undefined}
-  scope={user ? identityRoleLabels[user.role] : 'Mon compte'}
   notice="Démonstration locale · paramètres enregistrés dans ce navigateur. Aucun service externe n’est connecté automatiquement."
   sections={visibleSections} section={section} onSectionChange={chooseSection}>
-  {shopAdmin && <div hidden={section !== 'commissioning'}>
-   <ShopCommissioningSettings title="Mise en service" description="Gérez la création et les rendez-vous de mise en service." shops={managedShops.filter(shop => shop.active)} />
-  </div>}
-  {shopAdmin && section === 'shops' ? <ShopProfileSettings title={current.label} description={current.description} shops={managedShops} /> : section !== 'commissioning' && <>
+  {shopAdmin && <>
+   <div hidden={section !== 'commissioning'}><ShopCommissioningSettings title="Mise en service" description="Gérez la création et les rendez-vous de mise en service." shops={activeShops} /></div>
+   <div hidden={section !== 'notifications'}><ShopNotificationSettings shops={activeShops} /></div>
+  </>}
+  {shopAdmin && section === 'shops' ? <ShopProfileSettings title={current.label} description={current.description} shops={managedShops} /> : !shopSettings && <>
   <div className="configurationSectionHeading"><div><h2>{current.label}</h2><p>{current.description}</p></div>{editable && <Button type="submit" form="configuration-form" disabled={!dirty}><Save size={17} />Enregistrer</Button>}</div>
   {user && accessSection && <AccessSettingsPanel key={user.id + ':' + section} user={user} data={data} section={accessSection} />}
   {(!accessSection || personalPage) && <form id="configuration-form" onSubmit={event => { event.preventDefault(); if (editable && dirty) save() }}>
@@ -122,19 +140,11 @@ export function SettingsPage({ role }: { role: SettingsRole }) {
    {dirty && <p className="configurationUnsaved">Modifications non enregistrées</p>}
    <div className="configurationWorkColumns">
     <fieldset disabled={!editable} className="configurationContent">{content}</fieldset>
-    {showContext && <aside className="configurationContext" aria-label="Résumé des paramètres">
-     {personalPage ? <SettingsPanel title="Résumé du compte" icon={UserRound}>
+    {personalPage && <aside className="configurationContext" aria-label="Résumé des paramètres">
+     <SettingsPanel title="Résumé du compte" icon={UserRound}>
       <PersonAvatar name={personal.name} src={personal.photo || undefined} size={64} />
       <h3>{personal.name}</h3><p>{personal.email}</p><small>{settings.organization.name}</small>
-     </SettingsPanel> : <SettingsPanel title="Configuration active" icon={CircleCheck}>
-      <div className="configurationIntegration"><b>{settings.organization.name}</b><small>{settings.organization.country}</small></div>
-      <dl className="configurationSummary">
-       <dt>Shops actifs</dt><dd>{settings.directory.shops.filter(shop => shop.active).length}</dd>
-       <dt>Membres actifs</dt><dd>{data.users.filter(member => member.organizationId === user?.organizationId && member.status === 'active').length}</dd>
-       <dt>Techniciens disponibles</dt><dd>{settings.directory.team.filter(person => person.available).length}</dd>
-       <dt>Modèles publiés</dt><dd>{settings.templates.filter(template => template.active && template.publishedVersion).length}</dd>
-      </dl>
-     </SettingsPanel>}
+     </SettingsPanel>
      <SettingsPanel title="Bon à savoir" icon={Info}><p>Enregistrez pour appliquer vos valeurs. Vous pouvez changer de rubrique sans perdre vos modifications.</p></SettingsPanel>
     </aside>}
    </div>
