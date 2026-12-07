@@ -77,6 +77,23 @@ test('Time ranges preserve stored text and sizing totals handle split and overni
   assert.equal(dailyUsageHours([readTimeSlot('08:00 – ')]), undefined)
   assert.equal(dailyUsageHours([readTimeSlot('08:00 – 09:00 – 12:00')]), undefined)
 })
+
+test('Appliance slots follow the start by two hours until the end is edited', () => {
+  const { applianceUsage, initialApplianceUsageSlots, updateApplianceUsageSlot } = loadTypescript('src/domain/sizing.ts')
+  const [initial] = initialApplianceUsageSlots()
+  assert.deepEqual(initial, { from: '08:00', to: '10:00', automaticEnd: true })
+  const afternoon = updateApplianceUsageSlot(initial, 'from', '14:30')
+  assert.equal(afternoon.to, '16:30')
+  const overnight = updateApplianceUsageSlot(afternoon, 'from', '23:30')
+  assert.equal(overnight.to, '01:30')
+  assert.deepEqual(applianceUsage([overnight]), { hours: 2, period: 'Nuit' })
+  const overridden = updateApplianceUsageSlot(overnight, 'to', '02:00')
+  const [saved] = initialApplianceUsageSlots({ slots: [overridden] })
+  assert.equal(updateApplianceUsageSlot(saved, 'from', '22:00').to, '02:00')
+  assert.equal(updateApplianceUsageSlot({ from: '08:00', to: '13:00' }, 'from', '09:00').to, '13:00')
+  assert.equal(applianceUsage(initialApplianceUsageSlots({ hours: 1.3, period: 'Jour' })).hours, 1.3)
+  assert.deepEqual(applianceUsage([{ from: '00:00', to: '24:00' }]), { hours: 24, period: 'Les deux' })
+})
 test('Payment selection uses the system duration and preserves quote data for both modes', () => {
   const original = { payment: 'plan', plan: 12, status: 'Brouillon', activities: ['Devis créé'], other: 'kept' }
   const selected = financing.systemPaymentSelection(original, 'plan')

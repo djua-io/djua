@@ -6,6 +6,7 @@ export { sizingCustomerName, type SizingCustomerContext } from '../../domain/siz
 export { SizingCustomerSummary } from './customer-details/SizingCustomerSummary'
 export { SizingEnergySummary } from './energy-summary/SizingEnergySummary'
 export { ApplianceVisual } from './appliances/ApplianceVisual'
+export { AddAppliance } from './appliances/AddAppliance'
 export { SizingApplianceList } from './appliances/SizingApplianceList'
 export { SizingPaymentPage } from './payment/SizingPaymentPage'
 

@@ -26,17 +26,21 @@ export function ClockTimeField({ label, value, onChange, placeholder = '08:00', 
   </span>
 }
 
-export function TimeSlotEditor({ slots, onChange, newSlot, total, minimum = 1, labels, normaliseTime }: {
-  slots: TimeSlot[]
-  onChange: (slots: TimeSlot[]) => void
-  newSlot?: TimeSlot
+export function TimeSlotEditor<Slot extends TimeSlot>({ slots, onChange, newSlot, total, minimum = 1, labels, normaliseTime, updateSlot }: {
+  slots: Slot[]
+  onChange: (slots: Slot[]) => void
+  newSlot?: Slot
   total?: ReactNode
   minimum?: number
   labels?: TimeSlot
   normaliseTime?: (value: string) => string
+  updateSlot?: (slot: Slot, field: keyof TimeSlot, value: string) => Slot
 }) {
   const update = (index: number, key: keyof TimeSlot, value: string) => {
-    onChange(slots.map((slot, current) => current === index ? { ...slot, [key]: value } : slot))
+    onChange(slots.map((slot, current) => {
+      if (current !== index) return slot
+      return updateSlot ? updateSlot(slot, key, value) : { ...slot, [key]: value }
+    }))
   }
   const canRemove = slots.length > minimum
   return <div className="timeSlotEditor">

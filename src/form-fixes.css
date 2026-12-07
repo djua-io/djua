@@ -389,7 +389,7 @@
 .quantityLine > span { padding-bottom: 13px; color: #586172; font-size:13.71px; }
 .referenceModal .appliancePreview { min-height: 299px; padding: 25px 16px 18px; border-color: #ffdfc9; background: #fffaf6; }
 .referenceModal .appliancePreview.emptyPreview { min-height: 299px; }
-.appliancePreviewRail { position: sticky; top: 20px; align-self: start; display: flex; flex-direction: column; gap: 165px; margin-top: 35px; }
+.appliancePreviewRail { position: sticky; top: 20px; align-self: start; display: flex; flex-direction: column; margin-top: 35px; }
 .appliancePreviewRail .appliancePreview { width: 100%; align-self: stretch; }
 .emptyPreviewSpace { height: 109px; }
 .uploadedAppliancePreview { width: 92px; height: 92px; display: block; margin: 0 auto 17px; object-fit: cover; }
@@ -413,12 +413,10 @@
 .powerInput input { height: 100%; min-width: 0; border: 0; outline: 0; padding: 0 13px; font-size:18.29px; font-weight: 700; }
 .powerInput span { padding-right: 13px; color: #171717; font-size:13.71px; }
 .suggestedValue { width: fit-content; max-width: 100%; display: flex; align-items: center; gap: 11px; margin-top: 9px; padding: 4px 11px; border-radius: 9px; color: #6f64ca; background: #f1efff; font-size:11.43px; font-weight: 700; }
-.powerHelp { width: 100%; min-height: 74px; display: flex; gap: 10px; padding: 16px; border: 1px solid #ffdfc9; border-radius: 9px; background: #fffaf6; }
-.powerHelp > svg { flex: 0 0 auto; color: #ff9b0a; }
-.powerHelp b { display: block; color: #171717; font-size:12.57px; }
-.powerHelp p { margin: 7px 0 0; color: #677083; font-size:12.57px; }
 .usageSection { padding-bottom: 16px; }
 .usageLayout { display: grid; gap: 8px; width: 100%; }
+.usageLayout > .weekdayPicker { margin-bottom: 8px; }
+.applianceUsageError { margin: 0; color: #a7283f; font-size: 13px; }
 .periodSelection > div { display: flex; gap: 8px; }
 .periodSelection button { min-height: 38px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 7px 10px; border: 1px solid #dfe3ea; border-radius: 6px; color: #596273; background: #fff; font-size:11.43px; white-space: nowrap; }
 .periodSelection button.selected { border-color: #8677e9; color: #655aca; background: #faf9ff; }
@@ -440,7 +438,6 @@
   .applianceMetadata { grid-template-columns: 1fr; }
   .appliancePreviewRail { position: static; display: block; margin-top: 0; }
   .electricalSection .toggle, .electricalSection > label, .voltageCurrentFields { width: 100%; max-width: none; }
-  .powerHelp { grid-column: 1; grid-row: auto; width: 100%; margin-top: 15px; }
   .usageSection { padding-right: 0; }
   .suggestedValue { max-width: 100%; }
 }
