@@ -1,101 +1,138 @@
-import {useState} from 'react'
-import {useLocation,useNavigate,useParams} from 'react-router-dom'
-import * as I from 'lucide-react'
-import {sizing,type Appliance} from '../../../domain/sizing'
-import {sizingDraftStorage as store} from '../../../features/access/workspace'
-import {Button} from '../../../shared/ui'
-import {useWorkspaceSettings} from '../../settings/preferences'
-import {SizingCustomerSummary} from '../customer-details/SizingCustomerSummary'
-import {SIZING_CUSTOMER_CONTEXT_KEY} from '../customer-details/SizingCustomerDetailsPage'
-import {sizingCustomerName,type SizingCustomerContext} from '../../../domain/sizing-customer'
-import {SizingSiteSummary} from '../installation-site/SizingSiteSummary'
-import {readSizingSite} from '../installation-site/sizing-site-draft'
-import {readSizingFlow} from '../sizing-flow'
-import solarPanelsProduct from '../../../assets/solar-panels-product.png'
-import batteryProduct from '../../../assets/battery-product.png'
-import inverterProduct from '../../../assets/inverter-product.png'
-export function RecommendationPage({project}: {project: {company:boolean;customerName:string;locationName:string;city:string}}){
-  const nav=useNavigate();
-  const {search}=useLocation();
-  const {id}=useParams();
-  const flow=readSizingFlow(search);
-  const buildingFlow=flow==='building';
-  const flowQuery=buildingFlow?'?flow=building':'';
-  const [items]=useState(()=>store.get<Appliance[]>('djua-items',[]));
-  const policy=useWorkspaceSettings();
-  const s=sizing(items);
-  const customerContext=id==='nouveau'?store.get<SizingCustomerContext|null>(SIZING_CUSTOMER_CONTEXT_KEY,null):null;
-  const installationSite=id==='nouveau'?readSizingSite(flow):null;
-  const [configuration,setConfiguration]=useState('solar-only');
-  const [showCalculation,setShowCalculation]=useState(false);
-  const applianceCount=items.reduce((count,item)=>count+item.quantity,0);
-  const dailyKwh=(s.daily/1000).toFixed(2);
-  const peakKw=(s.peak/1000).toFixed(2);
-  const demandDaily=Math.max(s.daily/1000,.8);
-  const demandPeak=Math.max(s.peak/1000,.6);
-  const roundTo=(value:number,step:number)=>Math.ceil(value/step)*step;
-  const number=(value:number)=>value.toLocaleString('fr-FR',{maximumFractionDigits:1}).replace(/\u202f/g,' ');
-  const sourceModes=[
-    {id:'grid-first',icon:I.Plug,title:'Solaire complémentaire',subtitle:'Le réseau est la source principale.',solarShare:35,backupDays:.25,gridRole:'Source principale',gridCopy:'Le solaire réduit la facture en journée.',inverterFactor:.8},
-    {id:'solar-only',icon:I.SunMedium,title:'Solaire autonome',subtitle:'Le solaire est votre seule source d’énergie.',solarShare:100,backupDays:1,gridRole:'Hors réseau',gridCopy:'Toute l’énergie est produite et stockée sur place.',inverterFactor:1.2},
-    ...(policy.quotes.upgrades?[{id:'solar-plus',icon:I.BatteryCharging,title:'Autonomie renforcée',subtitle:'Une réserve supérieure pour les usages essentiels.',solarShare:100,backupDays:1.5,gridRole:'Hors réseau',gridCopy:'Une réserve de stockage supérieure pour les usages essentiels.',inverterFactor:1.2}]:[])
-  ];
-  const configurations=sourceModes.map(mode=>{
-    const solarEnergy=demandDaily*(1+policy.sizing.safetyMargin/100)*(mode.solarShare/100);
-    const panelQuantity=Math.max(1,Math.ceil(solarEnergy/(policy.sizing.panelWatts/1000*policy.sizing.solarHours*policy.sizing.performanceRatio/100)));
-    const solarKw=panelQuantity*policy.sizing.panelWatts/1000;
-    const batteryCapacity=roundTo(Math.max(1,demandDaily*mode.backupDays*policy.sizing.autonomyDays/(policy.sizing.batteryUsable/100)),.5);
-    const inverterKva=roundTo(Math.max(1.5,demandPeak*(1+policy.sizing.inverterMargin/100)*mode.inverterFactor),.5);
-    const dailyProduction=solarKw*policy.sizing.solarHours*policy.sizing.performanceRatio/100;
-    const panelCost=panelQuantity*320;
-    const batteryCost=Math.ceil(batteryCapacity/5)*950;
-    const inverterCost=inverterKva<=2?420:inverterKva<=3?600:780;
-    const priceNumber=panelCost+batteryCost+inverterCost+250;
-    const autonomyLabel=mode.backupDays<1?`≈ ${Math.round(mode.backupDays*policy.sizing.autonomyDays*24)} h`:`≈ ${number(mode.backupDays*policy.sizing.autonomyDays)} jour${mode.backupDays>1?'s':''}`;
-    return {...mode,solar:`${number(solarKw)} kWc`,battery:`${number(batteryCapacity)} kWh`,inverter:`${number(inverterKva)} kVA`,autonomy:`Réserve ${autonomyLabel}`,target:autonomyLabel,priceNumber,price:`${number(priceNumber)} $`,production:`≈ ${number(dailyProduction)} kWh / jour`,energy:`${number(solarEnergy)} kWh / jour`,panels:{value:`${panelQuantity} × ${policy.sizing.panelWatts} W`,details:`Couvre environ ${mode.solarShare} % de vos besoins`,tag:'Monocristallin'},storage:{value:`${number(batteryCapacity)} kWh LiFePO₄`,details:`Réserve utile pour ${autonomyLabel.replace('≈ ','')}`,tag:'48 V'},converter:{value:`${number(inverterKva)} kVA / 48 V`,details:'Protège vos appareils et gère les sources',tag:mode.gridRole}};
-  });
-  const selectedConfiguration=configurations.find(option=>option.id===configuration)??configurations[1];
-  const equipment=[
-    {icon:I.SunMedium, title:'Panneaux solaires', image:solarPanelsProduct, alt:'Panneaux solaires', tone:'sun', ...selectedConfiguration.panels},
-    {icon:I.BatteryCharging, title:'Batterie', image:batteryProduct, alt:'Batterie solaire', tone:'battery', ...selectedConfiguration.storage},
-    {icon:I.Activity, title:'Onduleur', image:inverterProduct, alt:'Onduleur solaire', tone:'inverter', ...selectedConfiguration.converter}
-  ];
-  const metrics=[
-    {icon:I.Zap, title:'Production solaire estimée', value:selectedConfiguration.production, copy:'En moyenne annuelle', tone:'orange'},
-    {icon:I.SunMedium, title:'Part solaire', value:`${selectedConfiguration.solarShare} %`, copy:'De vos besoins quotidiens', tone:'green'},
-    {icon:I.BatteryCharging, title:'Réserve batterie', value:selectedConfiguration.target, copy:'En cas de coupure ou de faible soleil', tone:'green'},
-    {icon:I.Plug, title:'Rôle du réseau', value:selectedConfiguration.gridRole, copy:selectedConfiguration.gridCopy, tone:'slate'}
-  ];
-  const title=customerContext?sizingCustomerName(customerContext):project.company?project.customerName:project.locationName;
+import { useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { ArrowRight, BatteryCharging, Bookmark, CheckCircle2, ChevronDown, Lightbulb, Plug, SunMedium, Zap } from 'lucide-react'
+import { sizing, type Appliance } from '../../../domain/sizing'
+import { sizingCustomerName, type SizingCustomerContext } from '../../../domain/sizing-customer'
+import { electricityConnections, electricityOutages, electricityProviders, type SizingElectricity } from '../../../domain/sizing-electricity'
+import { formatSizingNumber as number, recommendedSizingSolution, sizeRecommendation, sizingRecommendationKey, sizingSolutions, solutionRequiresGrid, type SizingRecommendation, type SizingSolution } from '../../../domain/sizing-recommendation'
+import { sizingDraftStorage as store } from '../../access/workspace'
+import { Button, DetailCard } from '../../../shared/ui'
+import { useWorkspaceSettings } from '../../settings/preferences'
+import { SizingCustomerSummary } from '../customer-details/SizingCustomerSummary'
+import { SIZING_CUSTOMER_CONTEXT_KEY } from '../customer-details/SizingCustomerDetailsPage'
+import { SizingSiteSummary } from '../installation-site/SizingSiteSummary'
+import { readSizingSite } from '../installation-site/sizing-site-draft'
+import { readSizingElectricity } from '../electricity/sizing-electricity-draft'
+import { readSizingFlow, sizingNeedsPath } from '../sizing-flow'
+import batteryArt from './illustrations/battery-backup.png'
+import hybridArt from './illustrations/solar-battery.png'
+import solarArt from './illustrations/solar-only.png'
+import adviceArt from './illustrations/solar-advice.png'
+import './sizing-recommendation.css'
+
+type Objective = SizingSolution | 'advice'
+
+const objectiveCards: { id: Objective; title: string; subtitle: string; image: string }[] = [
+  { id: 'backup', ...sizingSolutions.backup, image: batteryArt },
+  { id: 'hybrid', ...sizingSolutions.hybrid, image: hybridArt },
+  { id: 'solar', ...sizingSolutions.solar, image: solarArt },
+  { id: 'advice', title: 'Conseillez-moi', subtitle: 'Trouver une solution adaptée au réseau et aux usages.', image: adviceArt },
+]
+
+function powerFacts(electricity: SizingElectricity) {
+  const measure = (value: string, unit: string) => value === '' ? '' : `${number(Number(value))} ${unit}`
+  const rows: [string, string][] = [['Raccordé au réseau', electricity.connected === 'yes' ? 'Oui' : 'Non']]
+  if (electricity.connected === 'yes') rows.push(
+    ['Fournisseur', electricity.provider === 'other' ? electricity.otherProvider.trim() || 'Autre' : electricity.provider && electricityProviders[electricity.provider]],
+    ['Raccordement', electricity.connection && electricityConnections[electricity.connection]],
+    ['Courant disponible', measure(electricity.dailyHours, 'h / jour')],
+    ['Facture réseau', measure(electricity.monthlyBill, '$ / mois')],
+    ['Consommation réseau', measure(electricity.monthlyUse, 'kWh / mois')],
+    ['Coupures', electricity.outages && electricityOutages[electricity.outages]],
+  )
+  return rows.filter(([, value]) => value)
+}
+
+function recommendationReason(solution: SizingSolution, electricity: SizingElectricity | null) {
+  if (solution === 'backup') return 'Le réseau recharge les batteries, qui prennent le relais pendant les coupures.'
+  if (solution === 'solar') return 'Les panneaux couvrent une partie des usages de jour. Le site reste raccordé au réseau pour le reste de la consommation.'
+  if (electricity?.connected === 'no') return 'Le site est hors réseau. Les panneaux produisent en journée et les batteries alimentent les usages quand le soleil baisse.'
+  return 'Les panneaux couvrent les usages de jour et les batteries prennent le relais le soir ou pendant les coupures.'
+}
+
+export function RecommendationPage({ project }: { project: { company: boolean; customerName: string; locationName: string; city: string } }) {
+  const navigate = useNavigate()
+  const { search } = useLocation()
+  const { id } = useParams()
+  const flow = readSizingFlow(search)
+  const flowQuery = flow === 'building' ? '?flow=building' : ''
+  const draftKey = sizingRecommendationKey(id, flow)
+  const [items] = useState(() => store.get<Appliance[]>('djua-items', []))
+  const policy = useWorkspaceSettings()
+  const energy = sizing(items)
+  const customer = id === 'nouveau' ? store.get<SizingCustomerContext | null>(SIZING_CUSTOMER_CONTEXT_KEY, null) : null
+  const site = id === 'nouveau' ? readSizingSite(flow) : null
+  const electricity = id === 'nouveau' ? readSizingElectricity(flow) : null
+  const [objective, setObjective] = useState<Objective>(() => store.get<SizingRecommendation | null>(draftKey, null)?.objective ?? 'advice')
+  const [showCalculation, setShowCalculation] = useState(false)
+  const [status, setStatus] = useState('')
+  const dayWh = Math.max(0, energy.daily - energy.night)
+  const advice = recommendedSizingSolution(electricity, dayWh)
+  const selected = objective === 'advice' ? advice : objective
+  const system = sizeRecommendation(selected, energy, policy.sizing)
+  const requiresGrid = solutionRequiresGrid(selected)
+  const unavailable = electricity?.connected === 'no' && requiresGrid
+  const reserve = system.autonomyHours > 0 ? `≈ ${number(system.autonomyHours)} h` : 'Sans stockage'
+  const gridRole = requiresGrid ? 'Réseau nécessaire' : electricity?.connected === 'yes' ? 'Appoint du réseau' : 'Autonomie possible'
+  const summaryTitle = customer ? sizingCustomerName(customer) : project.company ? project.customerName : project.locationName
+  const siteLabel = customer?.locationLabel || project.city
+  const daily = `${number(energy.daily / 1000)} kWh / jour`
+  const saveRecommendation = (goToPayment: boolean) => {
+    if (unavailable) return
+    try {
+      store.set(draftKey, { ...system, objective })
+      if (goToPayment) navigate(`/dimensionnements/${id || 'jean'}/paiement${flowQuery}`)
+      else setStatus('Choix enregistré dans le dimensionnement.')
+    } catch {
+      setStatus('Impossible d’enregistrer le choix dans ce navigateur.')
+    }
+  }
+
   return <section className="page recommendationPage">
     <div className="recommendationHeading">
-      <div><h1>Proposition de système solaire <span className="recommendationBadge">Préparée par Djúa</span></h1><p>Une base de discussion avec {title}, selon {applianceCount} appareils et {dailyKwh} kWh/jour{customerContext?.locationLabel ? ` · ${customerContext.locationLabel}` : project.city ? ` à ${project.city}` : ''}.</p></div>
+      <h1>Proposition de solution énergétique</h1>
+      <p>{summaryTitle} · {items.reduce((count, item) => count + item.quantity, 0)} appareils · {daily}{siteLabel && ` · ${siteLabel}`}</p>
     </div>
     <div className="recommendationLayout">
       <div className="recommendationMain">
-        <section className="recommendationCard configurationCard">
-          <h2>Choisissez l’option à présenter au client</h2>
-          <div className="configurationOptions">{configurations.map(({id:optionId,icon:Icon,title:optionTitle,subtitle,solar,battery,inverter,autonomy})=><button type="button" key={optionId} onClick={()=>setConfiguration(optionId)} className={'configurationOption '+(configuration===optionId?'selected':'')}>
-            <span className="configurationTop"><i><Icon size={18}/></i><b>{optionTitle}</b></span>{configuration===optionId&&<I.CheckCircle2 className="configurationCheck" size={20}/>}<small>{subtitle}</small><strong><span>{solar}</span><span>{battery}</span><span>{inverter}</span></strong><em>{autonomy}</em>
-          </button>)}</div>
+        <section className="recommendationCard configurationCard" aria-labelledby="sizing-objective-title">
+          <h2 id="sizing-objective-title">Quelle solution le client envisage-t-il ?</h2>
+          <div className="configurationOptions">
+            {objectiveCards.map(card => <button type="button" key={card.id} aria-pressed={objective === card.id} onClick={() => { setObjective(card.id); setStatus('') }} className={`configurationOption${objective === card.id ? ' selected' : ''}`}>
+              {objective === card.id && <CheckCircle2 className="configurationCheck" size={20} />}
+              <img className="configurationArtwork" src={card.image} alt="" />
+              <b>{card.title}</b><small>{card.subtitle}</small>
+            </button>)}
+          </div>
+          {objective === 'advice' && <div className="recommendationAdvice" role="status"><Lightbulb size={20} /><div><strong>Suggestion Djúa · {sizingSolutions[advice].title}</strong><p>{recommendationReason(advice, electricity)}</p></div></div>}
+          {unavailable && <p className="recommendationAdvice" role="status"><Plug size={20} />Cette solution nécessite un raccordement au réseau. Pour ce site, sélectionnez Solaire + batteries.</p>}
         </section>
-        <section className="recommendationCard compositionCard">
-          <h2>Le système proposé</h2>
-          <div className="compositionGrid">{equipment.map(({icon:Icon,title:equipmentTitle,image,alt,value,details,tag,tone})=><div key={equipmentTitle} className="equipmentCard">
-            <span className={'equipmentIcon '+tone}><Icon size={22}/></span><b>{equipmentTitle}</b><div className="equipmentProduct"><span className={'equipmentSketch '+tone}><img src={image} alt={alt}/></span><span><strong>{value}</strong><small>{details}</small><em>{tag}</em></span></div>
-          </div>)}</div>
+        <section className="systemMetrics" aria-label="Caractéristiques de la solution">
+          <div><i className="orange"><Zap size={24} /></i><span><small>Production solaire estimée</small><strong>{system.panelCount ? `${number(system.production)} kWh / jour` : 'Sans panneaux'}</strong></span></div>
+          <div><i className="green"><SunMedium size={24} /></i><span><small>Puissance solaire</small><strong>{number(system.solarKw)} kWc</strong></span></div>
+          <div><i className="green"><BatteryCharging size={24} /></i><span><small>Réserve batterie</small><strong>{reserve}</strong>{system.batteryKwh > 0 && <em>{number(system.batteryKwh)} kWh</em>}</span></div>
+          <div><i><Plug size={24} /></i><span><small>Onduleur</small><strong>{number(system.inverterKva)} kVA</strong></span></div>
         </section>
-        <section className="systemMetrics">{metrics.map(({icon:Icon,title:metricTitle,value,copy,tone})=><div key={metricTitle}><i className={tone}><Icon size={27}/></i><span><small>{metricTitle}</small><strong>{value}</strong><em>{copy}</em></span></div>)}</section>
-        <section className={'recommendationCard detailsCard '+(showCalculation?'isOpen':'')}>
-          <button type="button" className="detailsToggle" onClick={()=>setShowCalculation(!showCalculation)}><span>Comment l’expliquer au client ?</span><span>{showCalculation?'Masquer les éléments':'Voir les éléments de calcul'}<I.ChevronDown size={17}/></span></button>
-          {showCalculation&&<div className="detailsContent"><div className="calculationSummary"><h3>Résumé du calcul</h3><dl><div><dt>Consommation quotidienne (client)</dt><dd>{dailyKwh} kWh</dd></div><div><dt>Part couverte par le solaire</dt><dd>{selectedConfiguration.solarShare} %</dd></div><div><dt>Rôle du réseau électrique</dt><dd>{selectedConfiguration.gridRole}</dd></div><div><dt>Pertes et marge de sécurité</dt><dd>+ {policy.sizing.safetyMargin} %</dd></div><div><dt>Énergie solaire à produire</dt><dd>{selectedConfiguration.energy}</dd></div><div><dt>Irradiation solaire utilisée (PSH)</dt><dd>{policy.sizing.solarHours} h / jour</dd></div><div><dt>Puissance solaire proposée</dt><dd>{selectedConfiguration.solar}</dd></div></dl></div></div>}
+        <section className={`recommendationCard detailsCard${showCalculation ? ' isOpen' : ''}`}>
+          <button type="button" className="detailsToggle" aria-expanded={showCalculation} onClick={() => setShowCalculation(!showCalculation)}><span>Comment l’expliquer au client ?</span><span>{showCalculation ? 'Masquer les éléments' : 'Voir les éléments de calcul'}<ChevronDown size={17} /></span></button>
+          {showCalculation && <div className="detailsContent"><div className="calculationSummary"><h3>Résumé du calcul</h3><dl>
+            <div><dt>Consommation quotidienne</dt><dd>{daily}</dd></div>
+            <div><dt>Part des usages ciblée par le solaire</dt><dd>{system.solarShare} %</dd></div>
+            <div><dt>Rôle du réseau</dt><dd>{gridRole}</dd></div>
+            {system.panelCount > 0 && <><div><dt>Marge de sécurité</dt><dd>{policy.sizing.safetyMargin} %</dd></div><div><dt>Énergie solaire cible</dt><dd>{number(system.solarTarget)} kWh / jour</dd></div><div><dt>Panneaux proposés</dt><dd>{system.panelCount} × {system.panelWatts} W</dd></div></>}
+            {system.batteryKwh > 0 && <div><dt>Capacité de stockage</dt><dd>{number(system.batteryKwh)} kWh</dd></div>}
+          </dl></div></div>}
         </section>
-        <footer className="recommendationQuoteActions"><Button secondary><I.Bookmark size={16}/> Enregistrer comme brouillon</Button><Button onClick={()=>{store.set('djua-recommendation',{system:selectedConfiguration.solar+' · '+selectedConfiguration.battery+' · '+selectedConfiguration.inverter,basePrice:selectedConfiguration.priceNumber,panelCount:Number(selectedConfiguration.panels.value.split(' ')[0]),panelWatts:policy.sizing.panelWatts,batteryKwh:Number(selectedConfiguration.battery.split(' ')[0].replace(',','.')),inverterKva:Number(selectedConfiguration.inverter.split(' ')[0].replace(',','.'))});nav(`/dimensionnements/${id||'jean'}/paiement${flowQuery}`)}}>Passer aux options de paiement <I.ArrowRight size={18}/></Button></footer>
+        {status && <p role="status">{status}</p>}
+        <footer className="recommendationQuoteActions"><Button secondary disabled={unavailable} onClick={() => saveRecommendation(false)}><Bookmark size={16} />Enregistrer comme brouillon</Button><Button disabled={unavailable} onClick={() => saveRecommendation(true)}>Passer aux options de paiement <ArrowRight size={18} /></Button></footer>
       </div>
       <aside className="recommendationRail">
-        <section className="railCard energySummary"><div className="railTitle"><h2>Besoins retenus</h2><button onClick={()=>nav(buildingFlow?'/dimensionnements/nouveau/immeuble':`/dimensionnements/${id||'jean'}/appareils`)}><span>Modifier</span><I.Pencil size={14}/></button></div><dl>{customerContext&&<SizingCustomerSummary customer={customerContext}/>}<div><dt>Consommation quotidienne</dt><dd>{dailyKwh} kWh / jour</dd></div><div><dt>Pic de puissance estimé</dt><dd>{peakKw} kW</dd></div><div><dt>Option sélectionnée</dt><dd>{selectedConfiguration.title}</dd></div><div><dt>Rôle du réseau</dt><dd>{selectedConfiguration.gridRole}</dd></div><div><dt>Réserve cible</dt><dd>{selectedConfiguration.target}</dd></div></dl></section>
-        {installationSite && <SizingSiteSummary site={installationSite} />}
-        <section className="railCard recommendationKnowMore"><I.Lightbulb size={22}/><div><h2>À expliquer au client</h2><p>{selectedConfiguration.gridCopy} Cette option prévoit une réserve d’environ {selectedConfiguration.target} pour vos usages essentiels.</p></div></section>
+        <section className="railCard energySummary">
+          <div className="railTitle"><h2>Besoins retenus</h2><button onClick={() => navigate(id === 'nouveau' ? sizingNeedsPath(flow) : `/dimensionnements/${id || 'jean'}/appareils`)}>Modifier</button></div>
+          <dl>{customer && <SizingCustomerSummary customer={customer} />}<div><dt>Consommation quotidienne</dt><dd>{daily}</dd></div><div><dt>Pic de puissance estimé</dt><dd>{number(energy.peak / 1000)} kW</dd></div><div><dt>Solution retenue</dt><dd>{sizingSolutions[selected].title}</dd></div><div><dt>Rôle du réseau</dt><dd>{gridRole}</dd></div></dl>
+        </section>
+        {electricity?.connected && <DetailCard className="sizingSiteSummary" title="Réseau électrique" meta={<Plug size={19} />}><dl className="sizingSiteFacts">{powerFacts(electricity).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></DetailCard>}
+        {site && <SizingSiteSummary site={site} />}
       </aside>
     </div>
   </section>

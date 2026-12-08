@@ -1,0 +1,9 @@
+.recommendationPage .configurationOption { display: grid; justify-items: center; align-content: start; gap: 6px; padding: 12px 10px; text-align: center; }
+.recommendationPage .configurationOption.selected { background: #fff5ee; }
+.recommendationPage .configurationOption:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.recommendationPage .configurationOption > b { color: #182539; font-size: 15px; }
+.recommendationPage .configurationOption > small { margin: 0; line-height: 1.4; }
+.configurationArtwork { width: min(100%, 138px); height: 76px; object-fit: contain; }
+.recommendationAdvice { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 0; padding: 11px 12px; border: 1px solid #ffdfca; border-radius: 8px; background: #fff9f4; color: #523923; }
+.recommendationAdvice > svg { flex: none; color: var(--color-primary); }
+.recommendationAdvice p { margin: 4px 0 0; }

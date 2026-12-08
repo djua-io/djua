@@ -8,7 +8,7 @@ import { Button, DetailCard } from '../../../shared/ui'
 import { loadSizingWeather, type SizingWeather } from './sizing-weather-api'
 
 const number = (value: number, digits = 1) => value.toLocaleString('fr-FR', { maximumFractionDigits: digits })
-export function SizingCustomerRecap({ commune, neighborhood, backRoute, buildingFlow }: { commune: string; neighborhood: string; backRoute: string; buildingFlow: boolean }) {
+export function SizingCustomerRecap({ commune, neighborhood, city, backRoute, buildingFlow }: { commune: string; neighborhood: string; city: string; backRoute: string; buildingFlow: boolean }) {
   const [items] = useState(() => sizingDraftStorage.get<Appliance[]>('djua-items', []))
   const display=useDisplayPreferences()
   const totals = sizing(items)
@@ -18,7 +18,7 @@ export function SizingCustomerRecap({ commune, neighborhood, backRoute, building
   const [retry, setRetry] = useState(0)
   useEffect(() => {
     setWeather(undefined); setError('')
-    if (!commune) return
+    if (!commune || city !== 'Kinshasa') return
     let active = true
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 15000)
@@ -26,7 +26,7 @@ export function SizingCustomerRecap({ commune, neighborhood, backRoute, building
       .catch(() => { if (active) setError('Les prévisions météo sont indisponibles pour le moment. Vous pouvez continuer votre devis.') })
       .finally(() => clearTimeout(timeout))
     return () => { active = false; clearTimeout(timeout); controller.abort() }
-  }, [commune, retry])
+  }, [commune, city, retry])
   const forecast = weather?.commune === commune ? weather.data : undefined
   return <>
     <DetailCard title="Consommation à couvrir" meta={<Zap size={19} />}>
@@ -37,7 +37,7 @@ export function SizingCustomerRecap({ commune, neighborhood, backRoute, building
       </> : <p className="detailCardNote">Aucun appareil renseigné. Revenez aux besoins pour estimer la consommation.</p>}
       <Link className="button secondary" to={backRoute}><Pencil size={15} />Modifier les besoins</Link>
     </DetailCard>
-    <DetailCard title="Météo du secteur" meta={<CloudSun size={20} />}>
+    {city === 'Kinshasa' && <DetailCard title="Météo du secteur" meta={<CloudSun size={20} />}>
       {!commune ? <p className="detailCardNote">Sélectionnez une commune pour afficher les prévisions météo du secteur.</p> : <>
         <div className="sizingWeatherLocation"><MapPin size={17} /><span><b>{commune}</b>{neighborhood.trim() && <small>{neighborhood.trim()}</small>}</span></div>
         {!forecast && !error && <p className="detailCardNote" role="status">Chargement des prévisions…</p>}
@@ -53,6 +53,6 @@ export function SizingCustomerRecap({ commune, neighborhood, backRoute, building
           <p className="sizingWeatherSource"><a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> · <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames</a><br />Actualisé à {new Date(forecast.fetchedAt).toLocaleTimeString('fr-FR', { timeZone: 'Africa/Kinshasa', hour: '2-digit', minute: '2-digit' })} · Kinshasa</p>
         </>}
       </>}
-    </DetailCard>
+    </DetailCard>}
   </>
 }

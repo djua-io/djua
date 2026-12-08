@@ -18,6 +18,7 @@ export type QuoteDirectoryEntry = {
   type: string
   city: string
   address: string
+  siteAddress?: import('./sizing-site-address').SizingSiteAddress
   phone: string
   email: string
   amount: number

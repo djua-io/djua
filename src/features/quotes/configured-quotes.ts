@@ -1,6 +1,7 @@
 import type { QuoteDirectoryEntry, QuoteStatus, QuoteLineItem } from '../../domain/quotes'
 import type { SizingCustomerContext } from '../../domain/sizing-customer'
 import { sizingCustomerName, sizingCustomerError } from '../../domain/sizing-customer'
+import { legacyRecommendationKey, sizingEquipment, sizingRecommendationKey, validSizingRecommendation, type SizingRecommendation } from '../../domain/sizing-recommendation'
 import {financePayment, paymentExample } from '../../domain/settings'
 import { sizingDraftStorage, selectedWorkspaceShop, workspaceActor, workspaceStorage } from '../access/workspace'
 import { canReadDemoQuote, canReadQuote, quoteShop } from './quote-access'
@@ -45,19 +46,19 @@ function quoteCreationShop() {
   return shop?.id || 'shop-gombe'
 }
 
-type Recommendation = { system: string; basePrice: number; panelCount: number; panelWatts: number; batteryKwh: number; inverterKva: number }
-export function createConfiguredQuote(payment: 'cash' | 'plan', role: 'admin'|'shop-admin'|'sales'|'technician' = 'sales', sourceId?: string) {
+export function createConfiguredQuote(payment: 'cash' | 'plan', role: 'admin'|'shop-admin'|'sales'|'technician' = 'sales', sourceId?: string, flow = 'direct') {
   const shopId = quoteCreationShop(), actor = workspaceActor()
   const settings = readWorkspaceSettings(), q = settings.quotes
   if (payment === 'cash' ? !q.cashEnabled : !q.planEnabled) throw new Error('Ce mode de paiement est désactivé par l’organisation.')
   const demoId = sourceId === 'jean' ? 'OE-2026-00847' : sourceId === 'kivu' ? 'OE-2026-00851' : ''
   const source = canReadDemoQuote(demoId) ? quoteRecords[demoId] : undefined
   const customer = source ? { firstName: source.client.split(' ')[0], lastName: source.client.split(' ').slice(1).join(' '), phone: source.phone, email: source.email, commune: 'Gombe', neighborhood: source.address, address: source.address, locationLabel: source.city } as SizingCustomerContext : sizingDraftStorage.get<SizingCustomerContext | null>('djua-sizing-customer-context-v1', null)
-  const system = sizingDraftStorage.get<Recommendation | null>('djua-recommendation', null)
+  const system = sizingDraftStorage.get<SizingRecommendation | null>(sizingRecommendationKey(sourceId, flow), null)
+    ?? sizingDraftStorage.get<SizingRecommendation | null>(legacyRecommendationKey, null)
   if (!customer || !system || !Number.isFinite(system.basePrice) || system.basePrice <= 0) throw new Error('Complétez les coordonnées du client et choisissez un système avant de créer le devis.')
   const customerIssue = sizingCustomerError(customer)
   if (customerIssue) throw new Error(customerIssue)
-  if (![system.panelCount,system.panelWatts,system.batteryKwh,system.inverterKva].every(n=>Number.isFinite(n)&&n>0)) throw new Error('Vérifiez la recommandation technique avant de préparer le devis.')
+  if (!validSizingRecommendation(system)) throw new Error('Vérifiez la recommandation technique avant de préparer le devis.')
   const date = new Date(), now = date.toISOString(), expires = new Date(date); expires.setDate(expires.getDate() + q.validityDays)
   const records = readAllConfiguredQuotes(), id = nextDocumentReference('quote', [...Object.keys(quoteRecords),...records.map(r => r.id)], undefined, shopId)
   const audience = /entreprise|commerce/i.test(sizingDraftStorage.get<{ locationType?: string }>('djua-project-nouveau', {}).locationType || '') ? 'business' : 'individual'
@@ -67,8 +68,8 @@ export function createConfiguredQuote(payment: 'cash' | 'plan', role: 'admin'|'s
   const base = system.basePrice - (q.accessoriesIncluded ? 0 : 50), price = paymentExample(base,settings)
   const amount = payment === 'cash' ? price.total : price.totalPayable
   const money = (n: number) => new Intl.NumberFormat('fr-FR',{style:'currency',currency:settings.documents.currency}).format(n)
-  const quote: QuoteDirectoryEntry = { id, date: date.toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}), validUntil: expires.toLocaleDateString('fr-FR'), expiresAt: expires.toISOString(), createdAt: now, updatedAt: now, client:sizingCustomerName(customer), phone:customer.phone || "",email:customer.email || "",address:customer.address || "",city:customer.commune || "",type:audience === 'business'?'Entreprise':'Maison individuelle',salesRepresentative:readPersonalSettings(role).name,shopId,salesRepresentativeId:actor?.id,amount,payment:payment === 'cash'?'Comptant':price.duration+' mois',monthly:payment === 'cash'?'Paiement unique':money(price.monthly)+' / mois',status:'Brouillon',action:'Terminer le devis',actionCopy:'Configuration enregistrée',tone:'',system:system.system,
-    items:[{kind:'panels',name:'Panneaux solaires',details:system.panelWatts+' W',description:'Production solaire',quantity:system.panelCount,unitPrice:320*settings.documents.exchangeRate},{kind:'battery',name:'Batterie LiFePO₄',details:system.batteryKwh+' kWh',description:'Stockage d’énergie',quantity:1,unitPrice:Math.ceil(system.batteryKwh/5)*950*settings.documents.exchangeRate},{kind:'inverter',name:'Onduleur hybride',details:system.inverterKva+' kVA',description:'Alimentation des appareils',quantity:1,unitPrice:(system.inverterKva<=2?420:system.inverterKva<=3?600:780)*settings.documents.exchangeRate},{kind:'installation',name:'Installation et mise en service',description:'Pose et raccordement',quantity:1,unitPrice:200*settings.documents.exchangeRate+(q.installationIncluded?0:q.installationFee)+(q.deliveryIncluded?0:q.deliveryFee)},...(q.accessoriesIncluded?[{kind:'cables' as const,name:'Câbles, connectique et supports',description:'Accessoires de pose',quantity:1,unitPrice:50*settings.documents.exchangeRate}]:[])],
+  const quote: QuoteDirectoryEntry = { id, date: date.toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}), validUntil: expires.toLocaleDateString('fr-FR'), expiresAt: expires.toISOString(), createdAt: now, updatedAt: now, client:sizingCustomerName(customer), phone:customer.phone || "",email:customer.email || "",address:customer.address || "",siteAddress:customer.siteAddress,city:customer.siteAddress?.city || customer.commune || "",type:audience === 'business'?'Entreprise':'Maison individuelle',salesRepresentative:readPersonalSettings(role).name,shopId,salesRepresentativeId:actor?.id,amount,payment:payment === 'cash'?'Comptant':price.duration+' mois',monthly:payment === 'cash'?'Paiement unique':money(price.monthly)+' / mois',status:'Brouillon',action:'Terminer le devis',actionCopy:'Configuration enregistrée',tone:'',system:system.system,
+    items:[...sizingEquipment(system).map(item => ({ ...item, unitPrice: item.unitPrice * settings.documents.exchangeRate })),{kind:'installation',name:'Installation et mise en service',description:'Pose et raccordement',quantity:1,unitPrice:200*settings.documents.exchangeRate+(q.installationIncluded?0:q.installationFee)+(q.deliveryIncluded?0:q.deliveryFee)},...(q.accessoriesIncluded?[{kind:'cables' as const,name:'Câbles, connectique et supports',description:'Accessoires de pose',quantity:1,unitPrice:50*settings.documents.exchangeRate}]:[])],
     policy:{documents:structuredClone(settings.documents),quotes:structuredClone(q),organization:structuredClone(settings.organization),templateName:template.name,templateVersion:template.publishedVersion,templateFields:[...template.publishedFields],deposit:payment === 'cash'?price.total:price.deposit,monthlyAmount:payment === 'cash'?0:price.monthly,cashTotal:price.total,monthlyBudget:customer.budget?.amount || 0} }
   writeQuotes([quote,...records]); return quote
 }

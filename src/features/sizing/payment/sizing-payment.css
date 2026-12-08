@@ -10,3 +10,4 @@
 .sizingPaymentFacts { grid-template-columns:minmax(0,1fr) auto; }
 .sizingPaymentActions { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
 @media(max-width:620px) { .sizingPaymentPage .choiceGroup { grid-template-columns:1fr; } .sizingPaymentActions { flex-direction:column-reverse; align-items:stretch; } }
+.sizingPaymentFact { display: contents; }

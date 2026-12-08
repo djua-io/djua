@@ -5,6 +5,7 @@ export function readSizingFlow(search: string): SizingFlow {
 }
 
 export const sizingSiteRoute = '/dimensionnements/nouveau/site'
+export const sizingElectricityRoute = '/dimensionnements/nouveau/electricite'
 export const sizingCustomerRoute = '/dimensionnements/nouveau/coordonnees'
 
 export function sizingSitePath(flow: SizingFlow) {
@@ -13,6 +14,10 @@ export function sizingSitePath(flow: SizingFlow) {
 
 export function sizingCustomerPath(flow: SizingFlow) {
   return `${sizingCustomerRoute}?flow=${flow}`
+}
+
+export function sizingElectricityPath(flow: SizingFlow) {
+  return `${sizingElectricityRoute}?flow=${flow}`
 }
 
 export function sizingNeedsPath(flow: SizingFlow) {

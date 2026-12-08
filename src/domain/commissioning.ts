@@ -42,11 +42,12 @@ export function createCommissioningFromAcceptedQuote(quote: QuoteDirectoryEntry,
   const existing = records.find(record => record.quoteId === quote.id)
   if (existing) return existing
   if (!quote.items?.length || quote.items.some(item => !Number.isFinite(item.quantity) || item.quantity <= 0 || !Number.isFinite(item.unitPrice) || item.unitPrice < 0)) throw new Error('Le devis accepté doit contenir le détail des équipements et prestations.')
+  const addressDetails = quote.siteAddress && { ...quote.siteAddress }
   return {
     ...newCommissioningRecord(records, options, `Dossier créé depuis le devis accepté ${quote.id}.`), quoteId: quote.id,
-    client: quote.client, phone: quote.phone, address: quote.address, zone: ['Gombe', 'Ngaliema', 'Limete', 'Kintambo', 'Lemba'].find(zone => quote.address.includes(zone)) || 'Kinshasa',
+    client: quote.client, phone: quote.phone, address: quote.address, addressDetails, zone: addressDetails?.commune || ['Gombe', 'Ngaliema', 'Limete', 'Kintambo', 'Lemba'].find(zone => quote.address.includes(zone)) || 'Kinshasa',
     kit: quote.system || quote.items.filter(item => ['panels', 'battery', 'inverter'].includes(item.kind)).map(item => `${item.quantity} ${item.name}`).join(' · '),
-    acceptedQuote: { ...quote, items: quote.items.map(item => ({ ...item })) },
+    acceptedQuote: { ...quote, siteAddress: quote.siteAddress && { ...quote.siteAddress }, items: quote.items.map(item => ({ ...item })) },
   }
 }
 

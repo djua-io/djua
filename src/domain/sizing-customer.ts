@@ -1,3 +1,5 @@
+import type { SizingSiteAddress } from './sizing-site-address'
+
 export type SizingCustomerContext = {
   firstName: string
   lastName: string
@@ -6,6 +8,7 @@ export type SizingCustomerContext = {
   email?: string
   commune?: string
   neighborhood?: string
+  siteAddress?: SizingSiteAddress
   address: string
   budget?: { amount: number; frequency: 'monthly' | 'total' }
   location?: { lat: number; lng: number }

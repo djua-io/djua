@@ -56,6 +56,11 @@
 .sizingSiteOption:has(input:checked) .sizingSiteOptionCheck { color: #fff; border-color: var(--color-primary); background: var(--color-primary); }
 .sizingSiteOption:has(input:focus-visible), .sizingSiteUpload:has(input:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .sizingSiteMeasureGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
+.sizingSiteAddressGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.sizingSiteAddressGrid label { display: block; min-width: 0; color: #303e55; font-weight: 650; }
+.sizingSiteAddressGrid label span { color: var(--color-primary); }
+.sizingSiteAddressGrid :is(input, select) { display: block; width: 100%; min-height: 42px; padding: 8px 10px; margin: 8px 0 0; color: #17243a; border: 1px solid #dce3eb; border-radius: 8px; background: #fff; font: inherit; }
+.sizingSiteAddressGrid :is(input, select):focus-visible { outline: 1px solid var(--color-primary); }
 .sizingSiteField { display: grid; gap: 8px; min-width: 0; }
 .sizingSiteField > label, .sizingSitePhotos > b { color: #303e55; font-weight: 650; }
 .sizingSiteMeasure { display: flex; align-items: center; min-height: 42px; border: 1px solid #dce3eb; border-radius: 8px; background: #fff; }
@@ -100,5 +105,6 @@
   .sizingSiteMeasureGrid { grid-template-columns: 1fr; }
 }
 @media (max-width: 580px) {
+  .sizingSiteAddressGrid { grid-template-columns: 1fr; }
   .sizingSiteActions { flex-direction: column-reverse; align-items: stretch; }
 }

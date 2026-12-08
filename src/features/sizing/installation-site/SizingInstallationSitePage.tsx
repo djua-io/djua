@@ -2,7 +2,9 @@ import { useEffect, useId, useState, type ChangeEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Camera, Check, ImagePlus, MapPin, Ruler, SolarPanel, X } from 'lucide-react'
 import { Button, DetailCard, DetailLayout, Page } from '../../../shared/ui'
-import { readSizingFlow, sizingCustomerPath, sizingNeedsPath, type SizingFlow } from '../sizing-flow'
+import { readSizingFlow, sizingElectricityPath, sizingNeedsPath, type SizingFlow } from '../sizing-flow'
+import { shopCities, shopCommunes } from '../../../domain/shop-location'
+import { SizingMeasurement } from '../SizingMeasurement'
 import { panelLocations, readSizingSite, roofTypes, saveSizingSite, type SizingSiteDraft } from './sizing-site-draft'
 import { SizingSiteSummary } from './SizingSiteSummary'
 import { prepareSitePhoto, sitePhotoLimit, sitePhotoTypes } from './site-photos'
@@ -64,20 +66,6 @@ function IllustratedChoices<Value extends string>({ label, value, options, onCha
   </fieldset>
 }
 
-function Measurement({ label, unit, value, hint, onChange }: {
-  label: string; unit: string; value: string; hint?: string; onChange: (value: string) => void
-}) {
-  const id = useId()
-  return <div className="sizingSiteField">
-    <label htmlFor={id}>{label}</label>
-    <div className="sizingSiteMeasure">
-      <input id={id} type="number" min="0" step="any" inputMode="decimal" value={value} aria-describedby={`${id}-unit${hint ? ` ${id}-hint` : ''}`} onChange={event => onChange(event.target.value)} />
-      <span id={`${id}-unit`}>{unit}</span>
-    </div>
-    {hint && <small id={`${id}-hint`}>{hint}</small>}
-  </div>
-}
-
 export function SizingInstallationSitePage() {
   const flow = readSizingFlow(useLocation().search)
   return <InstallationSiteForm key={flow} flow={flow} />
@@ -118,18 +106,35 @@ function InstallationSiteForm({ flow }: { flow: SizingFlow }) {
     setLoadingPhotos(false)
   }
 
-  const continueToCustomer = () => {
+  const continueToElectricity = () => {
     try {
       saveSizingSite(flow, site)
-      navigate(sizingCustomerPath(flow))
+      navigate(sizingElectricityPath(flow))
     } catch {
       setSaveError(saveErrorMessage)
     }
   }
 
-  return <Page className="sizingInstallationSitePage" title="Site d’installation" sub="Renseignez les informations disponibles sur l’emplacement des panneaux et les conditions de pose.">
+  const address = site.address
+  const communes = shopCommunes(address.city)
+
+  return <Page className="sizingInstallationSitePage" title="Site d’installation" sub="Renseignez l’adresse du site, l’emplacement des panneaux et les conditions de pose.">
     <DetailLayout sidebarLabel="Récapitulatif du site" sidebar={<SizingSiteSummary site={site} showEmpty />}>
-      <form className="sizingSiteForm" onSubmit={event => { event.preventDefault(); continueToCustomer() }}>
+      <form className="sizingSiteForm" onSubmit={event => { event.preventDefault(); continueToElectricity() }}>
+        <DetailCard title="Adresse du site" meta={<MapPin size={20} />}>
+          <div className="sizingSiteAddressGrid">
+            <label>Ville <span aria-hidden="true">*</span><select required value={address.city} onChange={event => setField('address', { ...address, city: event.target.value, commune: '' })}>
+              {shopCities.map(city => <option key={city}>{city}</option>)}
+            </select></label>
+            <label>Commune <span aria-hidden="true">*</span><select required value={address.commune} onChange={event => setField('address', { ...address, commune: event.target.value })}>
+              <option value="">Sélectionner une commune</option>
+              {communes.map(commune => <option key={commune}>{commune}</option>)}
+            </select></label>
+            <label>Quartier <span aria-hidden="true">*</span><input required pattern=".*\S.*" value={address.neighborhood} onChange={event => setField('address', { ...address, neighborhood: event.target.value })} placeholder="Nom du quartier" /></label>
+            <label>Avenue ou rue<input value={address.street} onChange={event => setField('address', { ...address, street: event.target.value })} placeholder="Nom de l’avenue ou de la rue" /></label>
+            <label>Numéro<input value={address.number} onChange={event => setField('address', { ...address, number: event.target.value })} placeholder="Ex. 12B" /></label>
+          </div>
+        </DetailCard>
         <DetailCard title="Emplacement des panneaux" meta={<SolarPanel size={20} />}>
           <IllustratedChoices label="Où seront installés les panneaux ?" value={site.panelLocation} options={locations} onChange={value => setSite(current => ({ ...current, panelLocation: value, roofType: value === 'ground' ? '' : current.roofType }))} />
           {site.panelLocation === 'roof' && <IllustratedChoices label="Type de toiture" value={site.roofType} options={roofs} onChange={value => setField('roofType', value)} compact />}
@@ -137,8 +142,8 @@ function InstallationSiteForm({ flow }: { flow: SizingFlow }) {
 
         <DetailCard title="Surface et contraintes" meta={<Ruler size={20} />}>
           <div className="sizingSiteMeasureGrid">
-            <Measurement label="Surface disponible pour les panneaux" unit="m²" value={site.availableArea} hint="Toiture bien exposée ou terrain dégagé." onChange={value => setField('availableArea', value)} />
-            <Measurement label="Distance entre le local technique et le tableau électrique" unit="m" value={site.electricalDistance} onChange={value => setField('electricalDistance', value)} />
+            <SizingMeasurement label="Surface disponible pour les panneaux" unit="m²" value={site.availableArea} hint="Toiture bien exposée ou terrain dégagé." onChange={value => setField('availableArea', value)} />
+            <SizingMeasurement label="Distance entre le local technique et le tableau électrique" unit="m" value={site.electricalDistance} onChange={value => setField('electricalDistance', value)} />
           </div>
           <IllustratedChoices label="Y a-t-il de l’ombrage ou d’autres contraintes ?" value={site.shading} options={shadingOptions} onChange={value => setField('shading', value)} compact />
           <p className="sizingSiteFieldHint">Par exemple des arbres, des bâtiments voisins ou une toiture fragile.</p>
@@ -171,7 +176,7 @@ function InstallationSiteForm({ flow }: { flow: SizingFlow }) {
         {saveError && <p className="sizingSiteError" role="alert">{saveError}</p>}
         <footer className="sizingSiteActions">
           <Button type="button" secondary onClick={() => navigate(sizingNeedsPath(flow))}><ArrowLeft size={17} />{backLabel}</Button>
-          <Button type="submit" disabled={loadingPhotos}>Continuer vers les coordonnées <ArrowRight size={18} /></Button>
+          <Button type="submit" disabled={loadingPhotos}>Continuer vers l’électricité <ArrowRight size={18} /></Button>
         </footer>
       </form>
     </DetailLayout>

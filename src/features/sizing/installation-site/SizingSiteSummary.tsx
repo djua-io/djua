@@ -1,5 +1,6 @@
 import { MapPin } from 'lucide-react'
 import { DetailCard } from '../../../shared/ui'
+import { formatSizingSiteAddress } from '../../../domain/sizing-site-address'
 import { panelLocations, roofTypes, type SizingSiteDraft } from './sizing-site-draft'
 
 const formatMeasure = (value: string, unit: string) => value === '' ? '' : `${Number(value).toLocaleString('fr-FR')} ${unit}`
@@ -7,6 +8,7 @@ const formatAnswer = (value: SizingSiteDraft['shading']) => value === '' ? '' : 
 
 function siteFacts(site: SizingSiteDraft) {
   const facts: [string, string][] = [
+    ['Adresse', site.address.commune ? formatSizingSiteAddress(site.address) : ''],
     ['Emplacement', site.panelLocation && panelLocations[site.panelLocation]],
     ['Type de toiture', site.panelLocation === 'roof' && site.roofType ? roofTypes[site.roofType] : ''],
     ['Surface disponible', formatMeasure(site.availableArea, 'm²')],

@@ -523,17 +523,52 @@ test('Settings persist policies, isolate role preferences and refuse shop-level 
     assert.equal(configuration.defaultWorkspaceSettings.commissioning.defaultHasBox, true)
   } finally { global.localStorage = original }
 })
-test('Sizing back links go through the installation site for both project flows', () => {
+test('Sizing back links keep the site, electricity and contact steps in order for both flows', () => {
   const links = loadTypescript('src/app/route-navigation.ts')
   assert.equal(links.sizingBackNavigation('/dimensionnements/nouveau/appareils', '?scope=common').to, '/dimensionnements/nouveau/immeuble')
-  assert.equal(links.sizingBackNavigation('/dimensionnements/nouveau/coordonnees', '?flow=building').to, '/dimensionnements/nouveau/site?flow=building')
-  assert.equal(links.sizingBackNavigation('/dimensionnements/nouveau/coordonnees', '?flow=direct').to, '/dimensionnements/nouveau/site?flow=direct')
+  for (const flow of ['building', 'direct']) {
+    assert.equal(links.sizingBackNavigation('/dimensionnements/nouveau/recommandation', `?flow=${flow}`).to, `/dimensionnements/nouveau/coordonnees?flow=${flow}`)
+    assert.equal(links.sizingBackNavigation('/dimensionnements/nouveau/coordonnees', `?flow=${flow}`).to, `/dimensionnements/nouveau/electricite?flow=${flow}`)
+    assert.equal(links.sizingBackNavigation('/dimensionnements/nouveau/electricite', `?flow=${flow}`).to, `/dimensionnements/nouveau/site?flow=${flow}`)
+  }
   assert.equal(links.sizingBackNavigation('/dimensionnements/nouveau/site', '?flow=building').to, '/dimensionnements/nouveau/immeuble')
   assert.equal(links.sizingBackNavigation('/dimensionnements/nouveau/site', '?flow=direct').to, '/dimensionnements/nouveau/appareils')
   assert.equal(links.sizingBackNavigation('/dimensionnements/jean/paiement', '?flow=building').to, '/dimensionnements/jean/recommandation?flow=building')
   assert.equal(links.quoteBackNavigation('/devis/OE-1/share').to, '/devis/OE-1/edit')
   assert.equal(links.quoteBackNavigation('/devis/OE-1/preview').to, '/devis/OE-1/edit')
   assert.equal(links.quoteBackNavigation('/devis'), undefined)
+})
+test('Sizing solutions keep equipment, grid requirements, and advice consistent', () => {
+  const recommendations = loadTypescript('src/domain/sizing-recommendation.ts')
+  const { defaultWorkspaceSettings } = loadTypescript('src/domain/settings.ts')
+  const energy = { daily: 4000, night: 1500, peak: 900 }
+  const expected = { backup: ['battery', 'inverter'], hybrid: ['panels', 'battery', 'inverter'], solar: ['panels', 'inverter'] }
+  for (const [solution, kinds] of Object.entries(expected)) {
+    const sized = recommendations.sizeRecommendation(solution, energy, defaultWorkspaceSettings.sizing)
+    const items = recommendations.sizingEquipment(sized)
+    assert.ok(recommendations.validSizingRecommendation(sized))
+    assert.deepEqual(items.map(item => item.kind), kinds)
+    assert.equal(sized.basePrice, items.reduce((price, item) => price + item.quantity * item.unitPrice, 250))
+    assert.equal(recommendations.solutionRequiresGrid(solution), solution !== 'hybrid')
+  }
+  const stableGrid = { connected: 'yes', outages: 'rare', dailyHours: '22' }
+  assert.equal(recommendations.recommendedSizingSolution(stableGrid, 2500), 'solar')
+  assert.equal(recommendations.recommendedSizingSolution(stableGrid, 0), 'hybrid')
+  assert.equal(recommendations.recommendedSizingSolution({ ...stableGrid, outages: 'daily' }, 2500), 'hybrid')
+  assert.equal(recommendations.recommendedSizingSolution({ ...stableGrid, connected: 'no' }, 2500), 'hybrid')
+})
+test('Structured sizing addresses retain the street and number when passed to commissioning', () => {
+  const addresses = loadTypescript('src/domain/sizing-site-address.ts')
+  const siteAddress = { city: 'Lubumbashi', commune: 'Ruashi', neighborhood: 'Centre', street: 'Avenue Centrale', number: '12B' }
+  assert.ok(addresses.hasSizingSiteAddress(siteAddress))
+  assert.equal(addresses.hasSizingSiteAddress({ ...siteAddress, neighborhood: ' ' }), false)
+  const address = addresses.formatSizingSiteAddress(siteAddress)
+  assert.equal(address, 'Avenue Centrale 12B, Centre, Ruashi, Lubumbashi')
+  const item = { kind: 'inverter', name: 'Onduleur', description: 'Alimentation', quantity: 1, unitPrice: 420 }
+  const record = commissioning.createCommissioningFromAcceptedQuote({ id: 'OE-E2E', status: 'Accepté', client: 'Client test', phone: '', address, siteAddress, items: [item] }, [], { at: '2026-12-08', author: 'Test', hasBox: false })
+  assert.equal(record.zone, 'Ruashi')
+  assert.equal(record.addressDetails.number, '12B')
+  assert.equal(record.acceptedQuote.address, address)
 })
 const contacts = loadTypescript('src/domain/client-contact.ts')
 const calendarDates = loadTypescript('src/shared/lib/calendar-dates.ts')
