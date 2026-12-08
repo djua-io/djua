@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type ChangeEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Camera, Check, ImagePlus, MapPin, PlugZap, Ruler, SolarPanel, X } from 'lucide-react'
 import { Button, ChoiceGroup, DetailCard, DetailLayout, Page } from '../../../shared/ui'
-import { electricityConnections, type SizingElectricity } from '../../../domain/sizing-electricity'
+import { electricityConnections } from '../../../domain/sizing-electricity'
 import { readSizingFlow, sizingNeedsPath, sizingRecommendationPath, type SizingFlow } from '../sizing-flow'
 import { readSizingElectricity, saveSizingElectricity } from '../electricity/sizing-electricity-draft'
 import { shopCities, shopCommunes } from '../../../domain/shop-location'
@@ -20,12 +20,19 @@ import shadedPanels from './illustrations/shaded-panels.png'
 import clearPanels from './illustrations/clear-panels.png'
 import existingEquipment from './illustrations/existing-equipment.png'
 import emptySite from './illustrations/empty-site.png'
+import singlePhase from './illustrations/single-phase.png'
+import threePhase from './illustrations/three-phase.png'
+import unknownConnection from './illustrations/unknown-connection.png'
 import './sizing-installation-site.css'
 
 type SiteOption<Value extends string> = { value: Value; label: string; image: string }
 const saveErrorMessage = 'L’enregistrement du site a échoué. Retirez une photo ou libérez de l’espace dans le navigateur, puis réessayez.'
 const gridOptions = [{ value: 'yes', label: 'Oui' }, { value: 'no', label: 'Non' }]
-const connectionOptions = Object.entries(electricityConnections).map(([value, label]) => ({ value, label }))
+const connectionOptions = [
+  { value: 'single', label: electricityConnections.single, image: singlePhase },
+  { value: 'three', label: electricityConnections.three, image: threePhase },
+  { value: 'unknown', label: electricityConnections.unknown, image: unknownConnection },
+] satisfies SiteOption<keyof typeof electricityConnections>[]
 
 const locations = [
   { value: 'roof', label: panelLocations.roof, image: roofPanels },
@@ -59,7 +66,7 @@ function IllustratedChoices<Value extends string>({ label, value, options, onCha
   const name = useId()
   return <fieldset className={`sizingSiteChoices${compact ? ' sizingSiteChoices--compact' : ''}`}>
     <legend>{label}</legend>
-    <div className={`sizingSiteOptions${options.length === 4 ? ' sizingSiteOptions--four' : ''}`}>
+    <div className={`sizingSiteOptions${options.length > 2 ? ` sizingSiteOptions--${options.length}` : ''}`}>
       {options.map(option => <label className="sizingSiteOption" key={option.value}>
         <input type="radio" name={name} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)} />
         <span className="sizingSiteOptionCheck" aria-hidden="true"><Check size={13} /></span>
@@ -148,7 +155,7 @@ function InstallationSiteForm({ flow }: { flow: SizingFlow }) {
             <ChoiceGroup label="Le site est-il raccordé au réseau électrique ?" value={electricity.connected} options={gridOptions} onChange={value => {
               setElectricity(current => value === 'yes' ? { ...current, connected: 'yes' } : { connected: 'no', connection: '' })
             }} />
-            {electricity.connected === 'yes' && <ChoiceGroup label="Type de raccordement" value={electricity.connection} options={connectionOptions} onChange={value => setElectricity({ connected: 'yes', connection: value as SizingElectricity['connection'] })} />}
+            {electricity.connected === 'yes' && <IllustratedChoices label="Type de raccordement" value={electricity.connection} options={connectionOptions} onChange={connection => setElectricity({ connected: 'yes', connection })} compact />}
           </div>
         </DetailCard>
         <DetailCard title="Emplacement des panneaux" meta={<SolarPanel size={20} />}>

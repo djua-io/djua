@@ -1,7 +1,7 @@
 import { clockMinutes, normaliseClockTime, type TimeSlot } from '../shared/lib/clock-times'
 
 export type ApplianceUsageSlot = TimeSlot & { automaticEnd?: boolean }
-export type Appliance = { id: string; name: string; category: string; watts: number; hours: number; quantity: number; period: 'Jour'|'Nuit'|'Les deux'; slots?: ApplianceUsageSlot[]; usageDays?: number[]; brand?: string; detailLabel?: string; detail?: string; notes?: string; images?: string[] }
+export type Appliance = { id: string; name: string; category: string; watts: number; hours: number; quantity: number; period: 'Jour'|'Nuit'|'Les deux'; slots?: ApplianceUsageSlot[]; usageDays?: number[]; brand?: string; detailLabel?: string; detail?: string; notes?: string; images?: string[]; profileEstimate?: true }
 export const allUsageDays = [0, 1, 2, 3, 4, 5, 6]
 
 export function updateApplianceUsageSlot(slot: ApplianceUsageSlot, field: keyof TimeSlot, value: string): ApplianceUsageSlot {
@@ -89,28 +89,68 @@ export const seedAppliances: Appliance[] = [
 ]
 export const dailyWh=(a: Appliance)=>a.watts*a.hours*a.quantity
 
-export function applianceUsage(slots: TimeSlot[]) {
+function usageSchedule(slots: TimeSlot[]) {
+  const day = 1440
   const intervals: { start: number; end: number }[] = []
   for (const slot of slots) {
     const start = clockMinutes(slot.from), end = clockMinutes(slot.to)
-    if (start === undefined || end === undefined || start >= 1440 || start === end) return undefined
-    intervals.push({ start, end: end < start ? 1440 : end })
-    if (end < start && end > 0) intervals.push({ start: 0, end })
+    if (start === undefined || end === undefined || start >= day || start === end) return undefined
+    intervals.push({ start, end: end < start ? end + day : end })
   }
-  intervals.sort((a, b) => a.start - b.start)
-  if (!intervals.length || intervals.some((span, index) => index > 0 && intervals[index - 1].end > span.start)) return undefined
+  const withinDay = intervals.flatMap(({ start, end }) => end > day ? [{ start, end: day }, { start: 0, end: end - day }] : [{ start, end }]).sort((a, b) => a.start - b.start)
+  if (!withinDay.length || withinDay.some((span, index) => index > 0 && withinDay[index - 1].end > span.start)) return undefined
   let minutes = 0, daytime = 0
-  for (const { start, end } of intervals) {
+  for (const { start, end } of withinDay) {
     minutes += end - start
     daytime += Math.max(0, Math.min(end, 18 * 60) - Math.max(start, 6 * 60))
   }
-  const period = daytime === 0 ? 'Nuit' : daytime === minutes ? 'Jour' : 'Les deux'
-  return { hours: minutes / 60, period } as const
+  return { intervals, minutes, daytime }
+}
+
+export function applianceUsage(slots: TimeSlot[]) {
+  const schedule = usageSchedule(slots)
+  if (!schedule) return undefined
+  const { minutes, daytime } = schedule
+  return { hours: minutes / 60, period: daytime === 0 ? 'Nuit' : daytime === minutes ? 'Jour' : 'Les deux' } as const
 }
 
 export const dailyUsageHours = (slots: TimeSlot[]) => applianceUsage(slots)?.hours
 
-export const sizing=(items: Appliance[])=>{const daily=items.reduce((n,a)=>n+dailyWh(a),0);const peak=items.reduce((n,a)=>n+a.watts*a.quantity,0)*.24;const night=items.reduce((n,a)=>n+(a.period==='Nuit'?dailyWh(a):a.period==='Les deux'?dailyWh(a)*.62:0),0);return {daily,peak,night,panelCount:4,battery:5,inverter:3,production:9.5}}
+/** Scheduled running load. Appliances without times may run together on their selected days. */
+export function sizing(items: Appliance[]) {
+  const day = 1440, week = 7 * day
+  const changes = new Map<number, number>()
+  const apply = (at: number, watts: number) => changes.set(at, (changes.get(at) ?? 0) + watts)
+  let daily = 0, night = 0, installedWatts = 0
+  for (const item of items) {
+    const schedule = item.slots?.length ? usageSchedule(item.slots) : undefined
+    const usageDays = item.usageDays?.length ? [...new Set(item.usageDays)] : allUsageDays
+    const energy = schedule ? schedule.minutes / 60 * item.watts * item.quantity : dailyWh(item)
+    if (energy <= 0) continue
+    let watts = item.watts * item.quantity
+    // Older building profiles encoded their peak as watts divided by the former diversity factor.
+    if (!item.profileEstimate && item.category === 'Logement' && /^building-profile-(essential|standard|comfort)$/.test(item.id)) watts *= .24
+    installedWatts += watts
+    daily += energy
+    const nightShare = schedule ? (schedule.minutes - schedule.daytime) / schedule.minutes : item.period === 'Nuit' ? 1 : item.period === 'Les deux' ? .62 : 0
+    night += energy * nightShare
+    for (const weekday of usageDays) {
+      for (const span of schedule?.intervals ?? [{ start: 0, end: day }]) {
+        const start = weekday * day + span.start, end = weekday * day + span.end
+        apply(start, watts)
+        apply(Math.min(end, week), -watts)
+        if (end > week) { apply(0, watts); apply(end - week, -watts) }
+      }
+    }
+  }
+  let running = 0, peak = 0
+  for (const [, watts] of [...changes].sort(([first], [second]) => first - second)) {
+    running += watts
+    peak = Math.max(peak, running)
+  }
+  const nightPercent = daily ? Math.round(night / daily * 100) : 0
+  return { daily, peak, night, installedWatts, dayPercent: daily ? 100 - nightPercent : 0, nightPercent, panelCount: 4, battery: 5, inverter: 3, production: 9.5 }
+}
 
 /** Technical recap used by the payment step; pricing belongs to the quote. */
 export function sizingSystemSummary(items: Appliance[], policy = { safetyMargin: 35, solarHours: 5.1, performanceRatio: 78, autonomyDays: 1, batteryUsable: 80, panelWatts: 600, inverterMargin: 25 }) {

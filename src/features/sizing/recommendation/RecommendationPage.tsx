@@ -48,6 +48,7 @@ export function RecommendationPage({ project }: { project: { company: boolean; c
   const [objective, setObjective] = useState<Objective>(() => store.get<SizingRecommendation | null>(draftKey, null)?.objective ?? 'advice')
   const [status, setStatus] = useState('')
   if (site && (!hasSizingSiteAddress(site.address) || !electricity?.connected)) return <Navigate replace to={sizingSitePath(flow)} />
+  if (isNewSizing && energy.daily <= 0) return <Navigate replace to={sizingNeedsPath(flow)} />
 
   const advice = recommendedSizingSolution(electricity, energy)
   const selected = objective === 'advice' ? advice : objective

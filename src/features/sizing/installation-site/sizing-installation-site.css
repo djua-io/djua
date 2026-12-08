@@ -7,7 +7,8 @@
 .sizingSiteChoices legend { padding: 0; margin-bottom: 10px; color: #303e55; font-weight: 650; }
 .sizingSiteChoices + .sizingSiteChoices, .sizingSiteMeasureGrid + .sizingSiteChoices { margin-top: 20px; }
 .sizingSiteOptions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.sizingSiteOptions--four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sizingSiteOptions--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sizingSiteOptions--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .sizingSiteForm .sizingSiteOption {
   position: relative;
   display: grid;
@@ -103,10 +104,13 @@
 .sizingSiteFacts dd { margin: 0; text-align: right; overflow-wrap: anywhere; white-space: pre-wrap; }
 .sizingSitePhotos > b small { display: inline; }
 @container (max-width: 520px) {
-  .sizingSiteOptions--four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sizingSiteOptions--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sizingSiteMeasureGrid { grid-template-columns: 1fr; }
 }
 @media (max-width: 580px) {
   .sizingSiteAddressGrid { grid-template-columns: 1fr; }
   .sizingSiteActions { flex-direction: column-reverse; align-items: stretch; }
+}
+@media (max-width: 420px) {
+  .sizingSiteOptions--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

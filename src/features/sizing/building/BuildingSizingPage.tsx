@@ -138,13 +138,14 @@ export function BuildingSizingPage() {
         if (configuredHomes === 0) return []
         const customized = profileAppliances[profile.id]
         if (customized.length) return customized.map(item => ({ ...item, id: `building-profile-${profile.id}-${item.id}`, quantity: item.quantity * configuredHomes }))
-        const watts = Math.round((profile.peakKw * 1000) / .24)
+        const watts = Math.round(profile.peakKw * 1000)
         return [{
           id: `building-profile-${profile.id}`,
           name: `Logement ${profile.title}`,
           category: 'Logement',
           watts,
-          hours: Number((profile.dailyKwh * 1000 / watts).toFixed(2)),
+          hours: profile.dailyKwh * 1000 / watts,
+          profileEstimate: true as const,
           quantity: configuredHomes,
           period: 'Les deux' as const,
         }]

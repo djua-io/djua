@@ -2,7 +2,7 @@ import type { QuoteDirectoryEntry, QuoteStatus, QuoteLineItem } from '../../doma
 import type { SizingCustomerContext } from '../../domain/sizing-customer'
 import { sizingCustomerName, sizingCustomerError } from '../../domain/sizing-customer'
 import { legacyRecommendationKey, sizingEquipment, sizingRecommendationKey, validSizingRecommendation, type SizingRecommendation } from '../../domain/sizing-recommendation'
-import {financePayment, paymentExample } from '../../domain/settings'
+import { financePayment } from '../../domain/settings'
 import { sizingDraftStorage, selectedWorkspaceShop, workspaceActor, workspaceStorage } from '../access/workspace'
 import { canReadDemoQuote, canReadQuote, quoteShop } from './quote-access'
 import { nextDocumentReference, readWorkspaceSettings, readPersonalSettings } from '../settings/data'
@@ -65,11 +65,16 @@ export function createConfiguredQuote(payment: 'cash' | 'plan', role: 'admin'|'s
   const candidates = settings.templates.filter(t => t.active && t.publishedVersion && t.kind === 'quote' && (t.audience === 'all' || t.audience === audience) && (t.payment === 'all' || t.payment === payment))
   const template = candidates.sort((a,b) => Number(b.audience !== 'all') + Number(b.payment !== 'all') - Number(a.audience !== 'all') - Number(a.payment !== 'all'))[0]
   if (!template) throw new Error('Aucun modèle de devis publié ne correspond à ce client et à ce paiement.')
-  const base = system.basePrice - (q.accessoriesIncluded ? 0 : 50), price = paymentExample(base,settings)
+  const convertUnitPrice = (usd: number) => Math.round(usd * settings.documents.exchangeRate * 100) / 100
+  const items: QuoteLineItem[] = sizingEquipment(system).map(item => ({ ...item, unitPrice: convertUnitPrice(item.unitPrice) }))
+  const installationPrice = convertUnitPrice(200) + (q.installationIncluded ? 0 : q.installationFee) + (q.deliveryIncluded ? 0 : q.deliveryFee)
+  items.push({ kind: 'installation', name: 'Installation et mise en service', description: 'Pose et raccordement', quantity: 1, unitPrice: installationPrice })
+  if (q.accessoriesIncluded) items.push({ kind: 'cables', name: 'Câbles, connectique et supports', description: 'Accessoires de pose', quantity: 1, unitPrice: convertUnitPrice(50) })
+  const price = financePayment(items.reduce((subtotal, item) => subtotal + item.quantity * item.unitPrice, 0), q)
   const amount = payment === 'cash' ? price.total : price.totalPayable
   const money = (n: number) => new Intl.NumberFormat('fr-FR',{style:'currency',currency:settings.documents.currency}).format(n)
   const quote: QuoteDirectoryEntry = { id, date: date.toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}), validUntil: expires.toLocaleDateString('fr-FR'), expiresAt: expires.toISOString(), createdAt: now, updatedAt: now, client:sizingCustomerName(customer), phone:customer.phone || "",email:customer.email || "",address:customer.address || "",siteAddress:customer.siteAddress,city:customer.siteAddress?.city || customer.commune || "",type:audience === 'business'?'Entreprise':'Maison individuelle',salesRepresentative:readPersonalSettings(role).name,shopId,salesRepresentativeId:actor?.id,amount,payment:payment === 'cash'?'Comptant':price.duration+' mois',monthly:payment === 'cash'?'Paiement unique':money(price.monthly)+' / mois',status:'Brouillon',action:'Terminer le devis',actionCopy:'Configuration enregistrée',tone:'',system:system.system,
-    items:[...sizingEquipment(system).map(item => ({ ...item, unitPrice: item.unitPrice * settings.documents.exchangeRate })),{kind:'installation',name:'Installation et mise en service',description:'Pose et raccordement',quantity:1,unitPrice:200*settings.documents.exchangeRate+(q.installationIncluded?0:q.installationFee)+(q.deliveryIncluded?0:q.deliveryFee)},...(q.accessoriesIncluded?[{kind:'cables' as const,name:'Câbles, connectique et supports',description:'Accessoires de pose',quantity:1,unitPrice:50*settings.documents.exchangeRate}]:[])],
+    items, preliminarySizing: system.solution ? true : undefined,
     policy:{documents:structuredClone(settings.documents),quotes:structuredClone(q),organization:structuredClone(settings.organization),templateName:template.name,templateVersion:template.publishedVersion,templateFields:[...template.publishedFields],deposit:payment === 'cash'?price.total:price.deposit,monthlyAmount:payment === 'cash'?0:price.monthly,cashTotal:price.total,monthlyBudget:customer.budget?.amount || 0} }
   writeQuotes([quote,...records]); return quote
 }

@@ -1,5 +1,7 @@
 export type QuoteStatus = 'Brouillon' | 'Finalisé' | 'Partagé' | 'Accepté' | 'Refusé' | 'Expiré'
 
+export const preliminarySizingText = 'Dimensionnement estimatif. La validation du site, du matériel et du raccordement reste à faire.'
+
 export type QuoteLineItem = {
   kind: 'panels' | 'battery' | 'inverter' | 'installation' | 'cables' | 'mounting'
   name: string
@@ -31,6 +33,7 @@ export type QuoteDirectoryEntry = {
   items?: QuoteLineItem[]
   source?: 'demo'
   system?: string
+  preliminarySizing?: true
   revisions?: { at: string; items: QuoteLineItem[]; amount: number }[]
   createdAt?: string
   updatedAt?: string

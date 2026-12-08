@@ -40,8 +40,9 @@ export function AddAppliance({close,save,initial}:{close:()=>void,save:(a:Applia
   const hoursLabel = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(hours)
   const usageError = !usageDays.length ? 'Sélectionnez au moins un jour d’utilisation.' : !usage ? 'Renseignez des créneaux valides et sans chevauchement.' : ''
   const effectiveWatts=measurement==='voltage'?Math.max(0,Math.round(voltage*current)):watts;
+  const canSave = Boolean(name.trim()) && Number.isFinite(effectiveWatts) && effectiveWatts > 0 && !usageError
   const submit = () => {
-    if (!name.trim() || !usage || usageError) return
+    if (!canSave || !usage) return
     save({
       id: initial?.id || crypto.randomUUID(), name, category, watts: effectiveWatts, hours, quantity, period: usage.period,
       slots: slots.map(slot => ({ ...slot, from: normaliseClockTime(slot.from), to: normaliseClockTime(slot.to) })),
@@ -62,7 +63,25 @@ export function AddAppliance({close,save,initial}:{close:()=>void,save:(a:Applia
           </div>
         </section>
       </div></div>
-      <section className="electricalSection"><h3>Puissance de l’appareil</h3><p>Utilisez la valeur indiquée sur l’étiquette. Si vous ne l’avez pas, la valeur suggérée suffit pour commencer.</p><div className="toggle"><button type="button" onClick={()=>setMeasurement('watts')} className={measurement==='watts'?'selected':''}><I.Zap size={17}/> Puissance en Watts (W)</button><button type="button" onClick={()=>setMeasurement('voltage')} className={measurement==='voltage'?'selected':''}><I.Gauge size={17}/> Tension (V) et courant (A)</button></div>{measurement==='watts'?<><label>Puissance<div className="powerInput"><input type="number" min="1" value={watts} onChange={event=>setWatts(Math.max(1,+event.target.value))}/><span>W</span></div></label>{name&&<div className="suggestedValue">Valeur suggérée pour une {name.toLowerCase()} <I.Info size={14}/></div>}</>:<div className="voltageCurrentFields"><label>Tension<div className="powerInput"><input aria-label="Tension en volts" type="number" min="0" value={voltage} onChange={event=>setVoltage(Math.max(0,+event.target.value))}/><span>V</span></div></label><label>Courant<div className="powerInput"><input aria-label="Courant en ampères" type="number" min="0" step="0.1" value={current} onChange={event=>setCurrent(Math.max(0,+event.target.value))}/><span>A</span></div></label><div className="calculatedPower">Puissance calculée <strong>{effectiveWatts} W</strong></div></div>}</section>
+      <section className="electricalSection">
+        <h3>Puissance de l’appareil</h3>
+        <p>Utilisez la valeur indiquée sur l’étiquette. Si vous ne l’avez pas, la valeur suggérée suffit pour commencer.</p>
+        <div className="toggle">
+          <button type="button" onClick={()=>setMeasurement('watts')} className={measurement==='watts'?'selected':''}><I.Zap size={17}/> Puissance en watts (W)</button>
+          <button type="button" onClick={()=>setMeasurement('voltage')} className={measurement==='voltage'?'selected':''}><I.Gauge size={17}/> Estimation en monophasé (V × A)</button>
+        </div>
+        {measurement === 'watts' ? <>
+          <label>Puissance<div className="powerInput"><input type="number" min="1" value={watts} onChange={event=>setWatts(Math.max(1,+event.target.value))}/><span>W</span></div></label>
+          {name && <div className="suggestedValue">Valeur suggérée pour cet appareil <I.Info size={14}/></div>}
+        </> : <>
+          <div className="voltageCurrentFields">
+            <label>Tension<div className="powerInput"><input aria-label="Tension en volts" type="number" min="0" value={voltage} onChange={event=>setVoltage(Math.max(0,+event.target.value))}/><span>V</span></div></label>
+            <label>Courant<div className="powerInput"><input aria-label="Courant en ampères" type="number" min="0" step="0.1" value={current} onChange={event=>setCurrent(Math.max(0,+event.target.value))}/><span>A</span></div></label>
+            <div className="calculatedPower">Puissance apparente <strong>{effectiveWatts} VA</strong></div>
+          </div>
+          <p>Djúa utilise cette valeur comme estimation haute. Si l’étiquette indique des watts, utilisez cette valeur.</p>
+        </>}
+      </section>
       <section className="usageSection">
         <h3>Quand le client utilise-t-il cet appareil ?</h3>
         <p>Indiquez les créneaux habituels pour estimer les besoins en batterie.</p>
@@ -84,7 +103,7 @@ export function AddAppliance({close,save,initial}:{close:()=>void,save:(a:Applia
       <div className={'preview appliancePreview ' + (!name.trim() ? 'emptyPreview' : '')}>
         {name.trim() ? <ApplianceVisual name={name} variant="preview" /> : <div className="emptyPreviewSpace" />}
         <div className="previewTitle"><h2>{name.trim() || '—'}</h2><span>× {name.trim() ? quantity : 0}</span></div>
-        <p>{name.trim() ? effectiveWatts : 0} W / unité</p>
+        <p>{name.trim() ? effectiveWatts : 0} {measurement === 'voltage' ? 'VA estimés' : 'W'} / unité</p>
         <p>{name.trim() ? hoursLabel : 0} h / jour</p>
         <hr />
         <small>Consommation estimée</small>
@@ -94,7 +113,7 @@ export function AddAppliance({close,save,initial}:{close:()=>void,save:(a:Applia
       </div>
     </aside></div>
     <footer><Button secondary onClick={close}>Annuler</Button>
-      <Button disabled={!name.trim() || Boolean(usageError)} onClick={submit}>{initial ? 'Enregistrer les modifications' : 'Ajouter l’appareil'}</Button>
+      <Button disabled={!canSave} onClick={submit}>{initial ? 'Enregistrer les modifications' : 'Ajouter l’appareil'}</Button>
     </footer>
   </div></div>
 }

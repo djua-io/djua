@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, CalendarDays, CreditCard, SolarPanel } from 'luc
 import { type PaymentMode } from '../../../domain/financing'
 import { sizing, type Appliance } from '../../../domain/sizing'
 import { sizingCustomerError, type SizingCustomerContext } from '../../../domain/sizing-customer'
+import { preliminarySizingText } from '../../../domain/quotes'
 import { formatSizingSiteAddress } from '../../../domain/sizing-site-address'
 import { formatSizingNumber as number, legacyRecommendationKey, sizingEquipment, sizingRecommendationKey, sizingSolutions, solutionRequiresGrid, validSizingRecommendation, type SizingRecommendation } from '../../../domain/sizing-recommendation'
 import { sizingDraftStorage } from '../../../features/access/workspace'
@@ -49,11 +50,11 @@ export function SizingPaymentPage({role = 'sales'}: {role?:SettingsRole}) {
   }
   return <Page className="sizingPaymentPage" title="Préparer l’option de paiement" sub="Choisissez le mode de règlement à retenir pour le devis.">
     <DetailLayout sidebarLabel="Système proposé" sidebar={<DetailCard title="Système proposé" meta={<SolarPanel size={20} />}>
-      {system && canCreate ? <dl className="detailFacts sizingPaymentFacts">
+      {system && canCreate ? <><dl className="detailFacts sizingPaymentFacts">
         {system.solution && <><dt>Solution retenue</dt><dd>{sizingSolutions[system.solution].title}</dd></>}
-        {sizingEquipment(system).map(item => <div className="sizingPaymentFact" key={item.kind}><dt>{item.name}</dt><dd>{item.kind === 'panels' ? `${item.quantity} × ` : ''}{item.details}</dd></div>)}
+        {sizingEquipment(system).map(item => <div className="sizingPaymentFact" key={item.kind}><dt>{item.name}</dt><dd>{item.kind === 'panels' || item.kind === 'battery' ? `${item.quantity} × ` : ''}{item.details}</dd></div>)}
         <dt>Consommation retenue</dt><dd>{number(daily)} kWh / jour</dd>
-      </dl> : <p className="detailCardNote">Revenez à la recommandation pour choisir une solution adaptée au site.</p>}
+      </dl>{system.solution && <p className="detailCardNote">{preliminarySizingText}</p>}</> : <p className="detailCardNote">Revenez à la recommandation pour choisir une solution adaptée au site.</p>}
     </DetailCard>}>
       <DetailCard title="Comment le client souhaite-t-il payer ?" meta={<CreditCard size={20} />}>
         <ChoiceGroup label="Mode de paiement" value={payment} onChange={selectPayment} options={[...(settings.quotes.cashEnabled ? [{ value: 'cash', label: 'Paiement comptant' }] : []), ...(settings.quotes.planEnabled ? [{ value: 'plan', label: 'Paiement mensuel' }] : [])]} />

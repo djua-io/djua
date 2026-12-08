@@ -22,6 +22,7 @@ export type SizingRecommendation = {
 
 export const legacyRecommendationKey = 'djua-recommendation'
 export const sizingRecommendationKey = (id?: string, flow = 'direct') => `${legacyRecommendationKey}:${id || 'jean'}:${flow}`
+const batteryModuleKwh = 5
 
 export function recommendedSizingSolution(electricity: SizingElectricity | null, energy: { daily: number; night: number }): 'solar' | 'hybrid' {
   return electricity?.connected === 'yes' && energy.daily > 0 && energy.night === 0 ? 'solar' : 'hybrid'
@@ -34,7 +35,7 @@ export function solutionRequiresGrid(solution: SizingSolution) {
 export function sizingEquipment(system: Omit<SizingRecommendation, 'system' | 'basePrice'>): QuoteLineItem[] {
   const items: QuoteLineItem[] = []
   if (system.panelCount > 0) items.push({ kind: 'panels', name: 'Panneaux solaires', details: `${system.panelWatts} W`, description: 'Production solaire', quantity: system.panelCount, unitPrice: 320 })
-  if (system.batteryKwh > 0) items.push({ kind: 'battery', name: 'Batterie LiFePO₄', details: `${system.batteryKwh} kWh`, description: 'Stockage d’énergie', quantity: 1, unitPrice: Math.ceil(system.batteryKwh / 5) * 950 })
+  if (system.batteryKwh > 0) items.push({ kind: 'battery', name: 'Batterie LiFePO₄', details: `${batteryModuleKwh} kWh / module`, description: 'Stockage d’énergie', quantity: Math.ceil(system.batteryKwh / batteryModuleKwh), unitPrice: 950 })
   const name = system.solution === 'solar' ? 'Onduleur réseau' : system.solution === 'backup' ? 'Onduleur-chargeur' : 'Onduleur hybride'
   items.push({ kind: 'inverter', name, details: `${system.inverterKva} kVA`, description: 'Alimentation des appareils', quantity: 1, unitPrice: system.inverterKva <= 2 ? 420 : system.inverterKva <= 3 ? 600 : 780 })
   return items
@@ -63,7 +64,8 @@ export function sizeRecommendation(solution: SizingSolution, energy: { daily: nu
   const panelCount = hasPanels ? Math.max(1, Math.ceil(solarTarget / panelYield)) : 0
   const autonomyHours = solution === 'backup' ? 6 : solution === 'hybrid' ? policy.autonomyDays * 24 : 0
   const dailyLoad = Math.max(energy.daily / 1000, .8)
-  const batteryKwh = hasBattery ? roundHalf(Math.max(1, dailyLoad * (autonomyHours / 24) / (policy.batteryUsable / 100))) : 0
+  const minimumBatteryKwh = dailyLoad * (autonomyHours / 24) / (policy.batteryUsable / 100)
+  const batteryKwh = hasBattery ? Math.ceil(minimumBatteryKwh / batteryModuleKwh) * batteryModuleKwh : 0
   const inverterKva = roundHalf(Math.max(1.5, Math.max(energy.peak / 1000, .6) * (1 + policy.inverterMargin / 100) * (solution === 'hybrid' ? 1.2 : 1)))
   const system = { solution, panelCount, panelWatts: policy.panelWatts, batteryKwh, inverterKva }
   const solarKw = panelCount * policy.panelWatts / 1000
