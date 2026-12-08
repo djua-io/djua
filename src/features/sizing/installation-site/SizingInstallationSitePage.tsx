@@ -1,8 +1,10 @@
 import { useEffect, useId, useState, type ChangeEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Camera, Check, ImagePlus, MapPin, Ruler, SolarPanel, X } from 'lucide-react'
-import { Button, DetailCard, DetailLayout, Page } from '../../../shared/ui'
-import { readSizingFlow, sizingElectricityPath, sizingNeedsPath, type SizingFlow } from '../sizing-flow'
+import { ArrowLeft, ArrowRight, Camera, Check, ImagePlus, MapPin, PlugZap, Ruler, SolarPanel, X } from 'lucide-react'
+import { Button, ChoiceGroup, DetailCard, DetailLayout, Page } from '../../../shared/ui'
+import { electricityConnections, type SizingElectricity } from '../../../domain/sizing-electricity'
+import { readSizingFlow, sizingNeedsPath, sizingRecommendationPath, type SizingFlow } from '../sizing-flow'
+import { readSizingElectricity, saveSizingElectricity } from '../electricity/sizing-electricity-draft'
 import { shopCities, shopCommunes } from '../../../domain/shop-location'
 import { SizingMeasurement } from '../SizingMeasurement'
 import { panelLocations, readSizingSite, roofTypes, saveSizingSite, type SizingSiteDraft } from './sizing-site-draft'
@@ -22,6 +24,8 @@ import './sizing-installation-site.css'
 
 type SiteOption<Value extends string> = { value: Value; label: string; image: string }
 const saveErrorMessage = 'L’enregistrement du site a échoué. Retirez une photo ou libérez de l’espace dans le navigateur, puis réessayez.'
+const gridOptions = [{ value: 'yes', label: 'Oui' }, { value: 'no', label: 'Non' }]
+const connectionOptions = Object.entries(electricityConnections).map(([value, label]) => ({ value, label }))
 
 const locations = [
   { value: 'roof', label: panelLocations.roof, image: roofPanels },
@@ -74,6 +78,7 @@ export function SizingInstallationSitePage() {
 function InstallationSiteForm({ flow }: { flow: SizingFlow }) {
   const navigate = useNavigate()
   const [site, setSite] = useState(() => readSizingSite(flow))
+  const [electricity, setElectricity] = useState(() => readSizingElectricity(flow))
   const [saveError, setSaveError] = useState('')
   const [photoError, setPhotoError] = useState('')
   const [loadingPhotos, setLoadingPhotos] = useState(false)
@@ -85,11 +90,12 @@ function InstallationSiteForm({ flow }: { flow: SizingFlow }) {
   useEffect(() => {
     try {
       saveSizingSite(flow, site)
+      saveSizingElectricity(flow, electricity)
       setSaveError('')
     } catch {
       setSaveError(saveErrorMessage)
     }
-  }, [flow, site])
+  }, [flow, site, electricity])
 
   const addPhotos = async (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? [])
@@ -106,10 +112,12 @@ function InstallationSiteForm({ flow }: { flow: SizingFlow }) {
     setLoadingPhotos(false)
   }
 
-  const continueToElectricity = () => {
+  const continueToRecommendation = () => {
+    if (!electricity.connected) return
     try {
       saveSizingSite(flow, site)
-      navigate(sizingElectricityPath(flow))
+      saveSizingElectricity(flow, electricity)
+      navigate(sizingRecommendationPath(flow))
     } catch {
       setSaveError(saveErrorMessage)
     }
@@ -118,9 +126,9 @@ function InstallationSiteForm({ flow }: { flow: SizingFlow }) {
   const address = site.address
   const communes = shopCommunes(address.city)
 
-  return <Page className="sizingInstallationSitePage" title="Site d’installation" sub="Renseignez l’adresse du site, l’emplacement des panneaux et les conditions de pose.">
-    <DetailLayout sidebarLabel="Récapitulatif du site" sidebar={<SizingSiteSummary site={site} showEmpty />}>
-      <form className="sizingSiteForm" onSubmit={event => { event.preventDefault(); continueToElectricity() }}>
+  return <Page className="sizingInstallationSitePage" title="Site d’installation" sub="Renseignez l’adresse, le raccordement électrique et les conditions de pose.">
+    <DetailLayout sidebarLabel="Récapitulatif du site" sidebar={<SizingSiteSummary site={site} electricity={electricity} showEmpty />}>
+      <form className="sizingSiteForm" onSubmit={event => { event.preventDefault(); continueToRecommendation() }}>
         <DetailCard title="Adresse du site" meta={<MapPin size={20} />}>
           <div className="sizingSiteAddressGrid">
             <label>Ville <span aria-hidden="true">*</span><select required value={address.city} onChange={event => setField('address', { ...address, city: event.target.value, commune: '' })}>
@@ -133,6 +141,14 @@ function InstallationSiteForm({ flow }: { flow: SizingFlow }) {
             <label>Quartier <span aria-hidden="true">*</span><input required pattern=".*\S.*" value={address.neighborhood} onChange={event => setField('address', { ...address, neighborhood: event.target.value })} placeholder="Nom du quartier" /></label>
             <label>Avenue ou rue<input value={address.street} onChange={event => setField('address', { ...address, street: event.target.value })} placeholder="Nom de l’avenue ou de la rue" /></label>
             <label>Numéro<input value={address.number} onChange={event => setField('address', { ...address, number: event.target.value })} placeholder="Ex. 12B" /></label>
+          </div>
+        </DetailCard>
+        <DetailCard title="Raccordement électrique" meta={<PlugZap size={20} />}>
+          <div className="sizingSiteGridConnection">
+            <ChoiceGroup label="Le site est-il raccordé au réseau électrique ?" value={electricity.connected} options={gridOptions} onChange={value => {
+              setElectricity(current => value === 'yes' ? { ...current, connected: 'yes' } : { connected: 'no', connection: '' })
+            }} />
+            {electricity.connected === 'yes' && <ChoiceGroup label="Type de raccordement" value={electricity.connection} options={connectionOptions} onChange={value => setElectricity({ connected: 'yes', connection: value as SizingElectricity['connection'] })} />}
           </div>
         </DetailCard>
         <DetailCard title="Emplacement des panneaux" meta={<SolarPanel size={20} />}>
@@ -176,7 +192,7 @@ function InstallationSiteForm({ flow }: { flow: SizingFlow }) {
         {saveError && <p className="sizingSiteError" role="alert">{saveError}</p>}
         <footer className="sizingSiteActions">
           <Button type="button" secondary onClick={() => navigate(sizingNeedsPath(flow))}><ArrowLeft size={17} />{backLabel}</Button>
-          <Button type="submit" disabled={loadingPhotos}>Continuer vers l’électricité <ArrowRight size={18} /></Button>
+          <Button type="submit" disabled={loadingPhotos || !electricity.connected}>Voir les solutions <ArrowRight size={18} /></Button>
         </footer>
       </form>
     </DetailLayout>

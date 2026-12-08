@@ -23,9 +23,8 @@ export type SizingRecommendation = {
 export const legacyRecommendationKey = 'djua-recommendation'
 export const sizingRecommendationKey = (id?: string, flow = 'direct') => `${legacyRecommendationKey}:${id || 'jean'}:${flow}`
 
-export function recommendedSizingSolution(electricity: SizingElectricity | null, dayWh: number): SizingSolution {
-  const reliableGrid = electricity?.connected === 'yes' && electricity.outages === 'rare' && Number(electricity.dailyHours) >= 20
-  return reliableGrid && dayWh > 0 ? 'solar' : 'hybrid'
+export function recommendedSizingSolution(electricity: SizingElectricity | null, energy: { daily: number; night: number }): 'solar' | 'hybrid' {
+  return electricity?.connected === 'yes' && energy.daily > 0 && energy.night === 0 ? 'solar' : 'hybrid'
 }
 
 export function solutionRequiresGrid(solution: SizingSolution) {

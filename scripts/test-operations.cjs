@@ -523,13 +523,13 @@ test('Settings persist policies, isolate role preferences and refuse shop-level 
     assert.equal(configuration.defaultWorkspaceSettings.commissioning.defaultHasBox, true)
   } finally { global.localStorage = original }
 })
-test('Sizing back links keep the site, electricity and contact steps in order for both flows', () => {
+test('Sizing back links keep the site, solution, contact and payment steps in order for both flows', () => {
   const links = loadTypescript('src/app/route-navigation.ts')
   assert.equal(links.sizingBackNavigation('/dimensionnements/nouveau/appareils', '?scope=common').to, '/dimensionnements/nouveau/immeuble')
   for (const flow of ['building', 'direct']) {
-    assert.equal(links.sizingBackNavigation('/dimensionnements/nouveau/recommandation', `?flow=${flow}`).to, `/dimensionnements/nouveau/coordonnees?flow=${flow}`)
-    assert.equal(links.sizingBackNavigation('/dimensionnements/nouveau/coordonnees', `?flow=${flow}`).to, `/dimensionnements/nouveau/electricite?flow=${flow}`)
-    assert.equal(links.sizingBackNavigation('/dimensionnements/nouveau/electricite', `?flow=${flow}`).to, `/dimensionnements/nouveau/site?flow=${flow}`)
+    assert.equal(links.sizingBackNavigation('/dimensionnements/nouveau/paiement', `?flow=${flow}`).to, `/dimensionnements/nouveau/coordonnees?flow=${flow}`)
+    assert.equal(links.sizingBackNavigation('/dimensionnements/nouveau/coordonnees', `?flow=${flow}`).to, `/dimensionnements/nouveau/recommandation${flow === 'building' ? '?flow=building' : ''}`)
+    assert.equal(links.sizingBackNavigation('/dimensionnements/nouveau/recommandation', `?flow=${flow}`).to, `/dimensionnements/nouveau/site?flow=${flow}`)
   }
   assert.equal(links.sizingBackNavigation('/dimensionnements/nouveau/site', '?flow=building').to, '/dimensionnements/nouveau/immeuble')
   assert.equal(links.sizingBackNavigation('/dimensionnements/nouveau/site', '?flow=direct').to, '/dimensionnements/nouveau/appareils')
@@ -551,11 +551,12 @@ test('Sizing solutions keep equipment, grid requirements, and advice consistent'
     assert.equal(sized.basePrice, items.reduce((price, item) => price + item.quantity * item.unitPrice, 250))
     assert.equal(recommendations.solutionRequiresGrid(solution), solution !== 'hybrid')
   }
-  const stableGrid = { connected: 'yes', outages: 'rare', dailyHours: '22' }
-  assert.equal(recommendations.recommendedSizingSolution(stableGrid, 2500), 'solar')
-  assert.equal(recommendations.recommendedSizingSolution(stableGrid, 0), 'hybrid')
-  assert.equal(recommendations.recommendedSizingSolution({ ...stableGrid, outages: 'daily' }, 2500), 'hybrid')
-  assert.equal(recommendations.recommendedSizingSolution({ ...stableGrid, connected: 'no' }, 2500), 'hybrid')
+  const connected = { connected: 'yes', connection: 'single' }
+  const daytime = { daily: 2500, night: 0 }
+  assert.equal(recommendations.recommendedSizingSolution(connected, daytime), 'solar')
+  assert.equal(recommendations.recommendedSizingSolution(connected, { daily: 0, night: 0 }), 'hybrid')
+  assert.equal(recommendations.recommendedSizingSolution(connected, energy), 'hybrid')
+  assert.equal(recommendations.recommendedSizingSolution({ connected: 'no', connection: '' }, daytime), 'hybrid')
 })
 test('Structured sizing addresses retain the street and number when passed to commissioning', () => {
   const addresses = loadTypescript('src/domain/sizing-site-address.ts')

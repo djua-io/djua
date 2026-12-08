@@ -5,7 +5,7 @@ export function readSizingFlow(search: string): SizingFlow {
 }
 
 export const sizingSiteRoute = '/dimensionnements/nouveau/site'
-export const sizingElectricityRoute = '/dimensionnements/nouveau/electricite'
+export const legacySizingElectricityRoute = '/dimensionnements/nouveau/electricite'
 export const sizingCustomerRoute = '/dimensionnements/nouveau/coordonnees'
 
 export function sizingSitePath(flow: SizingFlow) {
@@ -16,8 +16,12 @@ export function sizingCustomerPath(flow: SizingFlow) {
   return `${sizingCustomerRoute}?flow=${flow}`
 }
 
-export function sizingElectricityPath(flow: SizingFlow) {
-  return `${sizingElectricityRoute}?flow=${flow}`
+export function sizingRecommendationPath(flow: SizingFlow, id = 'nouveau') {
+  return `/dimensionnements/${id}/recommandation${flow === 'building' ? '?flow=building' : ''}`
+}
+
+export function sizingPaymentPath(flow: SizingFlow, id = 'nouveau') {
+  return `/dimensionnements/${id}/paiement${flow === 'building' ? '?flow=building' : ''}`
 }
 
 export function sizingNeedsPath(flow: SizingFlow) {

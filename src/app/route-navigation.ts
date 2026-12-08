@@ -1,4 +1,4 @@
-import { readSizingFlow, sizingCustomerPath, sizingCustomerRoute, sizingElectricityPath, sizingElectricityRoute, sizingNeedsPath, sizingSitePath, sizingSiteRoute } from '../features/sizing/sizing-flow'
+import { readSizingFlow, sizingCustomerPath, sizingCustomerRoute, sizingNeedsPath, sizingRecommendationPath, sizingSitePath, sizingSiteRoute } from '../features/sizing/sizing-flow'
 
 type BackNavigation={to:string;label:string}
 export function sizingBackNavigation(pathname:string,search:string):BackNavigation{
@@ -10,11 +10,10 @@ export function sizingBackNavigation(pathname:string,search:string):BackNavigati
   if(pathname==='/dimensionnements/nouveau/appareils'&&new URLSearchParams(search).get('scope')==='common')return {to:'/dimensionnements/nouveau/immeuble',label:'Retour à l’immeuble'}
   if(pathname==='/dimensionnements/nouveau/appareils')return {to:'/dimensionnements/nouveau',label:'Retour au choix du projet'}
   if(pathname===sizingSiteRoute)return {to:sizingNeedsPath(flow),label:flow==='building'?'Retour à l’immeuble':'Retour aux besoins'}
-  if(pathname===sizingElectricityRoute)return {to:sizingSitePath(flow),label:'Retour au site d’installation'}
-  if(pathname===sizingCustomerRoute)return {to:sizingElectricityPath(flow),label:'Retour au réseau électrique'}
-  if(pathname==='/dimensionnements/nouveau/recommandation')return {to:sizingCustomerPath(flow),label:'Retour aux coordonnées'}
+  if(pathname===sizingCustomerRoute)return {to:sizingRecommendationPath(flow),label:'Retour à la solution'}
+  if(pathname==='/dimensionnements/nouveau/recommandation')return {to:sizingSitePath(flow),label:'Retour au site d’installation'}
   if(pathname.endsWith('/recommandation'))return flow==='building'?{to:'/dimensionnements/nouveau/immeuble',label:'Retour à l’immeuble'}:{to:`/dimensionnements/${sizingId}/appareils`,label:'Retour aux besoins'}
-  if(pathname.endsWith('/paiement'))return {to:`/dimensionnements/${sizingId}/recommandation${flow==='building'?'?flow=building':''}`,label:'Retour à la recommandation'}
+  if(pathname.endsWith('/paiement'))return sizingId==='nouveau'?{to:sizingCustomerPath(flow),label:'Retour aux coordonnées'}:{to:sizingRecommendationPath(flow,sizingId),label:'Retour à la recommandation'}
   if(pathname.endsWith('/appareils'))return {to:`/dimensionnements/${sizingId}/${sizingId==='kivu'?'site':'logement'}`,label:'Retour au lieu du projet'}
   if(pathname.endsWith('/site')||pathname.endsWith('/logement'))return {to:'/dimensionnements/nouveau/client',label:'Retour aux informations client'}
   return {to:'/devis',label:'Retour aux devis'}

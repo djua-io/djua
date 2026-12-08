@@ -5,20 +5,24 @@ import { Button, DetailLayout, Page } from '../../../shared/ui'
 import { sizingDraftStorage } from '../../../features/access/workspace'
 import { sizingCustomerError, type SizingCustomerContext } from '../../../domain/sizing-customer'
 import { formatSizingSiteAddress, hasSizingSiteAddress, type SizingSiteAddress } from '../../../domain/sizing-site-address'
+import { sizingRecommendationKey, solutionRequiresGrid, validSizingRecommendation, type SizingRecommendation } from '../../../domain/sizing-recommendation'
 import { SizingCustomerRecap } from './SizingCustomerRecap'
-import { readSizingFlow, sizingElectricityPath, sizingNeedsPath, sizingSitePath, type SizingFlow } from '../sizing-flow'
+import { readSizingFlow, sizingNeedsPath, sizingPaymentPath, sizingRecommendationPath, sizingSitePath, type SizingFlow } from '../sizing-flow'
 import { readSizingSite } from '../installation-site/sizing-site-draft'
 import { readSizingElectricity } from '../electricity/sizing-electricity-draft'
 import './customer-details.css'
 
 export const SIZING_CUSTOMER_CONTEXT_KEY = 'djua-sizing-customer-context-v1'
 
-/** Minimal customer information collected before preparing a recommendation. */
+/** Collect client details after the solution has been selected. */
 export function SizingCustomerDetailsPage() {
   const flow = readSizingFlow(useLocation().search)
   const { address } = readSizingSite(flow)
-  if (!hasSizingSiteAddress(address)) return <Navigate replace to={sizingSitePath(flow)} />
-  if (!readSizingElectricity(flow).connected) return <Navigate replace to={sizingElectricityPath(flow)} />
+  const electricity = readSizingElectricity(flow)
+  if (!hasSizingSiteAddress(address) || !electricity.connected) return <Navigate replace to={sizingSitePath(flow)} />
+  const system = sizingDraftStorage.get<SizingRecommendation | null>(sizingRecommendationKey('nouveau', flow), null)
+  const unavailable = electricity.connected === 'no' && system?.solution && solutionRequiresGrid(system.solution)
+  if (!system || !validSizingRecommendation(system) || unavailable) return <Navigate replace to={sizingRecommendationPath(flow)} />
   return <CustomerDetailsForm key={flow} flow={flow} siteAddress={address} />
 }
 
@@ -36,7 +40,7 @@ function CustomerDetailsForm({ flow, siteAddress }: { flow: SizingFlow; siteAddr
   const [email, setEmail] = useState(saved?.email ?? '')
   const [budget, setBudget] = useState(saved?.budget?.frequency === 'monthly' ? String(saved.budget.amount) : '')
   const [error, setError] = useState('')
-  const continueToRecommendation = () => {
+  const continueToPayment = () => {
     const customer: SizingCustomerContext = {
       firstName: firstName.trim(), lastName: lastName.trim(), postName: postName.trim(),
       phone: phone.trim(), email: email.trim(), commune: siteAddress.commune, neighborhood: siteAddress.neighborhood.trim(),
@@ -45,13 +49,17 @@ function CustomerDetailsForm({ flow, siteAddress }: { flow: SizingFlow; siteAddr
     }
     const issue = sizingCustomerError(customer)
     if (issue) { setError(issue); return }
-    sizingDraftStorage.set(SIZING_CUSTOMER_CONTEXT_KEY, customer)
-    navigate('/dimensionnements/nouveau/recommandation' + (buildingFlow ? '?flow=building' : ''))
+    try {
+      sizingDraftStorage.set(SIZING_CUSTOMER_CONTEXT_KEY, customer)
+      navigate(sizingPaymentPath(flow))
+    } catch {
+      setError('Impossible d’enregistrer les coordonnées dans ce navigateur.')
+    }
   }
 
-  return <Page className="sizingCustomerDetailsPage" title="Coordonnées du client" sub="Renseignez l’identité, le contact et le budget mensuel du client pour préparer sa recommandation.">
+  return <Page className="sizingCustomerDetailsPage" title="Coordonnées du client" sub="Renseignez l’identité, le contact et le budget mensuel du client pour préparer le devis.">
     <DetailLayout sidebarLabel="Récapitulatif des besoins et météo" sidebar={<SizingCustomerRecap commune={siteAddress.commune} neighborhood={siteAddress.neighborhood} city={siteAddress.city} backRoute={sizingNeedsPath(flow)} buildingFlow={buildingFlow} />}>
-      <form className="sizingCustomerDetailsCard" onSubmit={event => { event.preventDefault(); continueToRecommendation() }}>
+      <form className="sizingCustomerDetailsCard" onSubmit={event => { event.preventDefault(); continueToPayment() }}>
         <header><h2>Informations du client</h2><p>Ces informations accompagneront le devis et la préparation de l’installation.</p></header>
         <section className="sizingCustomerContactSection" aria-labelledby="customer-contact-title">
           <h3 id="customer-contact-title"><UserRound size={19} />Contact du client</h3>
@@ -69,7 +77,7 @@ function CustomerDetailsForm({ flow, siteAddress }: { flow: SizingFlow; siteAddr
           {error && <p role="alert" className="sizingCustomerError">{error}</p>}
         </section>
         <div className="sizingCustomerSiteAddress"><span><b>Adresse d’installation</b>{address}</span><Link to={sizingSitePath(flow)}>Modifier l’adresse</Link></div>
-        <footer><Button secondary type="button" onClick={() => navigate(sizingElectricityPath(flow))}><ArrowLeft size={17} />Retour au réseau électrique</Button><Button type="submit">Voir la recommandation <ArrowRight size={18} /></Button></footer>
+        <footer><Button secondary type="button" onClick={() => navigate(sizingRecommendationPath(flow))}><ArrowLeft size={17} />Retour à la solution</Button><Button type="submit">Passer aux options de paiement <ArrowRight size={18} /></Button></footer>
       </form>
     </DetailLayout>
   </Page>

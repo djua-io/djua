@@ -1,6 +1,6 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
-import { BuildingSizingPage, SizingCustomerDetailsPage, SizingElectricityPage, SizingInstallationSitePage, SizingProjectTypePage } from '../features/sizing'
-import { sizingElectricityRoute, sizingSiteRoute } from '../features/sizing/sizing-flow'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { BuildingSizingPage, SizingCustomerDetailsPage, SizingInstallationSitePage, SizingProjectTypePage } from '../features/sizing'
+import { legacySizingElectricityRoute, readSizingFlow, sizingSitePath, sizingSiteRoute } from '../features/sizing/sizing-flow'
 import { CommissioningPage, formatOperationDate, InterventionsPage, readTickets, technicianName } from '../features/operations'
 import { InstallationInterventionsPage } from '../features/installations'
 import { assignWorkspaceWork, readWorkspaceWork } from '../features/operations/data'
@@ -20,6 +20,10 @@ function CommissioningRoute() {
 }
 
 function SettingsRoute() { return <SettingsPage role={useWorkspaceProfile()} /> }
+
+function LegacySizingElectricityRedirect() {
+  return <Navigate replace to={sizingSitePath(readSizingFlow(useLocation().search))} />
+}
 
 function InstallationInterventionsRoute() {
   return <WorkspaceShell><InstallationInterventionsPage tickets={readTickets()} technicianName={technicianName} formatDate={formatOperationDate} /></WorkspaceShell>
@@ -43,7 +47,7 @@ export function App() {
         <Route path="/kits/:kitId?" element={<WorkspaceShell><KitsPage /></WorkspaceShell>} />
         <Route path="/installations/:id/interventions/:ticketId?" element={<InstallationInterventionsRoute />} />
         <Route path={sizingSiteRoute} element={<WorkspaceShell><SizingInstallationSitePage /></WorkspaceShell>} />
-        <Route path={sizingElectricityRoute} element={<WorkspaceShell><SizingElectricityPage /></WorkspaceShell>} />
+        <Route path={legacySizingElectricityRoute} element={<LegacySizingElectricityRedirect />} />
         <Route path="*" element={<DjuaApp newSizingEntry={<SizingProjectTypePage />} buildingSizingEntry={<BuildingSizingPage />} customerDetailsEntry={<SizingCustomerDetailsPage />} commissioningEntry={<CommissioningRoute />} interventionsEntry={<InterventionsPage />} settingsEntry={<SettingsRoute />} />} />
       </Routes></WorkspaceRoutes></AccessRoutes>
     </BrowserRouter>

@@ -2,16 +2,20 @@ import type { SettingsRole } from '../../../domain/settings'
 import { useWorkspaceSettings } from '../../settings/preferences'
 import { createConfiguredQuote } from '../../quotes'
 import { useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, CalendarDays, CreditCard, SolarPanel } from 'lucide-react'
 import { type PaymentMode } from '../../../domain/financing'
 import { sizing, type Appliance } from '../../../domain/sizing'
+import { sizingCustomerError, type SizingCustomerContext } from '../../../domain/sizing-customer'
+import { formatSizingSiteAddress } from '../../../domain/sizing-site-address'
 import { formatSizingNumber as number, legacyRecommendationKey, sizingEquipment, sizingRecommendationKey, sizingSolutions, solutionRequiresGrid, validSizingRecommendation, type SizingRecommendation } from '../../../domain/sizing-recommendation'
 import { sizingDraftStorage } from '../../../features/access/workspace'
 import { Button, ChoiceGroup, DetailCard, DetailLayout, Page } from '../../../shared/ui'
 import { readSizingPaymentMode, saveSizingPaymentMode } from './payment-repository'
 import { readSizingElectricity } from '../electricity/sizing-electricity-draft'
-import { readSizingFlow } from '../sizing-flow'
+import { SIZING_CUSTOMER_CONTEXT_KEY } from '../customer-details/SizingCustomerDetailsPage'
+import { readSizingSite } from '../installation-site/sizing-site-draft'
+import { readSizingFlow, sizingCustomerPath, sizingRecommendationPath } from '../sizing-flow'
 import './sizing-payment.css'
 
 /** Select a payment mode; the monthly duration belongs to the system, not this form. */
@@ -20,7 +24,7 @@ export function SizingPaymentPage({role = 'sales'}: {role?:SettingsRole}) {
   const { id } = useParams()
   const { search } = useLocation()
   const flow = readSizingFlow(search)
-  const flowQuery = flow === 'building' ? '?flow=building' : ''
+  const isNewSizing = id === 'nouveau'
   const settings = useWorkspaceSettings()
   const [error, setError] = useState('')
   const [payment, setPayment] = useState<PaymentMode>(() => { const mode=readSizingPaymentMode(); return mode==='cash' && settings.quotes.cashEnabled || mode==='plan' && settings.quotes.planEnabled ? mode : settings.quotes.cashEnabled ? 'cash' : 'plan' })
@@ -29,7 +33,11 @@ export function SizingPaymentPage({role = 'sales'}: {role?:SettingsRole}) {
   const system = sizingDraftStorage.get<SizingRecommendation | null>(sizingRecommendationKey(id, flow), null)
     ?? sizingDraftStorage.get<SizingRecommendation | null>(legacyRecommendationKey, null)
   const gridRequired = system?.solution && solutionRequiresGrid(system.solution)
-  const canCreate = Boolean(system && validSizingRecommendation(system) && !(id === 'nouveau' && gridRequired && readSizingElectricity(flow).connected === 'no'))
+  const canCreate = Boolean(system && validSizingRecommendation(system) && !(isNewSizing && gridRequired && readSizingElectricity(flow).connected === 'no'))
+  if (isNewSizing) {
+    const customer = sizingDraftStorage.get<SizingCustomerContext | null>(SIZING_CUSTOMER_CONTEXT_KEY, null)
+    if (!customer || sizingCustomerError(customer) || customer.address !== formatSizingSiteAddress(readSizingSite(flow).address)) return <Navigate replace to={sizingCustomerPath(flow)} />
+  }
   const selectPayment = (value: string) => {
     const mode: PaymentMode = value === 'cash' ? 'cash' : 'plan'
     saveSizingPaymentMode(mode)
@@ -54,7 +62,7 @@ export function SizingPaymentPage({role = 'sales'}: {role?:SettingsRole}) {
           <div><b>{payment === 'cash' ? 'Un règlement unique' : 'Paiement chaque mois'}</b><p>{payment === 'cash' ? 'Le client règle le devis en une seule fois, sans mensualités.' : 'Durée définie automatiquement par le système : ' + settings.quotes.defaultDuration + ' mois.'}</p></div>
         </div>
       </DetailCard>
-      {error && <p role="alert">{error}</p>}<div className="sizingPaymentActions"><Button secondary type="button" onClick={() => navigate('/dimensionnements/' + (id || 'jean') + '/recommandation' + flowQuery)}><ArrowLeft size={16} />Retour à la recommandation</Button><Button type="button" disabled={!canCreate} onClick={createQuote}>Créer le devis<ArrowRight size={18} /></Button></div>
+      {error && <p role="alert">{error}</p>}<div className="sizingPaymentActions"><Button secondary type="button" onClick={() => navigate(isNewSizing ? sizingCustomerPath(flow) : sizingRecommendationPath(flow, id || 'jean'))}><ArrowLeft size={16} />{isNewSizing ? 'Retour aux coordonnées' : 'Retour à la recommandation'}</Button><Button type="button" disabled={!canCreate} onClick={createQuote}>Créer le devis<ArrowRight size={18} /></Button></div>
     </DetailLayout>
   </Page>
 }
