@@ -523,10 +523,13 @@ test('Settings persist policies, isolate role preferences and refuse shop-level 
     assert.equal(configuration.defaultWorkspaceSettings.commissioning.defaultHasBox, true)
   } finally { global.localStorage = original }
 })
-test('The extracted workspace keeps sizing and quote back links in their existing flows', () => {
+test('Sizing back links go through the installation site for both project flows', () => {
   const links = loadTypescript('src/app/route-navigation.ts')
   assert.equal(links.sizingBackNavigation('/dimensionnements/nouveau/appareils', '?scope=common').to, '/dimensionnements/nouveau/immeuble')
-  assert.equal(links.sizingBackNavigation('/dimensionnements/nouveau/coordonnees', '?flow=building').to, '/dimensionnements/nouveau/immeuble')
+  assert.equal(links.sizingBackNavigation('/dimensionnements/nouveau/coordonnees', '?flow=building').to, '/dimensionnements/nouveau/site?flow=building')
+  assert.equal(links.sizingBackNavigation('/dimensionnements/nouveau/coordonnees', '?flow=direct').to, '/dimensionnements/nouveau/site?flow=direct')
+  assert.equal(links.sizingBackNavigation('/dimensionnements/nouveau/site', '?flow=building').to, '/dimensionnements/nouveau/immeuble')
+  assert.equal(links.sizingBackNavigation('/dimensionnements/nouveau/site', '?flow=direct').to, '/dimensionnements/nouveau/appareils')
   assert.equal(links.sizingBackNavigation('/dimensionnements/jean/paiement', '?flow=building').to, '/dimensionnements/jean/recommandation?flow=building')
   assert.equal(links.quoteBackNavigation('/devis/OE-1/share').to, '/devis/OE-1/edit')
   assert.equal(links.quoteBackNavigation('/devis/OE-1/preview').to, '/devis/OE-1/edit')

@@ -6,6 +6,7 @@ import { sizingDraftStorage } from '../../../features/access/workspace'
 import { kinshasaCommunes } from '../../../domain/commissioning-address'
 import { sizingCustomerError, type SizingCustomerContext } from '../../../domain/sizing-customer'
 import { SizingCustomerRecap } from './SizingCustomerRecap'
+import { readSizingFlow, sizingNeedsPath, sizingSitePath } from '../sizing-flow'
 import './customer-details.css'
 
 export const SIZING_CUSTOMER_CONTEXT_KEY = 'djua-sizing-customer-context-v1'
@@ -14,7 +15,8 @@ export const SIZING_CUSTOMER_CONTEXT_KEY = 'djua-sizing-customer-context-v1'
 export function SizingCustomerDetailsPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const buildingFlow = new URLSearchParams(location.search).get('flow') === 'building'
+  const flow = readSizingFlow(location.search)
+  const buildingFlow = flow === 'building'
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [postName, setPostName] = useState('')
@@ -24,7 +26,6 @@ export function SizingCustomerDetailsPage() {
   const [neighborhood, setNeighborhood] = useState('')
   const [budget, setBudget] = useState('')
   const [error, setError] = useState('')
-  const backRoute = buildingFlow ? '/dimensionnements/nouveau/immeuble' : '/dimensionnements/nouveau/appareils'
   const continueToRecommendation = () => {
     const customer: SizingCustomerContext = {
       firstName: firstName.trim(), lastName: lastName.trim(), postName: postName.trim(),
@@ -40,7 +41,7 @@ export function SizingCustomerDetailsPage() {
   }
 
   return <Page className="sizingCustomerDetailsPage" title="Coordonnées du client" sub="Renseignez l’identité, le contact et le budget mensuel du client pour préparer sa recommandation.">
-    <DetailLayout sidebarLabel="Récapitulatif des besoins et météo" sidebar={<SizingCustomerRecap commune={commune} neighborhood={neighborhood} backRoute={backRoute} buildingFlow={buildingFlow} />}>
+    <DetailLayout sidebarLabel="Récapitulatif des besoins et météo" sidebar={<SizingCustomerRecap commune={commune} neighborhood={neighborhood} backRoute={sizingNeedsPath(flow)} buildingFlow={buildingFlow} />}>
       <form className="sizingCustomerDetailsCard" onSubmit={event => { event.preventDefault(); continueToRecommendation() }}>
         <header><h2>Informations du client</h2><p>Ces informations accompagneront le devis et la préparation de l’installation.</p></header>
         <section className="sizingCustomerContactSection" aria-labelledby="customer-contact-title">
@@ -60,7 +61,7 @@ export function SizingCustomerDetailsPage() {
           </div>
           {error && <p role="alert" className="sizingCustomerError">{error}</p>}
         </section>
-        <footer><Button secondary type="button" onClick={() => navigate(backRoute)}><ArrowLeft size={17} />Retour aux besoins</Button><Button type="submit">Voir la recommandation <ArrowRight size={18} /></Button></footer>
+        <footer><Button secondary type="button" onClick={() => navigate(sizingSitePath(flow))}><ArrowLeft size={17} />Retour au site d’installation</Button><Button type="submit">Voir la recommandation <ArrowRight size={18} /></Button></footer>
       </form>
     </DetailLayout>
   </Page>

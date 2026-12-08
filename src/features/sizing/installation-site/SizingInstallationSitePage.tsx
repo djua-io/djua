@@ -1,0 +1,179 @@
+import { useEffect, useId, useState, type ChangeEvent } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { ArrowLeft, ArrowRight, Camera, Check, ImagePlus, MapPin, Ruler, SolarPanel, X } from 'lucide-react'
+import { Button, DetailCard, DetailLayout, Page } from '../../../shared/ui'
+import { readSizingFlow, sizingCustomerPath, sizingNeedsPath, type SizingFlow } from '../sizing-flow'
+import { panelLocations, readSizingSite, roofTypes, saveSizingSite, type SizingSiteDraft } from './sizing-site-draft'
+import { SizingSiteSummary } from './SizingSiteSummary'
+import { prepareSitePhoto, sitePhotoLimit, sitePhotoTypes } from './site-photos'
+import roofPanels from './illustrations/roof-panels.png'
+import groundPanels from './illustrations/ground-panels.png'
+import metalRoof from './illustrations/metal-roof.png'
+import concreteRoof from './illustrations/concrete-roof.png'
+import tilesRoof from './illustrations/tiles-roof.png'
+import otherRoof from './illustrations/other-roof.png'
+import shadedPanels from './illustrations/shaded-panels.png'
+import clearPanels from './illustrations/clear-panels.png'
+import existingEquipment from './illustrations/existing-equipment.png'
+import emptySite from './illustrations/empty-site.png'
+import './sizing-installation-site.css'
+
+type SiteOption<Value extends string> = { value: Value; label: string; image: string }
+const saveErrorMessage = 'L’enregistrement du site a échoué. Retirez une photo ou libérez de l’espace dans le navigateur, puis réessayez.'
+
+const locations = [
+  { value: 'roof', label: panelLocations.roof, image: roofPanels },
+  { value: 'ground', label: panelLocations.ground, image: groundPanels },
+] satisfies SiteOption<SizingSiteDraft['panelLocation']>[]
+
+const roofs = [
+  { value: 'metal', label: roofTypes.metal, image: metalRoof },
+  { value: 'concrete', label: roofTypes.concrete, image: concreteRoof },
+  { value: 'tiles', label: roofTypes.tiles, image: tilesRoof },
+  { value: 'other', label: roofTypes.other, image: otherRoof },
+] satisfies SiteOption<SizingSiteDraft['roofType']>[]
+
+const shadingOptions = [
+  { value: 'yes', label: 'Oui', image: shadedPanels },
+  { value: 'no', label: 'Non', image: clearPanels },
+] satisfies SiteOption<SizingSiteDraft['shading']>[]
+
+const equipmentOptions = [
+  { value: 'yes', label: 'Oui', image: existingEquipment },
+  { value: 'no', label: 'Non', image: emptySite },
+] satisfies SiteOption<SizingSiteDraft['existingEquipment']>[]
+
+function IllustratedChoices<Value extends string>({ label, value, options, onChange, compact = false }: {
+  label: string
+  value: Value | ''
+  options: SiteOption<Value>[]
+  onChange: (value: Value) => void
+  compact?: boolean
+}) {
+  const name = useId()
+  return <fieldset className={`sizingSiteChoices${compact ? ' sizingSiteChoices--compact' : ''}`}>
+    <legend>{label}</legend>
+    <div className={`sizingSiteOptions${options.length === 4 ? ' sizingSiteOptions--four' : ''}`}>
+      {options.map(option => <label className="sizingSiteOption" key={option.value}>
+        <input type="radio" name={name} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)} />
+        <span className="sizingSiteOptionCheck" aria-hidden="true"><Check size={13} /></span>
+        <img src={option.image} alt="" />
+        <span>{option.label}</span>
+      </label>)}
+    </div>
+  </fieldset>
+}
+
+function Measurement({ label, unit, value, hint, onChange }: {
+  label: string; unit: string; value: string; hint?: string; onChange: (value: string) => void
+}) {
+  const id = useId()
+  return <div className="sizingSiteField">
+    <label htmlFor={id}>{label}</label>
+    <div className="sizingSiteMeasure">
+      <input id={id} type="number" min="0" step="any" inputMode="decimal" value={value} aria-describedby={`${id}-unit${hint ? ` ${id}-hint` : ''}`} onChange={event => onChange(event.target.value)} />
+      <span id={`${id}-unit`}>{unit}</span>
+    </div>
+    {hint && <small id={`${id}-hint`}>{hint}</small>}
+  </div>
+}
+
+export function SizingInstallationSitePage() {
+  const flow = readSizingFlow(useLocation().search)
+  return <InstallationSiteForm key={flow} flow={flow} />
+}
+
+function InstallationSiteForm({ flow }: { flow: SizingFlow }) {
+  const navigate = useNavigate()
+  const [site, setSite] = useState(() => readSizingSite(flow))
+  const [saveError, setSaveError] = useState('')
+  const [photoError, setPhotoError] = useState('')
+  const [loadingPhotos, setLoadingPhotos] = useState(false)
+  const backLabel = flow === 'building' ? 'Retour à l’immeuble' : 'Retour aux besoins'
+  const setField = <Key extends keyof SizingSiteDraft>(field: Key, value: SizingSiteDraft[Key]) => {
+    setSite(current => ({ ...current, [field]: value }))
+  }
+
+  useEffect(() => {
+    try {
+      saveSizingSite(flow, site)
+      setSaveError('')
+    } catch {
+      setSaveError(saveErrorMessage)
+    }
+  }, [flow, site])
+
+  const addPhotos = async (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? [])
+    event.target.value = ''
+    if (!files.length) return
+    const remaining = sitePhotoLimit - site.photos.length
+    setLoadingPhotos(true)
+    const results = await Promise.allSettled(files.slice(0, remaining).map(prepareSitePhoto))
+    const photos = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : [])
+    const invalid = results.find(result => result.status === 'rejected')
+    setSite(current => ({ ...current, photos: [...current.photos, ...photos] }))
+    const validationMessage = files.length > remaining ? `Vous pouvez ajouter jusqu’à ${sitePhotoLimit} photos.` : ''
+    setPhotoError(invalid?.reason instanceof Error ? invalid.reason.message : validationMessage)
+    setLoadingPhotos(false)
+  }
+
+  const continueToCustomer = () => {
+    try {
+      saveSizingSite(flow, site)
+      navigate(sizingCustomerPath(flow))
+    } catch {
+      setSaveError(saveErrorMessage)
+    }
+  }
+
+  return <Page className="sizingInstallationSitePage" title="Site d’installation" sub="Renseignez les informations disponibles sur l’emplacement des panneaux et les conditions de pose.">
+    <DetailLayout sidebarLabel="Récapitulatif du site" sidebar={<SizingSiteSummary site={site} showEmpty />}>
+      <form className="sizingSiteForm" onSubmit={event => { event.preventDefault(); continueToCustomer() }}>
+        <DetailCard title="Emplacement des panneaux" meta={<SolarPanel size={20} />}>
+          <IllustratedChoices label="Où seront installés les panneaux ?" value={site.panelLocation} options={locations} onChange={value => setSite(current => ({ ...current, panelLocation: value, roofType: value === 'ground' ? '' : current.roofType }))} />
+          {site.panelLocation === 'roof' && <IllustratedChoices label="Type de toiture" value={site.roofType} options={roofs} onChange={value => setField('roofType', value)} compact />}
+        </DetailCard>
+
+        <DetailCard title="Surface et contraintes" meta={<Ruler size={20} />}>
+          <div className="sizingSiteMeasureGrid">
+            <Measurement label="Surface disponible pour les panneaux" unit="m²" value={site.availableArea} hint="Toiture bien exposée ou terrain dégagé." onChange={value => setField('availableArea', value)} />
+            <Measurement label="Distance entre le local technique et le tableau électrique" unit="m" value={site.electricalDistance} onChange={value => setField('electricalDistance', value)} />
+          </div>
+          <IllustratedChoices label="Y a-t-il de l’ombrage ou d’autres contraintes ?" value={site.shading} options={shadingOptions} onChange={value => setField('shading', value)} compact />
+          <p className="sizingSiteFieldHint">Par exemple des arbres, des bâtiments voisins ou une toiture fragile.</p>
+          <IllustratedChoices label="Avez-vous déjà des panneaux solaires ou des batteries ?" value={site.existingEquipment} options={equipmentOptions} onChange={value => setField('existingEquipment', value)} compact />
+        </DetailCard>
+
+        <DetailCard title="Accès au site et photos" meta={<MapPin size={20} />}>
+          <div className="sizingSiteField">
+            <label htmlFor="sizing-site-access">Accès au site</label>
+            <textarea id="sizing-site-access" rows={3} value={site.accessNotes} onChange={event => setField('accessNotes', event.target.value)} placeholder="Ex. route praticable, accès camion, distance depuis la ville…" />
+          </div>
+          <div className="sizingSitePhotos">
+            <b>Photos <small>(facultatif)</small></b>
+            {site.photos.length > 0 && <ul className="sizingSitePhotoGrid">
+              {site.photos.map(photo => <li key={photo.id}>
+                <img src={photo.src} alt={photo.name} />
+                <button type="button" aria-label={`Retirer ${photo.name}`} onClick={() => { setField('photos', site.photos.filter(current => current.id !== photo.id)); setPhotoError('') }}><X size={15} /></button>
+              </li>)}
+            </ul>}
+            {site.photos.length < sitePhotoLimit && <label className="sizingSiteUpload">
+              <ImagePlus size={20} aria-hidden="true" />
+              <span><strong>{loadingPhotos ? 'Préparation des photos…' : 'Ajouter des photos'}</strong><small>JPEG, PNG ou WebP · jusqu’à {sitePhotoLimit} photos</small></span>
+              <input type="file" multiple accept={sitePhotoTypes.join(',')} disabled={loadingPhotos} onChange={addPhotos} />
+            </label>}
+            {site.photos.length === sitePhotoLimit && <p className="sizingSiteFieldHint"><Camera size={15} /> {sitePhotoLimit} photos ajoutées</p>}
+            {photoError && <p className="sizingSiteError" role="alert">{photoError}</p>}
+          </div>
+        </DetailCard>
+
+        {saveError && <p className="sizingSiteError" role="alert">{saveError}</p>}
+        <footer className="sizingSiteActions">
+          <Button type="button" secondary onClick={() => navigate(sizingNeedsPath(flow))}><ArrowLeft size={17} />{backLabel}</Button>
+          <Button type="submit" disabled={loadingPhotos}>Continuer vers les coordonnées <ArrowRight size={18} /></Button>
+        </footer>
+      </form>
+    </DetailLayout>
+  </Page>
+}

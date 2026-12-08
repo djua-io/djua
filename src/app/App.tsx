@@ -1,5 +1,6 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
-import { BuildingSizingPage, SizingCustomerDetailsPage, SizingProjectTypePage } from '../features/sizing'
+import { BuildingSizingPage, SizingCustomerDetailsPage, SizingInstallationSitePage, SizingProjectTypePage } from '../features/sizing'
+import { sizingSiteRoute } from '../features/sizing/sizing-flow'
 import { CommissioningPage, formatOperationDate, InterventionsPage, readTickets, technicianName } from '../features/operations'
 import { InstallationInterventionsPage } from '../features/installations'
 import { assignWorkspaceWork, readWorkspaceWork } from '../features/operations/data'
@@ -41,6 +42,7 @@ export function App() {
         <Route path="/kits/nouveau" element={<WorkspaceShell><KitCreatePage /></WorkspaceShell>} />
         <Route path="/kits/:kitId?" element={<WorkspaceShell><KitsPage /></WorkspaceShell>} />
         <Route path="/installations/:id/interventions/:ticketId?" element={<InstallationInterventionsRoute />} />
+        <Route path={sizingSiteRoute} element={<WorkspaceShell><SizingInstallationSitePage /></WorkspaceShell>} />
         <Route path="*" element={<DjuaApp newSizingEntry={<SizingProjectTypePage />} buildingSizingEntry={<BuildingSizingPage />} customerDetailsEntry={<SizingCustomerDetailsPage />} commissioningEntry={<CommissioningRoute />} interventionsEntry={<InterventionsPage />} settingsEntry={<SettingsRoute />} />} />
       </Routes></WorkspaceRoutes></AccessRoutes>
     </BrowserRouter>

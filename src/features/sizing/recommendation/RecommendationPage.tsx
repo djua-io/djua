@@ -8,6 +8,9 @@ import {useWorkspaceSettings} from '../../settings/preferences'
 import {SizingCustomerSummary} from '../customer-details/SizingCustomerSummary'
 import {SIZING_CUSTOMER_CONTEXT_KEY} from '../customer-details/SizingCustomerDetailsPage'
 import {sizingCustomerName,type SizingCustomerContext} from '../../../domain/sizing-customer'
+import {SizingSiteSummary} from '../installation-site/SizingSiteSummary'
+import {readSizingSite} from '../installation-site/sizing-site-draft'
+import {readSizingFlow} from '../sizing-flow'
 import solarPanelsProduct from '../../../assets/solar-panels-product.png'
 import batteryProduct from '../../../assets/battery-product.png'
 import inverterProduct from '../../../assets/inverter-product.png'
@@ -15,12 +18,14 @@ export function RecommendationPage({project}: {project: {company:boolean;custome
   const nav=useNavigate();
   const {search}=useLocation();
   const {id}=useParams();
-  const buildingFlow=new URLSearchParams(search).get('flow')==='building';
+  const flow=readSizingFlow(search);
+  const buildingFlow=flow==='building';
   const flowQuery=buildingFlow?'?flow=building':'';
   const [items]=useState(()=>store.get<Appliance[]>('djua-items',[]));
   const policy=useWorkspaceSettings();
   const s=sizing(items);
   const customerContext=id==='nouveau'?store.get<SizingCustomerContext|null>(SIZING_CUSTOMER_CONTEXT_KEY,null):null;
+  const installationSite=id==='nouveau'?readSizingSite(flow):null;
   const [configuration,setConfiguration]=useState('solar-only');
   const [showCalculation,setShowCalculation]=useState(false);
   const applianceCount=items.reduce((count,item)=>count+item.quantity,0);
@@ -89,6 +94,7 @@ export function RecommendationPage({project}: {project: {company:boolean;custome
       </div>
       <aside className="recommendationRail">
         <section className="railCard energySummary"><div className="railTitle"><h2>Besoins retenus</h2><button onClick={()=>nav(buildingFlow?'/dimensionnements/nouveau/immeuble':`/dimensionnements/${id||'jean'}/appareils`)}><span>Modifier</span><I.Pencil size={14}/></button></div><dl>{customerContext&&<SizingCustomerSummary customer={customerContext}/>}<div><dt>Consommation quotidienne</dt><dd>{dailyKwh} kWh / jour</dd></div><div><dt>Pic de puissance estimé</dt><dd>{peakKw} kW</dd></div><div><dt>Option sélectionnée</dt><dd>{selectedConfiguration.title}</dd></div><div><dt>Rôle du réseau</dt><dd>{selectedConfiguration.gridRole}</dd></div><div><dt>Réserve cible</dt><dd>{selectedConfiguration.target}</dd></div></dl></section>
+        {installationSite && <SizingSiteSummary site={installationSite} />}
         <section className="railCard recommendationKnowMore"><I.Lightbulb size={22}/><div><h2>À expliquer au client</h2><p>{selectedConfiguration.gridCopy} Cette option prévoit une réserve d’environ {selectedConfiguration.target} pour vos usages essentiels.</p></div></section>
       </aside>
     </div>

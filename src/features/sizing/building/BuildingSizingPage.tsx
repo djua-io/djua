@@ -12,6 +12,7 @@ import buildingProfileStandard from '../../../assets/building-profile-standard.p
 import { sizingDraftStorage } from '../../../features/access/workspace'
 import { ApplianceVisual } from '../appliances/ApplianceVisual'
 import { BuildingProfileId, buildingCommonAppliancesStorageKey, readBuildingProfileAppliances, readBuildingSizingConfiguration, saveBuildingSizingConfiguration } from './building-storage'
+import { sizingSitePath } from '../sizing-flow'
 import './building-sizing.css'
 
 type ProfileId = BuildingProfileId
@@ -150,7 +151,7 @@ export function BuildingSizingPage() {
       })
     sizingDraftStorage.set('djua-items', [...commonAppliances.map(item => ({ ...item })), ...housingLoads])
     persistConfiguration()
-    navigate('/dimensionnements/nouveau/coordonnees?flow=building')
+    navigate(sizingSitePath('building'))
   }
   return (
     <Page className="buildingSizingPage" title="Dimensionner un immeuble / une résidence" sub="Décrivez le bâtiment, les logements et les équipements partagés afin de préparer une recommandation simple à présenter au client.">

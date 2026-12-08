@@ -1,6 +1,7 @@
 export { SizingProjectTypePage } from './project-type/SizingProjectTypePage'
 export { SizingListPage } from './SizingListPage'
 export { BuildingSizingPage } from './building/BuildingSizingPage'
+export { SizingInstallationSitePage } from './installation-site/SizingInstallationSitePage'
 export { SizingCustomerDetailsPage, SIZING_CUSTOMER_CONTEXT_KEY } from './customer-details/SizingCustomerDetailsPage'
 export { sizingCustomerName, type SizingCustomerContext } from '../../domain/sizing-customer'
 export { SizingCustomerSummary } from './customer-details/SizingCustomerSummary'
