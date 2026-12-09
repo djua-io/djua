@@ -580,6 +580,53 @@ test('Sizing solutions keep equipment, grid requirements, and advice consistent'
   assert.equal(battery.quantity, 2)
   assert.equal(battery.details, '5 kWh / module')
 })
+test('Backup sizing uses selected loads, and seasonal solar hours affect the array', () => {
+  const { sizeBackupNeeds } = loadTypescript('src/domain/sizing-technical.ts')
+  const { sizeRecommendation } = loadTypescript('src/domain/sizing-recommendation.ts')
+  const { defaultWorkspaceSettings } = loadTypescript('src/domain/settings.ts')
+  const appliances = [
+    { id: 'pump', name: 'Pompe à eau', watts: 500, hours: 4, quantity: 1, period: 'Jour' },
+    { id: 'range', name: 'Four', watts: 3000, hours: 2, quantity: 1, period: 'Jour' },
+  ]
+  const backup = sizeBackupNeeds(appliances, { hours: 2, applianceIds: ['pump'], startSurgeVa: 1800 })
+  assert.deepEqual(backup.loads, ['Pompe à eau'])
+  assert.equal(backup.energyKwh, 1)
+  assert.equal(backup.motorLoad, true)
+  assert.equal(sizeBackupNeeds(appliances, { hours: 8, applianceIds: ['pump'], startSurgeVa: 0 }).energyKwh, 2)
+  const energy = { daily: 8000, night: 2000, peak: 3500 }
+  const policy = defaultWorkspaceSettings.sizing
+  const summer = sizeRecommendation('hybrid', energy, policy, { backup, seasonalSolar: { hours: 5, source: 'Site juin' } })
+  const winter = sizeRecommendation('hybrid', energy, policy, { backup, seasonalSolar: { hours: 3, source: 'Site décembre' } })
+  assert.ok(winter.panelCount > summer.panelCount)
+  assert.equal(sizeRecommendation('backup', energy, policy, { backup }).autonomyHours, 2)
+})
+test('Technical review flags complex projects and checks site, surge, usable capacity and stock', () => {
+  const { sizingReviewReasons, technicalReviewError } = loadTypescript('src/domain/sizing-technical.ts')
+  const technical = { solution: 'hybrid', electricity: { connected: 'yes', connection: 'single' }, requiredInverterKva: 2.5, solarTargetKwh: 2, performanceRatio: 80, batteryReserveKwh: 2, backup: { hours: 4, loads: ['Pompe'], energyKwh: 2, surgeVa: 0 } }
+  assert.deepEqual(sizingReviewReasons(technical), [])
+  assert.ok(sizingReviewReasons({ ...technical, electricity: { connected: 'yes', connection: 'three' }, existingEquipment: true }).length === 2)
+  const equipment = { panels: { name: 'P', quantity: 2, stock: 2 }, battery: { name: 'B', quantity: 1, stock: 1 }, inverter: { name: 'I', quantity: 1, stock: 1 } }
+  const review = { equipment, solarHours: 4, solarSource: 'Source avril', panelArea: 2, availableArea: 4, inverterContinuousKva: 3, inverterContinuousKw: 2.7, inverterSurgeKva: 4, phase: 'single', loadSurgeKva: 3.5, batteryUsablePercent: 80, dischargeEfficiencyPercent: 90, checked: ['site', 'compatibility', 'backup'], notes: 'Appareils vérifiés.' }
+  const capacity = { panelsKw: 1, batteryKwh: 5, inverterKva: 3 }
+  assert.equal(technicalReviewError(technical, review, capacity), undefined)
+  assert.match(technicalReviewError(technical, { ...review, equipment: { ...equipment, battery: { ...equipment.battery, stock: 0 } } }, capacity), /stock/)
+  assert.match(technicalReviewError(technical, { ...review, availableArea: 3 }, capacity), /surface/)
+  assert.match(technicalReviewError(technical, { ...review, solarHours: 2 }, capacity), /production/)
+  assert.match(technicalReviewError(technical, { ...review, phase: 'three' }, capacity), /phase/)
+  assert.match(technicalReviewError(technical, { ...review, inverterSurgeKva: 3 }, capacity), /pointe/)
+  assert.match(technicalReviewError(technical, { ...review, dischargeEfficiencyPercent: 30 }, capacity), /capacité utile/)
+})
+test('Reviewed installations record handover results and cannot complete with missing or failed checks', () => {
+  const record = { ...dossier(), ...ready, history: [], acceptedQuote: { technicalReview: { state: 'approved' } } }
+  const draft = { ...record, workflow: { ...ready.workflow, finalConfirmed: true } }
+  assert.match(commissioning.commissioningTransitionError(draft, 'Terminée'), /résultat/)
+  const handover = Object.fromEntries(Object.keys(commissioning.handoverChecks).map(key => [key, { outcome: 'passed', details: 'Résultat consigné' }]))
+  assert.match(commissioning.commissioningTransitionError({ ...draft, workflow: { ...draft.workflow, handover: { ...handover, earthing: { outcome: 'failed', details: 'À corriger' } } } }, 'Terminée'), /non-conformités/)
+  const completed = commissioning.advanceCommissioning(record, { ...draft, workflow: { ...draft.workflow, handover } }, 'Terminée', '2026-11-05T15:00:00Z', 'Test')
+  assert.equal(completed.status, 'Terminée')
+  assert.equal(completed.workflow.handover.earthing.author, 'Test')
+  assert.equal(completed.workflow.handover.earthing.at, '2026-11-05T15:00:00Z')
+})
 test('Structured sizing addresses retain the street and number when passed to commissioning', () => {
   const addresses = loadTypescript('src/domain/sizing-site-address.ts')
   const siteAddress = { city: 'Lubumbashi', commune: 'Ruashi', neighborhood: 'Centre', street: 'Avenue Centrale', number: '12B' }

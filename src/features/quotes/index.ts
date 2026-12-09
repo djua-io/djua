@@ -11,5 +11,6 @@ export { QuoteDetails } from './QuoteDetails'
 export { jeanQuoteItems } from './quote-line-items'
 
 export { createConfiguredQuote, readConfiguredQuotes } from './configured-quotes'
+export { quotedSizingEquipment } from './technical-equipment'
 export { ConfiguredQuotePage } from './ConfiguredQuotePage'
 export { DemoQuotePage } from './DemoQuotePage'

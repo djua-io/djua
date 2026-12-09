@@ -1,9 +1,9 @@
 import type { CatalogueCategory, CatalogueProduct } from '../../domain/catalogue'
 import { isDemoWorkspace, workspaceStorage as store } from '../access/workspace'
-import solarPanelsProduct from '../../assets/solar-panels-product.png'
-import batteryProduct from '../../assets/battery-product.png'
-import inverterProduct from '../../assets/inverter-product.png'
-import solarCableKit from '../../assets/solar-cable-kit.png'
+const solarPanelsProduct = new URL('../../assets/solar-panels-product.png', import.meta.url).href
+const batteryProduct = new URL('../../assets/battery-product.png', import.meta.url).href
+const inverterProduct = new URL('../../assets/inverter-product.png', import.meta.url).href
+const solarCableKit = new URL('../../assets/solar-cable-kit.png', import.meta.url).href
 
 export const catalogueProducts:CatalogueProduct[]=[
   {name:'Panneau solaire 600 W',brand:'Orange Solar · PS600',category:'Panneaux solaires',power:'600 W',detail:'Monocristallin',price:'320 $',image:solarPanelsProduct,active:true,used:true},

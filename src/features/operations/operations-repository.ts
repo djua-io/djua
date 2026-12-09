@@ -83,6 +83,9 @@ export function publishValidatedCommissions(records: CommissioningRecord[]) {
 export function saveCommissioningUpdate(next: CommissioningRecord) {
   const current = allCommissions(), previous = current.find(record => record.id === next.id), actor = workspaceActor()
   if (!previous || !canReadCommission(previous, actor)) throw new Error('Ce dossier ne relève pas de votre périmètre.')
+  if (actor?.role === 'sales' && JSON.stringify(next.workflow?.handover) !== JSON.stringify(previous.workflow?.handover)) {
+    throw new Error('Seul un technicien ou un responsable peut consigner les contrôles de réception.')
+  }
   const installers = installerIdentities(next), originalInstallers = installerIdentities(previous)
   if (JSON.stringify(installers) !== JSON.stringify(originalInstallers)) {
     if (!workspaceManager(actor)) throw new Error('Seul un responsable peut modifier une affectation.')

@@ -9,6 +9,7 @@ export type QuoteLineItem = {
   description: string
   quantity: number
   unitPrice: number
+  catalogueProduct?: string
 }
 
 export type QuoteDirectoryEntry = {
@@ -34,6 +35,15 @@ export type QuoteDirectoryEntry = {
   source?: 'demo'
   system?: string
   preliminarySizing?: true
+  technical?: import('./sizing-technical').SizingTechnical
+  technicalReview?: {
+    state: 'pending' | 'changes' | 'approved'
+    author?: string
+    authorId?: string
+    at?: string
+    notes?: string
+    checks?: import('./sizing-technical').TechnicalReviewInput
+  }
   revisions?: { at: string; items: QuoteLineItem[]; amount: number }[]
   createdAt?: string
   updatedAt?: string

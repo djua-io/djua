@@ -85,3 +85,7 @@ main .card.commissionFollowup--late { border-color:#f1ce9b; }
 .commissionTeamMenu .commissionTeamOption input[type=checkbox] { flex:none; width:16px; height:16px; min-height:0; margin:2px 0 0; padding:0; accent-color:#ff5a00; }
 .commissionTeamOption small { display:block; color:#596b87; }
 .commissionTeamSummary { display:grid; gap:4px; margin:0; padding:0; list-style:none; }
+.commissionHandoverCheck { border: 1px solid #e8e8e8; border-radius: 10px; padding: 12px; margin: 0 0 10px; min-inline-size: 0; }
+.commissionHandoverCheck legend { font-weight: 600; padding: 0 5px; }
+.commissionHandoverCheck textarea { width: 100%; }
+.commissionHandoverCheck p { margin: 6px 0; white-space: pre-wrap; }

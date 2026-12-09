@@ -15,10 +15,22 @@ export const commissioningSiteChecks = [
   { id: 'report', label: 'Compte rendu de pose complété' },
 ] as const
 export type CommissioningReadings = { source: 'manual' | 'demo'; production: string; battery: string; consumption: string; observedAt: string; communicationConfirmed: boolean; gpsConfirmed: boolean }
+export const handoverChecks = {
+  mounting: 'Fixations et supports',
+  cables: 'Cheminement et raccordement des câbles',
+  protection: 'Dispositifs de protection et de coupure',
+  earthing: 'Mise à la terre et continuité',
+  functional: 'Essais de fonctionnement et de secours',
+} as const
+export type HandoverCheck = keyof typeof handoverChecks
+export type HandoverResult = { outcome: '' | 'passed' | 'failed' | 'na'; details: string; at?: string; author?: string }
+export type CommissioningHandover = Partial<Record<HandoverCheck, HandoverResult>>
+export const handoverResultLabels = { '': 'À renseigner', passed: 'Conforme', failed: 'Non conforme', na: 'Non applicable' } as const
 export type CommissioningWorkflow = {
   version: 2; preparation?: string[]; site: string[]; timeSlot: string; holdCategory: string
   resumeStatus?: string
   readings: CommissioningReadings | null; finalConfirmed: boolean; validatedAt?: string; validatedBy?: string; planningNote?: string
+  handover?: CommissioningHandover
 }
 export const commissioningChecks = [
   { id: 'equipment', label: 'Équipements installés et contrôlés' },
@@ -39,6 +51,7 @@ export type CommissioningRecord = {
 /** The accepted commercial document is retained independently of later quote edits. */
 export function createCommissioningFromAcceptedQuote(quote: QuoteDirectoryEntry, records: CommissioningRecord[], options: CommissioningCreationOptions): CommissioningRecord {
   if (quote.status !== 'Accepté') throw new Error('Le devis doit être accepté avant de créer un dossier de mise en service.')
+  if (quote.technicalReview && quote.technicalReview.state !== 'approved') throw new Error('La revue technique du devis doit être validée.')
   const existing = records.find(record => record.quoteId === quote.id)
   if (existing) return existing
   if (!quote.items?.length || quote.items.some(item => !Number.isFinite(item.quantity) || item.quantity <= 0 || !Number.isFinite(item.unitPrice) || item.unitPrice < 0)) throw new Error('Le devis accepté doit contenir le détail des équipements et prestations.')
@@ -47,7 +60,7 @@ export function createCommissioningFromAcceptedQuote(quote: QuoteDirectoryEntry,
     ...newCommissioningRecord(records, options, `Dossier créé depuis le devis accepté ${quote.id}.`), quoteId: quote.id,
     client: quote.client, phone: quote.phone, address: quote.address, addressDetails, zone: addressDetails?.commune || ['Gombe', 'Ngaliema', 'Limete', 'Kintambo', 'Lemba'].find(zone => quote.address.includes(zone)) || 'Kinshasa',
     kit: quote.system || quote.items.filter(item => ['panels', 'battery', 'inverter'].includes(item.kind)).map(item => `${item.quantity} ${item.name}`).join(' · '),
-    acceptedQuote: { ...quote, siteAddress: quote.siteAddress && { ...quote.siteAddress }, items: quote.items.map(item => ({ ...item })) },
+    acceptedQuote: structuredClone(quote),
   }
 }
 
@@ -152,6 +165,15 @@ export function commissioningTransitionError(record: CommissioningRecord, target
   if (target === 'Terminée') {
     if (!canValidate) return 'Votre profil ne permet pas de terminer une mise en service.'
     if (!record.workflow?.finalConfirmed) return 'Confirmez que l’installation est terminée et opérationnelle.'
+    const handover = record.workflow.handover
+    if (Object.values(handover ?? {}).some(result => result.outcome === 'failed')) return 'Corrigez les non-conformités avant de terminer la mise en service.'
+    if (record.acceptedQuote?.technicalReview?.state === 'approved') {
+      const incomplete = (Object.keys(handoverChecks) as HandoverCheck[]).find(key => {
+        const result = handover?.[key]
+        return !result?.details.trim() || (result.outcome !== 'passed' && (result.outcome !== 'na' || key === 'functional'))
+      })
+      if (incomplete) return 'Renseignez le résultat et le relevé de contrôle pour « ' + handoverChecks[incomplete] + ' ».'
+    }
   }
 }
 /** Explicit plan or completion, preserving identity, the accepted quote and immutable history. */
@@ -162,6 +184,13 @@ export function advanceCommissioning(previous: CommissioningRecord, draft: Commi
   if (target === 'Planifiée' && current.scheduledDate < commissioningDate(at)) throw new Error('Choisissez une date aujourd’hui ou à venir pour replanifier.')
   if (target) { const error = commissioningTransitionError(current, target, canValidate); if (error) throw new Error(error) }
   const workflow = { ...current.workflow }
+  if (workflow.handover) {
+    workflow.handover = Object.fromEntries(Object.entries(workflow.handover).map(([key, result]) => {
+      const prior = original.workflow.handover?.[key as HandoverCheck]
+      const revised = prior?.outcome !== result.outcome || prior?.details !== result.details
+      return [key, { outcome: result.outcome, details: result.details, at: revised ? at : prior?.at, author: revised ? author : prior?.author }]
+    }))
+  }
   if (target === 'Terminée') { workflow.validatedAt = at; workflow.validatedBy = author }
   return { ...current, workflow, status: target ?? original.status, history: [...previous.history, { at, author, action: target ? `Installation ${target === 'Terminée' ? 'terminée' : 'planifiée'}.` : 'Informations du dossier mises à jour.' }] }
 }

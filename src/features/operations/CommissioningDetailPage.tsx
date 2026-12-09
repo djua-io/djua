@@ -1,10 +1,11 @@
 import { readCommissioningSettings } from '../settings/data'
+import { workspaceActor } from '../access/workspace'
 import {ConfiguredDocumentExport} from '../settings/documents'
 import {useWorkspaceSettings} from '../settings/preferences'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, CircleCheck, Phone } from 'lucide-react'
-import { commissioningInstallerFields, commissioningInstallers, commissioningStatus, normalizeCommissioningRecord, type CommissioningRecord, type CommissioningStatus, type CommissioningWorkflow } from '../../domain/commissioning'
+import { commissioningInstallerFields, commissioningInstallers, commissioningStatus, handoverChecks, handoverResultLabels, normalizeCommissioningRecord, type CommissioningRecord, type CommissioningStatus, type CommissioningWorkflow, type HandoverCheck } from '../../domain/commissioning'
 import { kitSaleReference } from '../../domain/kits'
 import { Button, ChoiceGroup, DetailCard, DetailLayout, Drawer, FilterTabs, SchedulePanel } from '../../shared/ui'
 import { quoteRecords, QuoteContextCards, QuoteDetails } from '../quotes'
@@ -15,6 +16,7 @@ import { CommissioningAddressFields } from './CommissioningAddressFields'
 import { useCommissioningDate } from './useCommissioningDate'
 import { CommissioningCompletionDialog } from './CommissioningCompletionDialog'
 import { CommissioningFollowup } from './CommissioningFollowup'
+import { CommissioningHandoverCard } from './CommissioningHandoverCard'
 import { CommissioningTeamFields, CommissioningTeamSummary, commissioningTeamName } from './CommissioningTeamFields'
 import './commissioning-detail.css'
 
@@ -36,6 +38,7 @@ export function CommissioningDetailPage({ record, canValidate, canAssign, onBack
   const workflow = draft.workflow
   const installers = commissioningInstallers(draft)
   const locked = record.status === 'Terminée'
+  const canRecordHandover = canValidate || workspaceActor()?.role === 'technician'
   const kit = record.kitSubscription
   const quote = kit ? undefined : record.acceptedQuote || quoteRecords[record.quoteId]
   const sourceLabel = kit ? 'Abonnement ' + kitSaleReference(kit.id) : 'Devis ' + record.quoteId
@@ -65,6 +68,7 @@ export function CommissioningDetailPage({ record, canValidate, canAssign, onBack
   }
   const planVisit = () => save('Planifiée')
   const advance = () => { setError(''); setConfirmOpen(true) }
+  const handoverRows = Object.entries(workflow.handover ?? {}).map(([key, result]) => [handoverChecks[key as HandoverCheck], handoverResultLabels[result.outcome], [result.details, result.author, result.at && new Date(result.at).toLocaleDateString('fr-FR')].filter(Boolean).join(' · ')])
   const planningPanel = planning && !locked ? <SchedulePanel
     title={record.status === 'À planifier' ? 'Planifier l’installation' : 'Replanifier l’installation'}
     prompt={'Quand souhaitez-vous intervenir chez ' + record.client + ' ?'}
@@ -90,12 +94,12 @@ export function CommissioningDetailPage({ record, canValidate, canAssign, onBack
   const sourcePanel = <>
     {planning && tab === 'overview' && !locked && <DetailCard title="Équipe d’installation"><CommissioningTeamSummary ids={installers} /></DetailCard>}
     {kit ? kitPanel : <QuoteContextCards quote={quote} reference={record.quoteId} client={record.client} kit={record.kit} showTotal={false} />}
-    {locked && <section className="card detailCard"><div className="detailCardBody"><ConfiguredDocumentExport kind="commissioning" reference={record.id} data={{client:[['Client',record.client,record.phone]],address:[['Installation',record.zone,record.address]],system:[['Système',record.kit,record.boxId]],salesRepresentative:[['Installateurs',commissioningTeamName(installers),'']],dates:[['Fin',workflow.validatedAt||'',workflow.validatedBy||'']]}} /></div></section>}
+    {locked && <section className="card detailCard"><div className="detailCardBody"><ConfiguredDocumentExport kind="commissioning" reference={record.id} data={{client:[['Client',record.client,record.phone]],address:[['Installation',record.zone,record.address]],system:[['Système',record.kit,record.boxId], ...handoverRows],salesRepresentative:[['Installateurs',commissioningTeamName(installers),'']],dates:[['Fin',workflow.validatedAt||'',workflow.validatedBy||'']]}} /></div></section>}
   </>
   return <section ref={page} className="workspacePage commissioningDetailPage"><button type="button" className="commissionBack" onClick={onBack}><ArrowLeft size={17} />Retour aux mises en service</button>
-    <form onSubmit={event => { event.preventDefault(); if (planning) planVisit(); else save() }}>
+    <form onSubmit={event => { event.preventDefault(); if (tab === 'handover' && !canRecordHandover) return; if (planning && tab === 'overview') planVisit(); else save() }}>
       <div className="commissionDetailHeading"><div><div><h1>Installation {record.installationId}</h1><OperationsBadge text={status} /></div><p>{record.client} · {record.zone} · {sourceLabel}</p></div><div className="commissionHeaderActions"><Button secondary type="button" onClick={openContact}><Phone size={16} />Contacter le client</Button>{locked && <Link className="button" to={'/installations/' + record.installationId}>Voir dans le parc<ArrowRight size={17} /></Link>}</div></div>
-      <FilterTabs label="Vues du dossier de mise en service" value={tab} onChange={setTab} options={[{ value: 'overview', label: 'Vue d’ensemble' }, { value: 'system', label: kit ? 'Kit souscrit' : 'Devis & système' }]} />
+      <FilterTabs label="Vues du dossier de mise en service" value={tab} onChange={setTab} options={[{ value: 'overview', label: 'Vue d’ensemble' }, { value: 'system', label: kit ? 'Kit souscrit' : 'Devis & système' }, { value: 'handover', label: 'Contrôles et essais' }]} />
       {error && <p className="commissionAlert commissionAlert--error" role="alert" tabIndex={-1} ref={alert}>{error}</p>}{notice && <p className="commissionAlert commissionAlert--success" role="status"><CircleCheck size={18} />{notice}</p>}
       {dirty && <p className="commissionUnsaved">Modifications non enregistrées</p>}
       <DetailLayout sidebarLabel="Source du dossier" sidebar={kit && tab === 'system' && !locked ? undefined : sourcePanel}>
@@ -104,8 +108,9 @@ export function CommissioningDetailPage({ record, canValidate, canAssign, onBack
         {planning && planningPanel}
       </>}
       {tab === 'system' && (kit ? kitPanel : <QuoteDetails quote={quote} reference={record.quoteId} client={record.client} />)}
+      {tab === 'handover' && <CommissioningHandoverCard handover={workflow.handover} readOnly={locked || !canRecordHandover} required={record.acceptedQuote?.technicalReview?.state === 'approved'} onChange={handover => updateWorkflow({ handover })} />}
       </DetailLayout>
-      {dirty && !locked && !confirmOpen && <div className="commissionSaveBar"><p>Enregistrez les informations avant de quitter le dossier.</p><Button secondary type="button" onClick={() => { setDraft(normalizeCommissioningRecord(record)); setError(''); setNotice('') }}>Annuler les modifications</Button><Button type="submit">{planning ? 'Enregistrer la planification' : 'Enregistrer'}</Button></div>}
+      {dirty && !locked && !confirmOpen && <div className="commissionSaveBar"><p>Enregistrez les informations avant de quitter le dossier.</p><Button secondary type="button" onClick={() => { setDraft(normalizeCommissioningRecord(record)); setError(''); setNotice('') }}>Annuler les modifications</Button><Button type={tab === 'handover' ? 'button' : 'submit'} onClick={tab === 'handover' ? () => save() : undefined}>{planning && tab === 'overview' ? 'Enregistrer la planification' : 'Enregistrer'}</Button></div>}
     </form>
     {contactOpen && <Drawer title="Contacter le client" subtitle={record.installationId} onClose={() => setContactOpen(false)}><div className="commissionContactDrawer"><ClientContactBlock client={contactClient} /></div></Drawer>}
     {confirmOpen && canValidate && <CommissioningCompletionDialog record={record} onClose={() => setConfirmOpen(false)} onConfirm={() => save('Terminée', { ...draft, workflow: { ...workflow, finalConfirmed: true } })} />}

@@ -94,6 +94,62 @@ module.exports = function settingsChecks() {
   assert.equal(quotes.effectiveQuote(q,new Date('2026-11-10T12:00:00Z')).status,'Expiré')
   assert.equal(quotes.effectiveQuote({...q,status:'Accepté'},new Date('2026-11-10T12:00:00Z')).status,'Accepté')
  })
+ test('A complex quote requires a technician in its shop and reopens review after an edit or copy',()=>inStore(()=>{
+  const originalWindow=global.window, originalSession=global.sessionStorage
+  const session=new Map()
+  global.window=new EventTarget()
+  global.sessionStorage={getItem:key=>session.get(key)||null,setItem:(key,value)=>session.set(key,value),removeItem:key=>session.delete(key)}
+  try {
+   const access=require(path.resolve('src/features/access/access-repository.ts'))
+   const {sizingDraftStorage}=require(path.resolve('src/features/access/workspace.ts'))
+   access.enterDemo('shop')
+   const customer={firstName:'Jean',lastName:'Test',phone:'+243 810000000',email:'jean@example.test',commune:'Gombe',neighborhood:'Test',address:'Quartier Test, Gombe',locationLabel:'Gombe'}
+   sizingDraftStorage.set('djua-sizing-customer-context-v1',customer)
+   const recommendation={system:'0,6 kWc · 1,5 kVA',solution:'solar',basePrice:990,panelCount:1,panelWatts:600,batteryKwh:0,inverterKva:1.5}
+   const technical={solution:'solar',electricity:{connected:'yes',connection:'single'},availableArea:14,shading:false,existingEquipment:false,unusualRoof:false,solarTargetKwh:1,performanceRatio:78,requiredInverterKva:1.5,batteryReserveKwh:0}
+   sizingDraftStorage.set('djua-recommendation:nouveau:direct',{...recommendation,technical})
+   const simple=quotes.createConfiguredQuote('cash','shop-admin','nouveau')
+   assert.equal(simple.technicalReview,undefined)
+   assert.equal(quotes.setConfiguredQuoteStatus(simple.id,'Finalisé').status,'Finalisé')
+   sizingDraftStorage.set('djua-recommendation:nouveau:direct',{...recommendation,technical:{...technical,shading:true}})
+   const complex=quotes.createConfiguredQuote('cash','shop-admin','nouveau')
+   assert.equal(complex.technicalReview.state,'pending')
+   assert.throws(()=>quotes.setConfiguredQuoteStatus(complex.id,'Finalisé'),/validation technique/)
+   const review={equipment:{panels:{name:'Panneau solaire 600 W · Orange Solar · PS600',quantity:1,stock:2},inverter:{name:'Onduleur hybride 3 kVA · Deye · SUN-3K',quantity:1,stock:1}},solarHours:4,solarSource:'Atlas, juillet',panelArea:3,availableArea:14,inverterContinuousKva:3,inverterContinuousKw:2.7,phase:'single',inverterSurgeKva:4,loadSurgeKva:0,checked:['site','compatibility'],notes:'Matériel et surface validés.'}
+   assert.throws(()=>quotes.submitConfiguredQuoteReview(complex.id,complex.updatedAt,review,true),/technicien/)
+   access.enterDemo('tech')
+   const changes=quotes.submitConfiguredQuoteReview(complex.id,complex.updatedAt,{...review,notes:'Confirmer la surface.'},false)
+   assert.equal(changes.technicalReview.state,'changes')
+   assert.throws(()=>quotes.requestConfiguredQuoteReview(complex.id),/transmis/)
+   access.enterDemo('shop')
+   const resubmitted=quotes.requestConfiguredQuoteReview(complex.id)
+   access.enterDemo('tech')
+   const technician=access.currentUser()
+   const directory=access.readAccess()
+   const membership=technician.shopIds
+   technician.shopIds=[]
+   const member=directory.users.find(user=>user.id===technician.id)
+   member.shopIds=[]
+   localStorage.setItem('djua-access-demo-v1',JSON.stringify(directory))
+   assert.throws(()=>quotes.submitConfiguredQuoteReview(complex.id,resubmitted.updatedAt,review,true),/technicien/)
+   member.shopIds=membership
+   localStorage.setItem('djua-access-demo-v1',JSON.stringify(directory))
+   const approved=quotes.submitConfiguredQuoteReview(complex.id,resubmitted.updatedAt,review,true)
+   assert.equal(approved.technicalReview.authorId,'tech')
+   assert.equal(approved.items.find(item=>item.kind==='inverter').unitPrice,420)
+   assert.equal(approved.preliminarySizing,undefined)
+   access.enterDemo('shop')
+   const copy=quotes.duplicateConfiguredQuote(complex.id,'shop-admin')
+   assert.equal(copy.technicalReview.state,'pending')
+   const revised=quotes.updateConfiguredQuoteItems(complex.id,approved.items.map(item=>({...item,unitPrice:item.unitPrice+1})))
+   assert.equal(revised.technicalReview.state,'pending')
+   assert.throws(()=>quotes.setConfiguredQuoteStatus(complex.id,'Finalisé'),/validation technique/)
+   access.enterDemo('tech')
+   quotes.submitConfiguredQuoteReview(complex.id,revised.updatedAt,review,true)
+   access.enterDemo('shop')
+   assert.equal(quotes.setConfiguredQuoteStatus(complex.id,'Finalisé').status,'Finalisé')
+  } finally {global.window=originalWindow;global.sessionStorage=originalSession}
+ }))
  test('Grace days and GPS/evidence policies change only the intended operational checks',()=>{
   const record={status:'Planifiée',scheduledDate:'2026-11-08'}
   assert.equal(commissioning.commissioningStatus(record,'2026-11-10',2),'Planifiée');assert.equal(commissioning.commissioningStatus(record,'2026-11-11',2),'En retard')

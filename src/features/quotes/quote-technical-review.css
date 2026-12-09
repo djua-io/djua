@@ -1,0 +1,13 @@
+.quoteReview { display: grid; gap: 14px; }
+.quoteReview p, .quoteReview ul { margin: 0; }
+.quoteReview h3 { margin: 0; font-size: 1rem; }
+.quoteReviewNotes { white-space: pre-wrap; }
+.quoteReviewEquipment, .quoteReviewChecks { border: 1px solid #e8e8e8; border-radius: 10px; padding: 12px; min-inline-size: 0; }
+.quoteReviewEquipment { display: grid; grid-template-columns: minmax(0, 3fr) minmax(84px, 1fr) minmax(84px, 1fr); gap: 10px; }
+.quoteReviewEquipment label, .quoteReviewComment { display: grid; gap: 6px; }
+.quoteReviewChecks label { display: flex; gap: 8px; align-items: baseline; margin: 8px 0; }
+.quoteReviewComment textarea { width: 100%; }
+@media (max-width: 620px) {
+  .quoteReviewEquipment { grid-template-columns: 1fr 1fr; }
+  .quoteReviewEquipment label:first-of-type { grid-column: 1 / -1; }
+}
