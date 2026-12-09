@@ -27,8 +27,8 @@ export function QuoteSummaryCard({ quote, reference, client, kit, showQuoteLink 
 
 export function QuoteSalespersonCard({ quote }: { quote?: QuoteDirectoryEntry }) {
   const salesRepresentative = quote?.salesRepresentative
-  return <DetailCard title="Commercial du devis">
-      <div className="detailPerson"><PersonAvatar name={salesRepresentative || ''} src={salesRepresentative === 'Chris M.' ? chrisPortrait : undefined} /><div><b>{salesRepresentative || 'Non renseigné'}</b>{salesRepresentative && <small>Commercial · Créateur du devis</small>}</div></div>
+  return <DetailCard title={quote?.createdByTechnician ? 'Créateur du devis' : 'Commercial du devis'}>
+      <div className="detailPerson"><PersonAvatar name={salesRepresentative || ''} src={salesRepresentative === 'Chris M.' ? chrisPortrait : undefined} /><div><b>{salesRepresentative || 'Non renseigné'}</b>{salesRepresentative && <small>{quote?.createdByTechnician ? 'Technicien' : 'Commercial · Créateur du devis'}</small>}</div></div>
       {!salesRepresentative && <p className="detailCardNote">Le commercial n’est pas renseigné dans le devis d’origine.</p>}
     </DetailCard>
 }

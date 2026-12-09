@@ -40,7 +40,7 @@ export function WorkspaceSidebar({ user, role, collapsed, onCollapseChange }: { 
   const profilePhoto = personal.photo || (user.id === 'org' ? chrisPortrait : undefined)
   const home = signedInHome(user.role)
   const navigation = signedInNavigationGroups(user.role)
-  const canStartQuote = user.role === 'sales' && workspaceShops(user).length > 0
+  const canStartQuote = (user.role === 'sales' || user.role === 'technician') && workspaceShops(user).length > 0
   const [accountOpen, setAccountOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [menuPosition, setMenuPosition] = useState({ left: 12, top: 12 })

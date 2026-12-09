@@ -1,5 +1,8 @@
 export type QuoteStatus = 'Brouillon' | 'Finalisé' | 'Partagé' | 'Accepté' | 'Refusé' | 'Expiré'
 
+export const canCreateQuotes = (role: import('./identity-access').IdentityRole) =>
+  role === 'admin' || role === 'shop-admin' || role === 'sales' || role === 'technician'
+
 export const preliminarySizingText = 'Dimensionnement estimatif. La validation du site, du matériel et du raccordement reste à faire.'
 
 export type QuoteLineItem = {
@@ -18,6 +21,7 @@ export type QuoteDirectoryEntry = {
   validUntil?: string
   client: string
   salesRepresentative?: string
+  createdByTechnician?: true
   type: string
   city: string
   address: string

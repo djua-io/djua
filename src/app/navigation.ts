@@ -24,14 +24,13 @@ export const workspaceNavigation: Record<WorkspaceProfileId, WorkspaceNavigation
   sales: [{ label: 'Tableau de bord', to: '/dashboard' }, { label: 'Devis', to: '/devis' }, kitsNavigation, ...operationsNavigation, { label: 'Rapports', to: '/rapports' }],
   technician: [{ label: 'Tableau de bord', to: '/dashboard' }, ...operationsNavigation, { label: 'Rapports', to: '/rapports' }],
 }
-export const canCreateQuotes = (profileId: WorkspaceProfileId) => profileId === 'sales' || profileId === 'shop-admin'
 export function profileCanAccessPath(profileId: WorkspaceProfileId, pathname: string) {
   if (profileId === 'admin' && (pathname === '/' || pathname === '/dashboard' || pathname.startsWith('/dashboard/'))) return false
   if (pathname === '/shops' || pathname.startsWith('/shops/')) return profileId === 'admin'
   if (pathname === userCreationPath) return profileId === 'admin' || profileId === 'shop-admin'
   if (pathname === organizationCreationPath) return false
   if (pathname === shopUsersPath || pathname.startsWith(shopUsersPath + '/')) return profileId === 'shop-admin' && pathname === shopUsersPath
-  if (profileId === 'technician' && ((pathname === '/dimensionnements' || pathname.startsWith('/dimensionnements/')) || /^\/devis\/[^/]+\/(?:edit|preview|share)$/.test(pathname))) return false
+  if (profileId === 'technician' && /^\/devis\/[^/]+\/(?:edit|preview|share)$/.test(pathname)) return false
   if (pathname === '/produits' || pathname.startsWith('/produits/')) return profileId === 'admin'
   if (pathname === '/kits/nouveau') return profileId === 'admin'
   if (pathname === '/kits' || pathname.startsWith('/kits/')) return /^\/kits(?:\/[^/]+)?$/.test(pathname) && canOpenKits(profileId)

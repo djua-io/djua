@@ -4,9 +4,10 @@ import type { QuoteDirectoryEntry } from '../../domain/quotes'
 import { Button } from '../../shared/ui'
 import type { CustomerQuoteDecision } from './demo-quotes'
 
-export function QuoteDecisionFollowup({ quote, readOnly, onDecision }: {
+export function QuoteDecisionFollowup({ quote, readOnly, canCreateCommissioning = !readOnly, onDecision }: {
   quote: QuoteDirectoryEntry
   readOnly: boolean
+  canCreateCommissioning?: boolean
   onDecision: (decision: CustomerQuoteDecision) => void
 }) {
   const navigate = useNavigate()
@@ -37,7 +38,7 @@ export function QuoteDecisionFollowup({ quote, readOnly, onDecision }: {
       <div>
         <h2 aria-live="polite">{accepted ? 'Le devis a été accepté' : refused ? 'Le devis a été refusé' : 'En attente de la réponse du client'}</h2>
         <p>{accepted ? `${quote.client} a accepté ce devis.` : refused ? `${quote.client} a refusé ce devis.` : `Enregistrez la décision de ${quote.client} sur ce devis.`}</p>
-        {!readOnly && !refused && <div>
+        {!refused && (accepted ? canCreateCommissioning : !readOnly) && <div>
           <Button onClick={() => accepted ? navigate(`/mise-en-service?devis=${encodeURIComponent(quote.id)}`) : onDecision('Accepté')}>
             {accepted ? <FolderOpen size={18} /> : <Check size={18} />}
             {accepted ? 'Créer le dossier d’installation' : 'Marquer comme accepté'}

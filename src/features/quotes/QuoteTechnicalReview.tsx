@@ -9,7 +9,9 @@ import { requestConfiguredQuoteReview, submitConfiguredQuoteReview } from './con
 import { catalogueReviewFacts, reviewWithCatalogueFacts, technicalCatalogueOptions } from './technical-equipment'
 import './quote-technical-review.css'
 
-export function QuoteTechnicalReview({ quote, technician, onChange }: { quote: QuoteDirectoryEntry; technician: boolean; onChange: (quote: QuoteDirectoryEntry) => void }) {
+export function QuoteTechnicalReview({ quote, technician, canRequestReview, onChange }: {
+  quote: QuoteDirectoryEntry; technician: boolean; canRequestReview: boolean; onChange: (quote: QuoteDirectoryEntry) => void
+}) {
   const technical = quote.technical
   const review = quote.technicalReview
   if (!technical) return null
@@ -38,7 +40,7 @@ export function QuoteTechnicalReview({ quote, technician, onChange }: { quote: Q
         </Fragment>)}
       </dl>}
       {quote.status === 'Brouillon' && technician && review?.state === 'pending' && <ReviewEditor key={quote.updatedAt} quote={quote} onChange={onChange} />}
-      {quote.status === 'Brouillon' && !technician && (!review || review.state === 'changes') && <RequestReview quote={quote} onChange={onChange} />}
+      {quote.status === 'Brouillon' && canRequestReview && (!review || review.state === 'changes') && <RequestReview quote={quote} onChange={onChange} />}
     </div>
   </DetailCard>
 }

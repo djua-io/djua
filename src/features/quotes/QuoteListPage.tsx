@@ -2,7 +2,8 @@ import {readWorkspaceSettings} from '../settings/data'
 import { useOrganizationFilters } from '../access/operational-filters'
 import { operationalDateKey } from '../../domain/operational-filters'
 import { quoteDateKey } from '../../domain/reports'
-import { quoteShop } from './quote-access'
+import { canStartQuote, quoteShop } from './quote-access'
+import { workspaceActor } from '../access/workspace'
 import { readQuotesForOverview } from './quote-overview'
 import { QuoteKpis } from './QuoteKpis'
 import { useState } from 'react'
@@ -11,9 +12,10 @@ import * as I from 'lucide-react'
 import { activatableRow, ExportMenu, FilterPopover, FilterTabs, PhoneLink, Select, TableEmptyState } from '../../shared/ui'
 import './quote-list.css'
 
-export function QuoteListPage({ readOnly }: { readOnly: boolean }) {
+export function QuoteListPage() {
   const nav = useNavigate()
   const policy = readWorkspaceSettings()
+  const technician = workspaceActor()?.role === 'technician'
   const scope = useOrganizationFilters(policy, 'Période basée sur la date de création du devis.')
   const [search, setSearch] = useState('')
   const [activeFilter, setActiveFilter] = useState('Tous')
@@ -24,9 +26,9 @@ export function QuoteListPage({ readOnly }: { readOnly: boolean }) {
     .map(quote => ({ ...quote, type: quote.type === 'Maison individuelle' ? 'Particulier' : 'Entreprise' }))
   const money = (value: number, id?: string) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: quotes.find(quote => quote.id === id)?.policy?.documents.currency || 'USD' }).format(value)
   const filterStatus=activeFilter;
-  const visibleQuotes=quotes.filter(item=>(readOnly||policy.quoteStatuses.find(s=>s.status===item.status)?.visible!==false)&&`${item.id} ${item.client} ${item.phone} ${item.type}`.toLowerCase().includes(search.toLowerCase())&&(filterStatus==='Tous'||item.status===filterStatus)&&(clientType==='Tous'||item.type===clientType)&&(reviewFilter==='Tous'||(item.status==='Brouillon' && item.technicalReview?.state===reviewFilter)));
+  const visibleQuotes=quotes.filter(item=>(technician||policy.quoteStatuses.find(s=>s.status===item.status)?.visible!==false)&&`${item.id} ${item.client} ${item.phone} ${item.type}`.toLowerCase().includes(search.toLowerCase())&&(filterStatus==='Tous'||item.status===filterStatus)&&(clientType==='Tous'||item.type===clientType)&&(reviewFilter==='Tous'||(item.status==='Brouillon' && item.technicalReview?.state===reviewFilter)));
   return <section className="page workspacePage quoteListPage">
-    <header className="workspaceHeading workspacePageHeader quoteListIntro"><div><h1>Devis</h1><p>{readOnly?'Consultez les propositions commerciales de votre shop.':'Suivez vos propositions commerciales et les clients à relancer.'}</p></div><div className="workspaceActions"><ExportMenu title="Liste des devis" fileName="liste-des-devis" columns={['N° devis','Type','Client','Téléphone','Montant','Paiement','Statut','Date']} rows={visibleQuotes.map(item=>[item.id,item.type,item.client,item.phone,money(item.amount,item.id),item.payment,item.status,item.date])}/>{!readOnly&&<button type="button" className="workspacePrimaryAction" onClick={()=>nav('/dimensionnements/nouveau')}><I.Plus size={17}/>Nouveau devis</button>}</div></header>
+    <header className="workspaceHeading workspacePageHeader quoteListIntro"><div><h1>Devis</h1><p>{technician?'Préparez vos devis et traitez les revues techniques de vos shops.':'Suivez vos propositions commerciales et les clients à relancer.'}</p></div><div className="workspaceActions"><ExportMenu title="Liste des devis" fileName="liste-des-devis" columns={['N° devis','Type','Client','Téléphone','Montant','Paiement','Statut','Date']} rows={visibleQuotes.map(item=>[item.id,item.type,item.client,item.phone,money(item.amount,item.id),item.payment,item.status,item.date])}/>{canStartQuote()&&<button type="button" className="workspacePrimaryAction" onClick={()=>nav('/dimensionnements/nouveau')}><I.Plus size={17}/>Nouveau devis</button>}</div></header>
     {scope.controls}
     <QuoteKpis quotes={quotes} />
     <section className="allQuotesPanel">

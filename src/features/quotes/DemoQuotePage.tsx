@@ -52,7 +52,7 @@ export function DemoQuotePage({ id, readOnly }: { id: string; readOnly: boolean 
           <QuoteContactFollowup detail={quote} onActivity={activity => recordDemoQuoteActivity(quote.id, activity)} />}
       </div>
       <aside className="quoteDetailRail">
-        {readOnly ? <section className="quoteReadOnlyNotice compact"><Eye size={20} /><span><h2>Consultation seule</h2><p>Les techniciens peuvent consulter ce devis, sans le créer ni modifier son état.</p></span></section>
+        {readOnly ? <section className="quoteReadOnlyNotice compact"><Eye size={20} /><span><h2>Consultation seule</h2><p>Vous pouvez consulter ce devis de démonstration et créer vos propres devis dans votre shop.</p></span></section>
           : quote.status === 'Brouillon' ? <DraftQuoteStatus />
           : closedFixture ? <ClosedQuoteStatus detail={quote} /> : null}
         <QuoteDetailSidebarCards quote={quote} />

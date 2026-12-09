@@ -1,11 +1,11 @@
-import type { QuoteDirectoryEntry, QuoteStatus, QuoteLineItem } from '../../domain/quotes'
+import { canCreateQuotes, type QuoteDirectoryEntry, type QuoteStatus, type QuoteLineItem } from '../../domain/quotes'
 import type { SizingCustomerContext } from '../../domain/sizing-customer'
 import { sizingCustomerName, sizingCustomerError } from '../../domain/sizing-customer'
 import { formatSizingNumber, legacyRecommendationKey, sizingRecommendationKey, validSizingRecommendation, type SizingRecommendation } from '../../domain/sizing-recommendation'
 import { sizingReviewReasons, technicalReviewError, type TechnicalReviewInput } from '../../domain/sizing-technical'
 import { financePayment } from '../../domain/settings'
 import { sizingDraftStorage, selectedWorkspaceShop, workspaceActor, workspacePersonName, workspaceStorage } from '../access/workspace'
-import { canReadDemoQuote, canReadQuote, quoteShop } from './quote-access'
+import { canManageConfiguredQuote, canReadDemoQuote, canReadQuote, quoteShop } from './quote-access'
 import { nextDocumentReference, readWorkspaceSettings, readPersonalSettings } from '../settings/data'
 import { quoteRecords } from './quote-records'
 import { catalogueReviewFacts, quotedSizingEquipment, reviewedEquipment, reviewWithCatalogueFacts } from './technical-equipment'
@@ -32,19 +32,19 @@ function changeConfiguredQuote(id: string, patch: Pick<Partial<QuoteDirectoryEnt
   writeQuotes(quotes.map(q => q.id === id ? next : q)); return next
 }
 export function setConfiguredQuoteStatus(id: string, status: QuoteStatus) {
-  const current = readConfiguredQuotes().find(q=>q.id===id)
+  const current = editableQuote(id)
   if (!current) throw new Error('Devis introuvable.')
   const transitions: Record<QuoteStatus,QuoteStatus[]> = { Brouillon:['Finalisé'], Finalisé:['Partagé','Accepté','Refusé'], Partagé:['Accepté','Refusé'], Accepté:[], Refusé:[], Expiré:[] }
   if (status !== current.status && !transitions[effectiveQuote(current).status].includes(status)) throw new Error('Finalisez le devis avant de le partager ou d’enregistrer la décision du client.')
   return changeConfiguredQuote(id, { status, action: status === 'Accepté' ? 'Créer le dossier' : status === 'Brouillon' ? 'Terminer le devis' : status === 'Finalisé' ? 'Partager au client' : 'Consulter le devis', actionCopy: '' })
 }
 function editableQuote(id: string) {
-  return workspaceActor()?.role === 'technician' ? undefined : readConfiguredQuotes().find(quote => quote.id === id)
+  return readAllConfiguredQuotes().find(quote => quote.id === id && canManageConfiguredQuote(quote))
 }
 
 function quoteCreationShop() {
   const actor = workspaceActor(), shop = selectedWorkspaceShop(actor)
-  if (actor && (actor.role === 'technician' || !shop)) throw new Error('Sélectionnez un shop autorisé pour préparer un devis.')
+  if (actor && (!canCreateQuotes(actor.role) || !shop)) throw new Error('Sélectionnez un shop autorisé pour préparer un devis.')
   return shop?.id || 'shop-gombe'
 }
 
@@ -77,7 +77,7 @@ export function createConfiguredQuote(payment: 'cash' | 'plan', role: 'admin'|'s
   const price = financePayment(items.reduce((subtotal, item) => subtotal + item.quantity * item.unitPrice, 0), q)
   const amount = payment === 'cash' ? price.total : price.totalPayable
   const money = (n: number) => new Intl.NumberFormat('fr-FR',{style:'currency',currency:settings.documents.currency}).format(n)
-  const quote: QuoteDirectoryEntry = { id, date: date.toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}), validUntil: expires.toLocaleDateString('fr-FR'), expiresAt: expires.toISOString(), createdAt: now, updatedAt: now, client:sizingCustomerName(customer), phone:customer.phone || "",email:customer.email || "",address:customer.address || "",siteAddress:customer.siteAddress,city:customer.siteAddress?.city || customer.commune || "",type:audience === 'business'?'Entreprise':'Maison individuelle',salesRepresentative:readPersonalSettings(role).name,shopId,salesRepresentativeId:actor?.id,amount,payment:payment === 'cash'?'Comptant':price.duration+' mois',monthly:payment === 'cash'?'Paiement unique':money(price.monthly)+' / mois',status:'Brouillon',action:'Terminer le devis',actionCopy:'Configuration enregistrée',tone:'',system:system.system,
+  const quote: QuoteDirectoryEntry = { id, date: date.toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}), validUntil: expires.toLocaleDateString('fr-FR'), expiresAt: expires.toISOString(), createdAt: now, updatedAt: now, client:sizingCustomerName(customer), phone:customer.phone || "",email:customer.email || "",address:customer.address || "",siteAddress:customer.siteAddress,city:customer.siteAddress?.city || customer.commune || "",type:audience === 'business'?'Entreprise':'Maison individuelle',salesRepresentative:actor?.role === 'technician' ? workspacePersonName() : readPersonalSettings(role).name,createdByTechnician:actor?.role === 'technician' || undefined,shopId,salesRepresentativeId:actor?.id,amount,payment:payment === 'cash'?'Comptant':price.duration+' mois',monthly:payment === 'cash'?'Paiement unique':money(price.monthly)+' / mois',status:'Brouillon',action:'Terminer le devis',actionCopy:'Configuration enregistrée',tone:'',system:system.system,
     items, preliminarySizing: system.solution ? true : undefined, technical: system.technical,
     technicalReview: system.technical && sizingReviewReasons(system.technical).length ? { state: 'pending' } : undefined,
     policy:{documents:structuredClone(settings.documents),quotes:structuredClone(q),organization:structuredClone(settings.organization),templateName:template.name,templateVersion:template.publishedVersion,templateFields:[...template.publishedFields],deposit:payment === 'cash'?price.total:price.deposit,monthlyAmount:payment === 'cash'?0:price.monthly,cashTotal:price.total,monthlyBudget:customer.budget?.amount || 0} }
@@ -85,7 +85,7 @@ export function createConfiguredQuote(payment: 'cash' | 'plan', role: 'admin'|'s
   writeQuotes([quote,...records]); return quote
 }
 export function extendConfiguredQuote(id: string, days: number) {
-  const quote = readConfiguredQuotes().find(q=>q.id===id)
+  const quote = editableQuote(id)
   if (!quote?.policy?.quotes.extensionAllowed || days < 1 || days > quote.policy.quotes.extensionDays || quote.status === 'Accepté') throw new Error('Prolongation non autorisée pour ce devis.')
   const expires = new Date(Math.max(Date.now(), Date.parse(quote.expiresAt || ''))); expires.setDate(expires.getDate()+days)
   return changeConfiguredQuote(id,{expiresAt:expires.toISOString(),validUntil:expires.toLocaleDateString('fr-FR'),status:quote.status==='Expiré'?'Finalisé':quote.status})
@@ -176,7 +176,7 @@ export function duplicateConfiguredQuote(id:string,role:'admin'|'shop-admin'|'sa
  const items=(original.items||[]).map(item=>({...item,unitPrice:Math.round(item.unitPrice*rate*100)/100}))
  const amounts=financePayment(items.reduce((sum,item)=>sum+item.quantity*item.unitPrice,0),q)
  const reference=nextDocumentReference('quote',[...Object.keys(quoteRecords),...all.map(q=>q.id)],undefined,shopId)
- const next:QuoteDirectoryEntry={...original,id:reference,shopId,salesRepresentativeId:actor?.id,status:'Brouillon',createdAt:date.toISOString(),updatedAt:date.toISOString(),expiresAt:expires.toISOString(),date:date.toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}),validUntil:expires.toLocaleDateString('fr-FR'),archived:false,revisions:[],items,amount:mode==='cash'?amounts.total:amounts.totalPayable,payment:mode==='cash'?'Comptant':q.defaultDuration+' mois',monthly:mode==='cash'?'Paiement unique':new Intl.NumberFormat('fr-FR',{style:'currency',currency:settings.documents.currency}).format(amounts.monthly)+' / mois',action:'Terminer le devis',actionCopy:'Vérifiez les prix copiés du devis d’origine.',salesRepresentative:readPersonalSettings(role).name,policy:{documents:structuredClone(settings.documents),quotes:structuredClone(q),organization:structuredClone(settings.organization),templateName:template.name,templateVersion:template.publishedVersion,templateFields:[...template.publishedFields],deposit:mode==='cash'?amounts.total:amounts.deposit,monthlyAmount:mode==='cash'?0:amounts.monthly,cashTotal:amounts.total,monthlyBudget:original.policy.monthlyBudget}}
+ const next:QuoteDirectoryEntry={...original,id:reference,shopId,salesRepresentativeId:actor?.id,status:'Brouillon',createdAt:date.toISOString(),updatedAt:date.toISOString(),expiresAt:expires.toISOString(),date:date.toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}),validUntil:expires.toLocaleDateString('fr-FR'),archived:false,revisions:[],items,amount:mode==='cash'?amounts.total:amounts.totalPayable,payment:mode==='cash'?'Comptant':q.defaultDuration+' mois',monthly:mode==='cash'?'Paiement unique':new Intl.NumberFormat('fr-FR',{style:'currency',currency:settings.documents.currency}).format(amounts.monthly)+' / mois',action:'Terminer le devis',actionCopy:'Vérifiez les prix copiés du devis d’origine.',salesRepresentative:actor?.role === 'technician' ? workspacePersonName() : readPersonalSettings(role).name,createdByTechnician:actor?.role === 'technician' || undefined,policy:{documents:structuredClone(settings.documents),quotes:structuredClone(q),organization:structuredClone(settings.organization),templateName:template.name,templateVersion:template.publishedVersion,templateFields:[...template.publishedFields],deposit:mode==='cash'?amounts.total:amounts.deposit,monthlyAmount:mode==='cash'?0:amounts.monthly,cashTotal:amounts.total,monthlyBudget:original.policy.monthlyBudget}}
  if (original.technicalReview) {
    next.technicalReview = { state: 'pending' }
    next.preliminarySizing = true

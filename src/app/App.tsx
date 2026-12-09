@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { BuildingSizingPage, SizingCustomerDetailsPage, SizingInstallationSitePage, SizingProjectTypePage } from '../features/sizing'
 import { legacySizingElectricityRoute, readSizingFlow, sizingSitePath, sizingSiteRoute } from '../features/sizing/sizing-flow'
 import { CommissioningPage, formatOperationDate, InterventionsPage, readTickets, technicianName } from '../features/operations'
@@ -11,6 +11,7 @@ import { WorkspaceRoutes } from './WorkspaceRoutes'
 import { SettingsPage } from '../features/settings'
 import { KitCreatePage, KitsPage, ShopKitsPanel } from '../features/kits'
 import { CatalogueImport } from '../features/catalogue'
+import { ConfiguredQuotePage, DemoQuotePage, QuoteListPage, readConfiguredQuotes } from '../features/quotes'
 
 connectWorkspaceWork({ read: readWorkspaceWork, assign: assignWorkspaceWork })
 
@@ -20,6 +21,13 @@ function CommissioningRoute() {
 }
 
 function SettingsRoute() { return <SettingsPage role={useWorkspaceProfile()} /> }
+
+function QuoteDetailRoute() {
+  const { id = '' } = useParams()
+  const role = useWorkspaceProfile()
+  const configured = readConfiguredQuotes().find(quote => quote.id === id)
+  return configured ? <ConfiguredQuotePage key={id} initial={configured} /> : <DemoQuotePage key={id} id={id} readOnly={role === 'technician'} />
+}
 
 function LegacySizingElectricityRedirect() {
   return <Navigate replace to={sizingSitePath(readSizingFlow(useLocation().search))} />
@@ -45,6 +53,8 @@ export function App() {
         <Route path="/produits/importer" element={<WorkspaceShell><CatalogueImport /></WorkspaceShell>} />
         <Route path="/kits/nouveau" element={<WorkspaceShell><KitCreatePage /></WorkspaceShell>} />
         <Route path="/kits/:kitId?" element={<WorkspaceShell><KitsPage /></WorkspaceShell>} />
+        <Route path="/devis" element={<WorkspaceShell><QuoteListPage /></WorkspaceShell>} />
+        <Route path="/devis/:id" element={<WorkspaceShell><QuoteDetailRoute /></WorkspaceShell>} />
         <Route path="/installations/:id/interventions/:ticketId?" element={<InstallationInterventionsRoute />} />
         <Route path={sizingSiteRoute} element={<WorkspaceShell><SizingInstallationSitePage /></WorkspaceShell>} />
         <Route path={legacySizingElectricityRoute} element={<LegacySizingElectricityRedirect />} />

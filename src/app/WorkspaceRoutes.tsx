@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { signedInHome, useAccessSession } from '../features/access'
-import { sizingDraftStorage } from '../features/access/workspace'
+import { selectedWorkspaceShop, sizingDraftStorage } from '../features/access/workspace'
 import { canReadDemoQuote, readConfiguredQuotes } from '../features/quotes'
 import { readInstallationRecords } from '../features/installations'
 import { getCatalogueProducts } from '../features/catalogue'
@@ -31,5 +31,6 @@ export function WorkspaceRoutes({ children }: { children: ReactNode }) {
     const demoId = id === 'jean' ? 'OE-2026-00847' : id === 'kivu' ? 'OE-2026-00851' : ''
     if (!canReadDemoQuote(demoId) && !sizingDraftStorage.get(`djua-project-${id}`, null)) return <Navigate to="/dimensionnements/nouveau" replace />
   }
+  if (module === 'dimensionnements' && user.role === 'technician' && !selectedWorkspaceShop(user)) return <Navigate to="/devis" replace />
   return children
 }
