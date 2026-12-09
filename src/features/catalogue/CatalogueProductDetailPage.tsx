@@ -5,6 +5,7 @@ import type { CatalogueProduct } from '../../domain/catalogue'
 import { Button, ProductDetailLayout, ProductDetailPanel, TableEmptyState } from '../../shared/ui'
 import { isDemoWorkspace } from '../access/workspace'
 import { getCatalogueProducts, setCatalogueProductState } from './catalogue-records'
+import { CatalogueSizingSpecs } from './CatalogueSizingSpecs'
 
 const productTabs = [
   { value: 'overview', label: 'Vue d’ensemble' },
@@ -87,6 +88,7 @@ function ProductDetails({ product }: { product: CatalogueProduct }) {
         <div className="productDetailData">{categoryDetails.technical.map(([label, value]) => <span key={label}><small>{label}</small><b>{value}</b></span>)}</div>
         <button type="button" className="productAdvancedButton"><I.ChevronDown size={17} aria-hidden="true" />Voir les caractéristiques avancées</button>
       </ProductDetailPanel>}
+      {tab === 'technical' && <CatalogueSizingSpecs product={product} />}
       {renderUsage && <ProductDetailPanel title="Utilisation dans Djúa" icon={I.BarChart3} className="productDetailUsage">
         <div className="productDetailData">
           <span><small>Utilisé pour les recommandations</small><b><I.CheckCircle2 size={17} aria-hidden="true" />Oui</b></span>

@@ -1,12 +1,13 @@
-import { useEffect, useId, useState, type ChangeEvent } from 'react'
+import { useEffect, useState, type ChangeEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Camera, Check, ImagePlus, MapPin, PlugZap, Ruler, SolarPanel, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Camera, ImagePlus, MapPin, PlugZap, Ruler, SolarPanel, X } from 'lucide-react'
 import { Button, ChoiceGroup, DetailCard, DetailLayout, Page } from '../../../shared/ui'
 import { electricityConnections } from '../../../domain/sizing-electricity'
 import { readSizingFlow, sizingNeedsPath, sizingRecommendationPath, type SizingFlow } from '../sizing-flow'
 import { readSizingElectricity, saveSizingElectricity } from '../electricity/sizing-electricity-draft'
 import { shopCities, shopCommunes } from '../../../domain/shop-location'
 import { SizingMeasurement } from '../SizingMeasurement'
+import { IllustratedChoices, type IllustratedOption } from '../IllustratedChoices'
 import { panelLocations, readSizingSite, roofTypes, saveSizingSite, type SizingSiteDraft } from './sizing-site-draft'
 import { SizingSiteSummary } from './SizingSiteSummary'
 import { prepareSitePhoto, sitePhotoLimit, sitePhotoTypes } from './site-photos'
@@ -25,57 +26,35 @@ import threePhase from './illustrations/three-phase.png'
 import unknownConnection from './illustrations/unknown-connection.png'
 import './sizing-installation-site.css'
 
-type SiteOption<Value extends string> = { value: Value; label: string; image: string }
 const saveErrorMessage = 'L’enregistrement du site a échoué. Retirez une photo ou libérez de l’espace dans le navigateur, puis réessayez.'
 const gridOptions = [{ value: 'yes', label: 'Oui' }, { value: 'no', label: 'Non' }]
 const connectionOptions = [
   { value: 'single', label: electricityConnections.single, image: singlePhase },
   { value: 'three', label: electricityConnections.three, image: threePhase },
   { value: 'unknown', label: electricityConnections.unknown, image: unknownConnection },
-] satisfies SiteOption<keyof typeof electricityConnections>[]
+] satisfies IllustratedOption<keyof typeof electricityConnections>[]
 
 const locations = [
   { value: 'roof', label: panelLocations.roof, image: roofPanels },
   { value: 'ground', label: panelLocations.ground, image: groundPanels },
-] satisfies SiteOption<SizingSiteDraft['panelLocation']>[]
+] satisfies IllustratedOption<SizingSiteDraft['panelLocation']>[]
 
 const roofs = [
   { value: 'metal', label: roofTypes.metal, image: metalRoof },
   { value: 'concrete', label: roofTypes.concrete, image: concreteRoof },
   { value: 'tiles', label: roofTypes.tiles, image: tilesRoof },
   { value: 'other', label: roofTypes.other, image: otherRoof },
-] satisfies SiteOption<SizingSiteDraft['roofType']>[]
+] satisfies IllustratedOption<SizingSiteDraft['roofType']>[]
 
 const shadingOptions = [
   { value: 'yes', label: 'Oui', image: shadedPanels },
   { value: 'no', label: 'Non', image: clearPanels },
-] satisfies SiteOption<SizingSiteDraft['shading']>[]
+] satisfies IllustratedOption<SizingSiteDraft['shading']>[]
 
 const equipmentOptions = [
   { value: 'yes', label: 'Oui', image: existingEquipment },
   { value: 'no', label: 'Non', image: emptySite },
-] satisfies SiteOption<SizingSiteDraft['existingEquipment']>[]
-
-function IllustratedChoices<Value extends string>({ label, value, options, onChange, compact = false }: {
-  label: string
-  value: Value | ''
-  options: SiteOption<Value>[]
-  onChange: (value: Value) => void
-  compact?: boolean
-}) {
-  const name = useId()
-  return <fieldset className={`sizingSiteChoices${compact ? ' sizingSiteChoices--compact' : ''}`}>
-    <legend>{label}</legend>
-    <div className={`sizingSiteOptions${options.length > 2 ? ` sizingSiteOptions--${options.length}` : ''}`}>
-      {options.map(option => <label className="sizingSiteOption" key={option.value}>
-        <input type="radio" name={name} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)} />
-        <span className="sizingSiteOptionCheck" aria-hidden="true"><Check size={13} /></span>
-        <img src={option.image} alt="" />
-        <span>{option.label}</span>
-      </label>)}
-    </div>
-  </fieldset>
-}
+] satisfies IllustratedOption<SizingSiteDraft['existingEquipment']>[]
 
 export function SizingInstallationSitePage() {
   const flow = readSizingFlow(useLocation().search)

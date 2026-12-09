@@ -5,7 +5,8 @@ import { sizing, type Appliance } from '../../../domain/sizing'
 import type { SizingElectricity } from '../../../domain/sizing-electricity'
 import { hasSizingSiteAddress } from '../../../domain/sizing-site-address'
 import { recommendedSizingSolution, sizeRecommendation, sizingRecommendationKey, sizingSolutions, solutionRequiresGrid, type SizingRecommendation, type SizingSolution } from '../../../domain/sizing-recommendation'
-import { sizeBackupNeeds, sizingReviewReasons, type BackupNeeds, type SizingTechnical } from '../../../domain/sizing-technical'
+import { sizeBackupNeeds, sizingReviewReasons, sizingStartup, type BackupNeeds, type SizingTechnical } from '../../../domain/sizing-technical'
+import { useCitySolarResource } from '../../solar-resource'
 import { sizingDraftStorage as store } from '../../access/workspace'
 import { Button, DetailCard, Input } from '../../../shared/ui'
 import { useWorkspaceSettings } from '../../settings/preferences'
@@ -51,14 +52,14 @@ export function RecommendationPage({ project }: { project: { company: boolean; c
   const [backupHours, setBackupHours] = useState(() => String(saved?.backupNeeds?.hours ?? ''))
   const [criticalIds, setCriticalIds] = useState(() => saved?.backupNeeds?.applianceIds ?? [])
   const [surge, setSurge] = useState(() => String(saved?.backupNeeds?.startSurgeVa || ''))
-  const [solarHours, setSolarHours] = useState(() => String(saved?.technical?.seasonalSolar?.hours ?? ''))
-  const [solarSource, setSolarSource] = useState(() => saved?.technical?.seasonalSolar?.source ?? '')
   const [status, setStatus] = useState('')
+  const advice = recommendedSizingSolution(electricity, energy)
+  const selected = objective === 'advice' ? advice : objective
+  const usesSolar = isNewSizing && selected !== 'backup'
+  const { resource: seasonalSolar, loading: solarLoading } = useCitySolarResource(usesSolar ? site?.address.city ?? '' : '')
   if (site && (!hasSizingSiteAddress(site.address) || !electricity?.connected)) return <Navigate replace to={sizingSitePath(flow)} />
   if (isNewSizing && energy.daily <= 0) return <Navigate replace to={sizingNeedsPath(flow)} />
 
-  const advice = recommendedSizingSolution(electricity, energy)
-  const selected = objective === 'advice' ? advice : objective
   const unavailable = electricity?.connected === 'no' && solutionRequiresGrid(selected)
   const needsBackup = isNewSizing && selected !== 'solar'
   const criticalAppliances = items.filter(item => item.watts > 0 && item.quantity > 0 && item.hours > 0)
@@ -67,10 +68,6 @@ export function RecommendationPage({ project }: { project: { company: boolean; c
     ? { hours: +backupHours, applianceIds: validCriticalIds, startSurgeVa: +surge }
     : undefined
   const backup = backupNeeds && sizeBackupNeeds(criticalAppliances, backupNeeds)
-  const usesSolar = isNewSizing && selected !== 'backup'
-  const seasonalSolar = usesSolar && +solarHours > 0 && +solarHours <= 12 && solarSource.trim()
-    ? { hours: +solarHours, source: solarSource.trim() }
-    : undefined
   const sized = sizeRecommendation(selected, energy, policy.sizing, { backup, seasonalSolar, offGrid: electricity?.connected === 'no' })
   const technical: SizingTechnical | undefined = site && electricity ? {
     solution: selected, building: flow === 'building', electricity,
@@ -81,15 +78,16 @@ export function RecommendationPage({ project }: { project: { company: boolean; c
     unusualRoof: site.panelLocation === 'roof' && site.roofType === 'other',
     solarTargetKwh: sized.solarTarget, arrayKw: sized.solarKw, performanceRatio: policy.sizing.performanceRatio, seasonalSolar,
     requiredInverterKva: sized.inverterKva, requiredInverterKw: sized.runningKw, batteryReserveKwh: sized.reserve, backup,
+    startup: sizingStartup(selected === 'backup' ? criticalAppliances.filter(item => validCriticalIds.includes(item.id)) : criticalAppliances, backupNeeds?.startSurgeVa ?? 0),
   } : undefined
   const reasons = technical ? sizingReviewReasons(technical) : []
-  const incomplete = (needsBackup && !backup) || (usesSolar && Boolean(solarHours || solarSource) && !seasonalSolar)
+  const incomplete = needsBackup && !backup
   const applianceCount = items.reduce((count, item) => count + item.quantity, 0)
   const summaryTitle = project.company ? project.customerName : project.locationName
   const saveRecommendation = (continueFlow: boolean) => {
     if (unavailable) return
     if (incomplete) {
-      setStatus(needsBackup && !backup ? 'Indiquez l’autonomie souhaitée et sélectionnez les appareils à secourir.' : 'Complétez les heures solaires et leur source, ou laissez les deux champs vides.')
+      setStatus('Indiquez l’autonomie souhaitée et sélectionnez les appareils à secourir.')
       return
     }
     try {
@@ -130,13 +128,6 @@ export function RecommendationPage({ project }: { project: { company: boolean; c
             {criticalAppliances.map(item => <label key={item.id}><input type="checkbox" checked={criticalIds.includes(item.id)} onChange={event => setCriticalIds(ids => event.target.checked ? [...ids, item.id] : ids.filter(id => id !== item.id))} />{item.quantity} × {item.name}</label>)}
           </fieldset>
         </DetailCard>}
-        {usesSolar && <DetailCard title="Ressource solaire du site">
-          <div className="configurationFields">
-            <label>Heures solaires du mois de référence (facultatif)<Input type="number" min=".1" max={12} step=".1" value={solarHours} onChange={event => setSolarHours(event.target.value)} /></label>
-            <label>Mois et source des données<Input value={solarSource} placeholder="Ex. juillet · Global Solar Atlas" onChange={event => setSolarSource(event.target.value)} /></label>
-          </div>
-          <p className="detailCardNote">Utilisez les heures solaires équivalentes du mois de dimensionnement. Djúa utilise l’hypothèse de l’organisation pour l’estimation si les champs restent vides.</p>
-        </DetailCard>}
         {reasons.length > 0 && !unavailable && <p className="recommendationAdvice"><Lightbulb size={20} />Une revue technique sera nécessaire avant de finaliser le devis. {reasons.join(' · ')}</p>}
         {status && <p role="status">{status}</p>}
         <footer className="recommendationQuoteActions"><Button secondary disabled={unavailable} onClick={() => saveRecommendation(false)}><Bookmark size={16} />Enregistrer comme brouillon</Button><Button disabled={unavailable} onClick={() => saveRecommendation(true)}>{isNewSizing ? 'Continuer vers les coordonnées' : 'Passer aux options de paiement'} <ArrowRight size={18} /></Button></footer>
@@ -147,6 +138,10 @@ export function RecommendationPage({ project }: { project: { company: boolean; c
           <dl><div><dt>Appareils à alimenter</dt><dd>{applianceCount}</dd></div>{!unavailable && <div><dt>Solution retenue</dt><dd>{sizingSolutions[selected].title}</dd></div>}</dl>
         </section>
         {site && <SizingSiteSummary site={site} electricity={electricity ?? undefined} />}
+        {usesSolar && <DetailCard title="Ressource solaire de la zone">
+          <div role="status">{seasonalSolar ? <><strong>{seasonalSolar.hours.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} h solaires équivalentes par jour</strong><p className="detailCardNote">{seasonalSolar.source} · mois le moins ensoleillé</p></>
+            : <p className="detailCardNote">{solarLoading ? 'Recherche des données solaires…' : 'Estimation à partir de l’hypothèse solaire de l’organisation.'}</p>}</div>
+        </DetailCard>}
       </aside>
     </div>
   </section>

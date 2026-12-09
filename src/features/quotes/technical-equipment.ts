@@ -6,6 +6,37 @@ import { getCatalogueProducts } from '../catalogue/data'
 
 const units = { panels: 'W', battery: 'kWh', inverter: 'kVA' } as const
 const productReference = (product: CatalogueProduct) => product.name + ' · ' + product.brand
+function reviewCatalogueProduct(catalogue: ReturnType<typeof technicalCatalogue>, kind: TechnicalEquipmentKind, review: TechnicalReviewInput) {
+  return catalogue(kind).find(product => productReference(product) === review.equipment[kind]?.name)
+}
+
+export function catalogueReviewFacts(technical: SizingTechnical, review: TechnicalReviewInput, catalogue = technicalCatalogue()) {
+  const panel = reviewCatalogueProduct(catalogue, 'panels', review)?.sizingSpecs
+  const inverter = reviewCatalogueProduct(catalogue, 'inverter', review)
+  const specs = inverter?.sizingSpecs
+  return {
+    panelArea: panel?.lengthMm && panel.widthMm ? panel.lengthMm * panel.widthMm / 1_000_000 : undefined,
+    inverterContinuousKva: inverter ? catalogueRating(inverter, 'kVA') || undefined : undefined,
+    inverterContinuousKw: specs?.continuousKw,
+    inverterSurgeKva: technical.solution === 'solar' ? specs?.gridPeakKva : specs?.backupPeakKva,
+    inverterPhase: specs?.phase,
+    panelSource: panel?.source,
+    inverterSource: specs?.source,
+  }
+}
+
+export function reviewWithCatalogueFacts(technical: SizingTechnical, review: TechnicalReviewInput, facts = catalogueReviewFacts(technical, review)): TechnicalReviewInput {
+  const suppliedStartup = technical.startup?.kva ?? (technical.backup?.surgeVa ?? 0) / 1000
+  return {
+    ...review,
+    panelArea: facts.panelArea ?? review.panelArea,
+    inverterContinuousKva: facts.inverterContinuousKva ?? review.inverterContinuousKva,
+    inverterContinuousKw: facts.inverterContinuousKw ?? review.inverterContinuousKw,
+    inverterSurgeKva: facts.inverterSurgeKva ?? review.inverterSurgeKva,
+    loadSurgeKva: Math.max(suppliedStartup, review.loadSurgeKva),
+  }
+}
+
 const catalogueLine = (kind: TechnicalEquipmentKind, product: CatalogueProduct, quantity: number): QuoteLineItem => ({
   kind, name: product.name, catalogueProduct: productReference(product), quantity,
   details: [product.brand, product.detail].filter(Boolean).join(' · '),
@@ -39,7 +70,7 @@ export function reviewedEquipment(technical: SizingTechnical, review: TechnicalR
   const capacity = { panelsKw: 0, batteryKwh: 0, inverterKva: 0 }
   for (const kind of technicalEquipmentKinds(technical.solution)) {
     const selection = review.equipment[kind]
-    const product = catalogue(kind).find(candidate => productReference(candidate) === selection?.name)
+    const product = reviewCatalogueProduct(catalogue, kind, review)
     if (!selection || !product) throw new Error('Sélectionnez un modèle actif et tarifé du catalogue pour chaque équipement.')
     if (kind === 'inverter' && selection.quantity !== 1) throw new Error('Retenez un seul onduleur dont les caractéristiques couvrent le projet.')
     const total = catalogueRating(product, units[kind]) * selection.quantity

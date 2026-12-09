@@ -600,6 +600,32 @@ test('Backup sizing uses selected loads, and seasonal solar hours affect the arr
   assert.ok(winter.panelCount > summer.panelCount)
   assert.equal(sizeRecommendation('backup', energy, policy, { backup }).autonomyHours, 2)
 })
+test('NASA POWER reference uses the lowest of twelve valid monthly irradiance means', () => {
+  const { parsePowerClimatology, cachedCitySolar } = loadTypescript('src/features/solar-resource/nasa-power.ts')
+  const { shopCities } = loadTypescript('src/domain/shop-location.ts')
+  const parameter = 'ALLSKY_SFC_SW_DWN'
+  const months = { JAN: 4.8, FEB: 4.9, MAR: 5.1, APR: 4.9, MAY: 4.4, JUN: 3.97, JUL: 4.1, AUG: 4.2, SEP: 4.4, OCT: 4.4, NOV: 4.6, DEC: 4.5, ANN: 1 }
+  const payload = { header: { range: 'January 2001 - December 2025' }, parameters: { [parameter]: { units: 'kW-hr/m^2/day' } }, properties: { parameter: { [parameter]: months } } }
+  const resource = parsePowerClimatology(payload, 'Kinshasa')
+  assert.equal(resource.hours, 3.97)
+  assert.match(resource.source, /^juin · NASA POWER · Kinshasa \(2001–2025\)$/)
+  assert.equal(resource.provider, 'nasa-power')
+  assert.ok(shopCities.every(city => cachedCitySolar(city)?.city === city))
+  assert.equal(cachedCitySolar('inconnue'), undefined)
+  assert.equal(cachedCitySolar('constructor'), undefined)
+  months.JUN = -999
+  assert.equal(parsePowerClimatology(payload, 'Kinshasa'), undefined)
+  months.JUN = 4
+  payload.parameters[parameter].units = 'W/m²'
+  assert.equal(parsePowerClimatology(payload, 'Kinshasa'), undefined)
+})
+test('Sizing carries a known startup requirement and flags a motor with missing data', () => {
+  const { sizingStartup } = loadTypescript('src/domain/sizing-technical.ts')
+  const tools = [{ name: 'Pompe à eau', watts: 500, hours: 2 }]
+  assert.deepEqual(sizingStartup(tools, 2800), { kva: 2.8, needsVerification: false })
+  assert.deepEqual(sizingStartup(tools, 0), { kva: undefined, needsVerification: true })
+  assert.equal(sizingStartup([{ ...tools[0], name: 'Télévision' }], 0).needsVerification, false)
+})
 test('Technical review flags complex projects and checks site, surge, usable capacity and stock', () => {
   const { sizingReviewReasons, technicalReviewError } = loadTypescript('src/domain/sizing-technical.ts')
   const technical = { solution: 'hybrid', electricity: { connected: 'yes', connection: 'single' }, requiredInverterKva: 2.5, solarTargetKwh: 2, performanceRatio: 80, batteryReserveKwh: 2, backup: { hours: 4, loads: ['Pompe'], energyKwh: 2, surgeVa: 0 } }

@@ -8,7 +8,7 @@ export type BackupNeeds = {
   startSurgeVa: number
 }
 
-export type SeasonalSolar = { hours: number; source: string }
+export type SeasonalSolar = { hours: number; source: string; provider?: 'nasa-power'; city?: string }
 
 export function sizeBackupNeeds(items: Appliance[], needs: BackupNeeds) {
   const critical = items.filter(item => needs.applianceIds.includes(item.id))
@@ -21,6 +21,11 @@ export function sizeBackupNeeds(items: Appliance[], needs: BackupNeeds) {
     surgeVa: needs.startSurgeVa,
     motorLoad: critical.some(item => /pompe|ascenseur|moteur/i.test(item.name)),
   }
+}
+
+export function sizingStartup(items: Appliance[], suppliedVa: number) {
+  const motor = items.some(item => item.watts > 0 && item.hours > 0 && /pompe|ascenseur|moteur|compresseur|réfrigérateur|congélateur|climatiseur|lave.linge/i.test(item.name))
+  return { kva: suppliedVa > 0 ? suppliedVa / 1000 : undefined, needsVerification: motor && suppliedVa <= 0 }
 }
 
 export type SizingTechnical = {
@@ -41,6 +46,7 @@ export type SizingTechnical = {
   seasonalSolar?: SeasonalSolar
   requiredInverterKva: number
   requiredInverterKw?: number
+  startup?: { kva?: number; needsVerification: boolean }
   batteryReserveKwh: number
   backup?: {
     hours: number
@@ -119,8 +125,10 @@ export function technicalReviewError(technical: SizingTechnical, review: Technic
   if (!positive(review.inverterContinuousKva) || review.inverterContinuousKva > capacity.inverterKva || review.inverterContinuousKva < technical.requiredInverterKva) return 'La puissance continue vérifiée de l’onduleur doit couvrir le besoin retenu.'
   if (!positive(review.inverterContinuousKw) || review.inverterContinuousKw > review.inverterContinuousKva || review.inverterContinuousKw < (technical.requiredInverterKw ?? 0)) return 'Vérifiez la puissance active continue de l’onduleur en kW.'
   if (!['single', 'three'].includes(review.phase) || (technical.electricity.connected === 'yes' && ['single', 'three'].includes(technical.electricity.connection) && review.phase !== technical.electricity.connection)) return 'Confirmez la phase vérifiée et sa compatibilité avec le raccordement.'
-  const requestedSurge = (technical.backup?.surgeVa ?? 0) / 1000
-  if (!Number.isFinite(review.loadSurgeKva) || review.loadSurgeKva < requestedSurge || (technical.backup?.motorLoad && review.loadSurgeKva <= 0) || !positive(review.inverterSurgeKva) || review.inverterSurgeKva < Math.max(review.loadSurgeKva, review.inverterContinuousKva)) return 'Vérifiez que la puissance de pointe de l’onduleur couvre le démarrage des appareils.'
+  const requestedSurge = technical.startup?.kva ?? (technical.backup?.surgeVa ?? 0) / 1000
+  const needsStartupCheck = technical.startup?.needsVerification ?? Boolean(technical.backup?.motorLoad)
+  const availableSurge = review.inverterSurgeKva || review.inverterContinuousKva
+  if (!Number.isFinite(review.loadSurgeKva) || review.loadSurgeKva < requestedSurge || (needsStartupCheck && review.loadSurgeKva <= 0) || !positive(availableSurge) || availableSurge < Math.max(review.loadSurgeKva, review.inverterContinuousKva)) return 'Vérifiez que la puissance de pointe de l’onduleur couvre le démarrage des appareils.'
   if (technical.backup) {
     if (!percent(review.batteryUsablePercent) || !percent(review.dischargeEfficiencyPercent)) return 'Renseignez la capacité utile et le rendement de décharge en pourcentage.'
     const usable = capacity.batteryKwh * review.batteryUsablePercent * review.dischargeEfficiencyPercent / 10000

@@ -8,7 +8,7 @@ import { sizingDraftStorage, selectedWorkspaceShop, workspaceActor, workspacePer
 import { canReadDemoQuote, canReadQuote, quoteShop } from './quote-access'
 import { nextDocumentReference, readWorkspaceSettings, readPersonalSettings } from '../settings/data'
 import { quoteRecords } from './quote-records'
-import { quotedSizingEquipment, reviewedEquipment } from './technical-equipment'
+import { catalogueReviewFacts, quotedSizingEquipment, reviewedEquipment, reviewWithCatalogueFacts } from './technical-equipment'
 
 const key = 'djua-configured-quotes-v1'
 export const quotesChanged = 'djua-quotes-changed'
@@ -117,18 +117,21 @@ export function submitConfiguredQuoteReview(id: string, revision: string | undef
     action: 'Corrections demandées', actionCopy: notes,
   })
   const { items, capacity } = reviewedEquipment(technical, review)
-  const issue = technicalReviewError(technical, review, capacity)
+  const facts = catalogueReviewFacts(technical, review)
+  if (facts.inverterPhase && facts.inverterPhase !== review.phase) throw new Error('La phase de l’onduleur du catalogue ne correspond pas à la phase vérifiée.')
+  const checkedReview = reviewWithCatalogueFacts(technical, review, facts)
+  const issue = technicalReviewError(technical, checkedReview, capacity)
   if (issue) throw new Error(issue)
   const fromCatalogue = items.map(item => ({ ...item, unitPrice: Math.round(item.unitPrice * previous.policy!.documents.exchangeRate * 100) / 100 }))
   const services = (previous.items ?? []).filter(item => item.kind === 'installation' || item.kind === 'cables' || item.kind === 'mounting')
   const system = [
     capacity.panelsKw > 0 && formatSizingNumber(capacity.panelsKw) + ' kWc',
     capacity.batteryKwh > 0 && formatSizingNumber(capacity.batteryKwh) + ' kWh',
-    formatSizingNumber(review.inverterContinuousKva) + ' kVA',
+    formatSizingNumber(checkedReview.inverterContinuousKva) + ' kVA',
   ].filter(Boolean).join(' · ')
   return saveReviewedQuote({
     ...quoteWithItems(previous, [...fromCatalogue, ...services]), system, updatedAt: at, preliminarySizing: undefined,
-    technicalReview: { ...decision, state: 'approved', checks: structuredClone(review) },
+    technicalReview: { ...decision, state: 'approved', checks: structuredClone(checkedReview) },
     action: 'Terminer le devis', actionCopy: 'Revue technique validée',
   })
 }

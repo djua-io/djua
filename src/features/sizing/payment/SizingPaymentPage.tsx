@@ -3,7 +3,7 @@ import { useWorkspaceSettings } from '../../settings/preferences'
 import { createConfiguredQuote, quotedSizingEquipment } from '../../quotes'
 import { useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, CalendarDays, CreditCard, SolarPanel } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CreditCard, SolarPanel } from 'lucide-react'
 import { type PaymentMode } from '../../../domain/financing'
 import { sizing, type Appliance } from '../../../domain/sizing'
 import { sizingCustomerError, type SizingCustomerContext } from '../../../domain/sizing-customer'
@@ -12,12 +12,15 @@ import { formatSizingSiteAddress } from '../../../domain/sizing-site-address'
 import { formatSizingNumber as number, legacyRecommendationKey, sizingRecommendationKey, sizingSolutions, solutionRequiresGrid, validSizingRecommendation, type SizingRecommendation } from '../../../domain/sizing-recommendation'
 import { sizingReviewReasons } from '../../../domain/sizing-technical'
 import { sizingDraftStorage } from '../../../features/access/workspace'
-import { Button, ChoiceGroup, DetailCard, DetailLayout, Page } from '../../../shared/ui'
+import { Button, DetailCard, DetailLayout, Page } from '../../../shared/ui'
+import { IllustratedChoices, type IllustratedOption } from '../IllustratedChoices'
 import { readSizingPaymentMode, saveSizingPaymentMode } from './payment-repository'
 import { readSizingElectricity } from '../electricity/sizing-electricity-draft'
 import { SIZING_CUSTOMER_CONTEXT_KEY } from '../customer-details/SizingCustomerDetailsPage'
 import { readSizingSite } from '../installation-site/sizing-site-draft'
 import { readSizingFlow, sizingCustomerPath, sizingRecommendationPath } from '../sizing-flow'
+import cashArt from './illustrations/cash-payment.png'
+import monthlyArt from './illustrations/monthly-payment.png'
 import './sizing-payment.css'
 
 /** Select a payment mode; the monthly duration belongs to the system, not this form. */
@@ -42,11 +45,13 @@ export function SizingPaymentPage({role = 'sales'}: {role?:SettingsRole}) {
     const customer = sizingDraftStorage.get<SizingCustomerContext | null>(SIZING_CUSTOMER_CONTEXT_KEY, null)
     if (!customer || sizingCustomerError(customer) || customer.address !== formatSizingSiteAddress(readSizingSite(flow).address)) return <Navigate replace to={sizingCustomerPath(flow)} />
   }
-  const selectPayment = (value: string) => {
-    const mode: PaymentMode = value === 'cash' ? 'cash' : 'plan'
+  const selectPayment = (mode: PaymentMode) => {
     saveSizingPaymentMode(mode)
     setPayment(mode)
   }
+  const paymentOptions: IllustratedOption<PaymentMode>[] = []
+  if (settings.quotes.cashEnabled) paymentOptions.push({ value: 'cash', label: 'Paiement comptant', image: cashArt, detail: 'Un seul règlement' })
+  if (settings.quotes.planEnabled) paymentOptions.push({ value: 'plan', label: 'Paiement mensuel', image: monthlyArt, detail: `${settings.quotes.defaultDuration} mensualités` })
   const createQuote = () => {
     if (!canCreate) return
     try { saveSizingPaymentMode(payment); const quote = createConfiguredQuote(payment,role,id,flow); navigate('/devis/' + encodeURIComponent(quote.id)) } catch(cause) { setError(cause instanceof Error ? cause.message : 'Création impossible.') }
@@ -60,11 +65,7 @@ export function SizingPaymentPage({role = 'sales'}: {role?:SettingsRole}) {
       </dl>{system.solution && <p className="detailCardNote">{preliminarySizingText}</p>}{reviewRequired && <p className="detailCardNote">Ce devis restera en brouillon jusqu’à la revue d’un technicien.</p>}</> : <p className="detailCardNote">Revenez à la recommandation pour choisir une solution adaptée au site.</p>}
     </DetailCard>}>
       <DetailCard title="Comment le client souhaite-t-il payer ?" meta={<CreditCard size={20} />}>
-        <ChoiceGroup label="Mode de paiement" value={payment} onChange={selectPayment} options={[...(settings.quotes.cashEnabled ? [{ value: 'cash', label: 'Paiement comptant' }] : []), ...(settings.quotes.planEnabled ? [{ value: 'plan', label: 'Paiement mensuel' }] : [])]} />
-        <div className="sizingPaymentSelection" role="status">
-          {payment === 'cash' ? <CreditCard size={22} /> : <CalendarDays size={22} />}
-          <div><b>{payment === 'cash' ? 'Un règlement unique' : 'Paiement chaque mois'}</b><p>{payment === 'cash' ? 'Le client règle le devis en une seule fois, sans mensualités.' : 'Durée définie automatiquement par le système : ' + settings.quotes.defaultDuration + ' mois.'}</p></div>
-        </div>
+        <IllustratedChoices label="Mode de paiement" value={payment} onChange={selectPayment} options={paymentOptions} />
       </DetailCard>
       {error && <p role="alert">{error}</p>}<div className="sizingPaymentActions"><Button secondary type="button" onClick={() => navigate(isNewSizing ? sizingCustomerPath(flow) : sizingRecommendationPath(flow, id || 'jean'))}><ArrowLeft size={16} />{isNewSizing ? 'Retour aux coordonnées' : 'Retour à la recommandation'}</Button><Button type="button" disabled={!canCreate} onClick={createQuote}>Créer le devis<ArrowRight size={18} /></Button></div>
     </DetailLayout>

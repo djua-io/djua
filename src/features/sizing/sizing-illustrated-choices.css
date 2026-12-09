@@ -1,0 +1,60 @@
+.sizingSiteChoices { min-width: 0; padding: 0; border: 0; margin: 0; }
+.sizingSiteChoices legend { padding: 0; margin-bottom: 10px; color: #303e55; font-weight: 650; }
+.sizingSiteOptions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sizingSiteOptions--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sizingSiteOptions--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sizingSiteChoices .sizingSiteOption {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 126px;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid #dce3eb;
+  border-radius: 10px;
+  background: #fff;
+  color: #17243a;
+  cursor: pointer;
+  text-align: center;
+  font-weight: 650;
+}
+.sizingSiteChoices .sizingSiteOption input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.sizingSiteOption img { width: min(100%, 126px); height: 84px; object-fit: contain; }
+.sizingSiteChoices--compact .sizingSiteOption { min-height: 88px; gap: 4px; }
+.sizingSiteChoices--compact .sizingSiteOption img { width: min(100%, 81px); height: 50px; }
+.sizingSiteOptionCheck {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  top: 8px;
+  right: 8px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid #dce3eb;
+  color: transparent;
+  background: #fff;
+}
+.sizingSiteChoices .sizingSiteOption:hover { border-color: #ffb48a; }
+.sizingSiteChoices .sizingSiteOption:has(input:checked) { border-color: var(--color-primary); background: #fff5ee; }
+.sizingSiteOption:has(input:checked) .sizingSiteOptionCheck { color: #fff; border-color: var(--color-primary); background: var(--color-primary); }
+.sizingSiteOption:has(input:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.sizingSiteOptions--1 { grid-template-columns: 1fr; }
+.sizingSiteOption small { color: #5c6b80; font-size: 13px; font-weight: 400; }
+@container (max-width: 520px) {
+  .sizingSiteOptions--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 420px) {
+  .sizingSiteOptions--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

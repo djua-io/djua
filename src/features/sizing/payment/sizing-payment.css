@@ -1,13 +1,9 @@
 .sizingPaymentPage { max-width:1440px; }
 .sizingPaymentPage > .muted { margin:8px 0 24px; }
-.sizingPaymentPage .choiceGroup { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-.sizingPaymentPage .choiceGroup legend { margin-bottom:12px; }
-.sizingPaymentPage .choiceGroup label.choiceOption { min-height:92px; padding:18px; font-size:16px; font-weight:600; }
-.sizingPaymentSelection { display:flex; align-items:flex-start; gap:12px; padding:18px; border:1px solid #e8e8e8; border-radius:10px; background:#fcfcfc; }
-.sizingPaymentSelection > svg { flex-shrink:0; color:#ff5a00; margin-top:2px; }
-.sizingPaymentSelection b { font-size:16px; }
-.sizingPaymentSelection p { color:#657695; margin:6px 0 0; font-size:14px; line-height:1.6; }
+.sizingPaymentPage .sizingSiteOptions { gap: 12px; }
+.sizingPaymentPage .sizingSiteOption { min-height: 162px; padding: 16px; }
+.sizingPaymentPage .sizingSiteOption img { height: 90px; }
 .sizingPaymentFacts { grid-template-columns:minmax(0,1fr) auto; }
 .sizingPaymentActions { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
-@media(max-width:620px) { .sizingPaymentPage .choiceGroup { grid-template-columns:1fr; } .sizingPaymentActions { flex-direction:column-reverse; align-items:stretch; } }
+@media(max-width:550px) { .sizingPaymentPage .sizingSiteOptions { grid-template-columns:1fr; } .sizingPaymentActions { flex-direction:column-reverse; align-items:stretch; } }
 .sizingPaymentFact { display: contents; }
