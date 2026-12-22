@@ -32,9 +32,11 @@ function PowerChart({ range, back, setBack, connecting }: {
   const windowMs = end - start
   const date = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Kinshasa', day: 'numeric', month: 'short' })
   const tick = (t: number) => windowMs === 86400000 ? clock.format(t).slice(0, 5) : date.format(t)
-  const peak = Math.max(0.001, ...shown.flatMap(p => [p.solar ?? 0, p.load ?? 0]))
+  const powers = shown.flatMap(p => [p.solar ?? 0, p.load ?? 0])
+  const floor = Math.min(0, ...powers)
+  const peak = Math.max(0, ...powers)
   const x = (time: number) => 44 + (time - start) / windowMs * 746
-  const y = (value: number) => 188 - value / peak * 160
+  const y = (value: number) => 188 - (value - floor) / (peak - floor || 1) * 160
   return <section className="installationCard energyChart">
     <header><h2>Puissance mesurée (W)</h2><div className="chartDateControl">
       <button type="button" className="chartDateShift" aria-label="Période précédente" disabled={!older} onClick={() => setBack(back + 1)}><I.ChevronLeft size={16}/></button>
