@@ -1,3 +1,4 @@
+import { demoBoxId } from '../../domain/demo-telemetry'
 import { ChevronLeft, ChevronRight, Search, SolarPanel } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { InstallationSummary } from '../../domain/installations'
@@ -44,13 +45,15 @@ export function InstallationListTable({ installations, allInstallations, status,
         <colgroup><col className="installationIdentityColumn" /><col className="installationClientColumn" /><col className="installationProductionColumn" /><col className="installationConsumptionColumn" /><col className="installationIntegrityColumn" /><col className="installationLastDataColumn" /></colgroup>
         <thead><tr><th scope="col">Installation</th><th scope="col">Client</th><th scope="col">Production</th><th scope="col">Consommation</th><th scope="col">Intégrité</th><th scope="col">Dernière donnée</th></tr></thead>
         <tbody>{installations.map(item => {
+          const demo = item.id === demoBoxId
+          const powerBadge = (value: string) => value === '—' ? 'offline' : value.includes('partielle') ? 'watch' : 'normal'
           const needsCheck = item.positionNeedsCheck || item.integrityNeedsCheck
           const path = '/installations/' + encodeURIComponent(item.id)
           return <tr key={item.id} aria-label={`Ouvrir ${item.id} · ${item.client}`} {...activatableRow(() => navigate(path))}>
             <td><Link className="installationListIdentity" to={path}><b>{item.id}</b><small>{item.address}</small></Link></td>
             <td><div className="installationListClient"><b>{item.client}</b>{item.phone ? <PhoneLink phone={item.phone} /> : <small>Téléphone non renseigné</small>}</div></td>
-            <td><InstallationStatusBadge text={item.production} kind={item.production === 'Apprentissage' ? 'offline' : item.production === 'Normale' ? 'normal' : item.production === 'Plus élevée' ? 'high' : 'low'} /></td>
-            <td><InstallationStatusBadge text={item.consumption} kind={item.consumption === 'Apprentissage' ? 'offline' : item.consumption === 'Normale' ? 'normal' : item.consumption === 'Plus faible' ? 'low' : 'high'} /></td>
+            <td><InstallationStatusBadge text={item.production} kind={demo ? powerBadge(item.production) : item.production === 'Apprentissage' ? 'offline' : item.production === 'Normale' ? 'normal' : item.production === 'Plus élevée' ? 'high' : 'low'} /></td>
+            <td><InstallationStatusBadge text={item.consumption} kind={demo ? powerBadge(item.consumption) : item.consumption === 'Apprentissage' ? 'offline' : item.consumption === 'Normale' ? 'normal' : item.consumption === 'Plus faible' ? 'low' : 'high'} /></td>
             <td><InstallationStatusBadge text={needsCheck ? 'À vérifier' : 'Confirmée'} kind={needsCheck ? 'watch' : 'secure'} /></td>
             <td className="installationListLastData">{item.last}</td>
           </tr>

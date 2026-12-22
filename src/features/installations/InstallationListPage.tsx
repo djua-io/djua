@@ -9,7 +9,8 @@ import { useOrganizationFilters } from '../access/operational-filters'
 import { readWorkspaceSettings } from '../settings/data'
 import { operationalDateKey } from '../../domain/operational-filters'
 import { workspaceManager } from '../../domain/workspace-access'
-import { addInstallation, installationShop, readInstallationRecords } from './commissioned-installations'
+import { addInstallation, demoInstallation, installationShop, readInstallationRecords } from './commissioned-installations'
+import { useDemoTelemetry } from './useDemoTelemetry'
 import { InstallationListTable } from './InstallationListTable'
 import { InstallationKpis } from './InstallationKpis'
 
@@ -46,7 +47,9 @@ export function InstallationListPage(){
   const [query,setQuery]=useState('')
   const [filters,setFilters]=useState(defaultInstallationFilters)
   const [status,setStatus]=useState<'all' | InstallationSummary['status']>('all')
-  const [installations,setInstallations]=useState<InstallationSummary[]>(readInstallationRecords)
+  const [records,setInstallations]=useState<InstallationSummary[]>(readInstallationRecords)
+  const telemetry = useDemoTelemetry(records.includes(demoInstallation.summary))
+  const installations = records.map(item => item === demoInstallation.summary ? telemetry.summary : item)
   const [params, setParams] = useSearchParams()
   const addingInstallation = params.get('action') === 'nouveau'
   const closeCreation = () => setParams(current => {

@@ -4,6 +4,12 @@ import { browserStorage } from '../../shared/lib/browser-storage'
 import { isDemoWorkspace, organizationStorageKey, workspaceActor, workspaceShops } from '../access/workspace'
 import { readAssignedInstallationIds } from '../operations/data'
 import { installationRecords } from './installation-records'
+import { demoBoxId, demoTelemetry } from '../../domain/demo-telemetry'
+
+export const demoInstallation: CommissionedInstallation = {
+  summary: demoTelemetry(null, 0).summary, shopId: 'demo-gombe', boxId: demoBoxId, hasBox: true,
+  commissioningId: '', quoteId: '', kit: '', latitude: '', longitude: '', validatedAt: '', readings: null,
+}
 
 const key = 'djua-commissioned-installations-v1'
 const organization = () => workspaceActor()?.organizationId || demoOrganizationId
@@ -11,6 +17,7 @@ export const readCommissionedInstallations = (organizationId = organization()) =
 export const saveCommissionedInstallations = (records: CommissionedInstallation[]) => browserStorage.set(organizationStorageKey(organization(), key), records)
 
 export function installationShop(id: string, organizationId = organization()) {
+  if (organizationId === demoOrganizationId && id === demoBoxId) return demoInstallation.shopId!
   const record = readCommissionedInstallations(organizationId).find(item => item.summary.id === id)
   return workspaceShopId(record?.shopId) || (organizationId === demoOrganizationId ? demoRecordShop(id) || demoRecordShop(record?.quoteId || '') : '')
 }
@@ -23,10 +30,14 @@ function hasInstallationAccess(id: string, owned: Set<string>) {
   return actor.role === 'sales' && (readCommissionedInstallations().some(item => item.summary.id === id && item.ownerId === actor.id) || (isDemoWorkspace() && installationShop(id) === 'demo-gombe' && actor.id === 'sales'))
 }
 
-export const findCommissionedInstallation = (id: string) => readInstallationRecords().some(record => record.id === id) ? readCommissionedInstallations().find(record => record.summary.id === id) : undefined
+export function findCommissionedInstallation(id: string) {
+  if (!readInstallationRecords().some(record => record.id === id)) return undefined
+  if (isDemoWorkspace() && id === demoBoxId) return demoInstallation
+  return readCommissionedInstallations().find(record => record.summary.id === id)
+}
 
 export function readInstallationRecords() {
-  const fixtures = isDemoWorkspace() ? installationRecords : []
+  const fixtures = isDemoWorkspace() ? [demoInstallation.summary, ...installationRecords] : []
   const saved = readCommissionedInstallations().map(record => ({ ...record.summary, addedAt: record.summary.addedAt || record.validatedAt || undefined })).filter(record => !fixtures.some(existing => existing.id === record.id))
   const assigned = workspaceActor() ? readAssignedInstallationIds() : new Set<string>()
   return [...saved, ...fixtures].filter(record => hasInstallationAccess(record.id, assigned))

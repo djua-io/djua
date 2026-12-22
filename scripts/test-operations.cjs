@@ -16,6 +16,27 @@ const navigation = loadTypescript('src/app/navigation.ts')
 const dashboard = loadTypescript('src/domain/dashboard.ts')
 let checks = 0
 function test(name, run) { run(); checks++; console.log('PASS', name) }
+test('Demo telemetry uses receipt time, expires after three intervals and recovers', () => {
+  const { demoBoxId, demoTelemetry } = loadTypescript('src/domain/demo-telemetry.ts')
+  const now = Date.now()
+  const sample = { device_id: demoBoxId, received_at: new Date(now).toISOString(), data: {
+    kit_id: demoBoxId, interval_seconds: 10, solar: { valid: true, power_w: 0 },
+    consumption: { total_power_w: 9.84, complete: false }, battery: { valid: false, voltage_v: 12 },
+  } }
+  const fresh = demoTelemetry(sample, now + 29999)
+  assert.equal(fresh.online, true)
+  assert.equal(fresh.summary.production, '0 W')
+  assert.equal(fresh.summary.consumption, '9,84 W (partielle)')
+  assert.equal(fresh.battery, '—')
+  for (const payload of [null, {}, sample, { ...sample, received_at: 'invalid' }]) {
+    const stale = demoTelemetry(payload, now + 30000)
+    assert.equal(stale.online, false)
+    assert.equal(stale.summary.production, '—')
+    assert.match(stale.summary.last, /Hors ligne/)
+  }
+  assert.equal(demoTelemetry({ ...sample, device_id: 'other' }, now).online, false)
+  assert.equal(demoTelemetry({ ...sample, received_at: new Date(now + 40000).toISOString() }, now + 40000).online, true)
+})
 const ready = { id: 'MES-1', status: 'Planifiée', kit: 'Kit solaire validé', technicianId: 'T1', scheduledDate: '2026-11-05', latitude: '-4.3', longitude: '15.3', hasBox: true, boxId: 'DJB-1', checks: ['equipment', 'tests', 'handover', 'record'], holdReason: '', workflow: { version: 2, site: [], timeSlot: '08:00 – 12:00', readings: null, finalConfirmed: false } }
 test('Planning requires a real date, installer and time slot; unplanned dossiers cannot finish', () => {
   assert.ok(commissioning.commissioningTransitionError({ ...ready, status: 'À planifier' }, 'Terminée'))
