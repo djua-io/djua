@@ -1,3 +1,4 @@
+import { subscribeDemoTelemetry } from './demo-mqtt'
 import { useEffect, useState } from 'react'
 import { demoBoxId, demoTelemetry } from '../../domain/demo-telemetry'
 
@@ -5,6 +6,7 @@ export function useDemoTelemetry(enabled: boolean) {
   const [reading, setReading] = useState(() => demoTelemetry(null, Date.now()))
   useEffect(() => {
     if (!enabled) return
+    if (!['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)) return subscribeDemoTelemetry(setReading)
     let controller: AbortController | undefined
     async function refresh() {
       controller = new AbortController()

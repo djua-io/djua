@@ -1,0 +1,52 @@
+import { demoBoxId, demoTelemetry } from '../../domain/demo-telemetry'
+
+const topic = 'djua/test/' + demoBoxId + '/telemetry'
+
+// The ESP32 publishes its own clock, which can drift. Like the local API,
+// timestamp only newly delivered messages, never a retained broker snapshot.
+export function decodeTelemetry(message: string, receivedAt: number) {
+  try {
+    const data = JSON.parse(message)
+    if (data?.kit_id !== demoBoxId || data.schema_version !== 3 ||
+        !Number.isFinite(data.uptime_ms) || !Number.isFinite(data.interval_seconds) ||
+        data.interval_seconds <= 0 || data.interval_seconds > 60) return
+    return { device_id: demoBoxId, received_at: new Date(receivedAt).toISOString(), data }
+  } catch {
+    return
+  }
+}
+
+export function subscribeDemoTelemetry(update: (reading: ReturnType<typeof demoTelemetry>) => void) {
+  let disposed = false
+  let latest: ReturnType<typeof decodeTelemetry>
+  let disconnect: (() => void) | undefined
+  const refresh = () => update(demoTelemetry(latest, Date.now()))
+  const timer = setInterval(refresh, 5000)
+
+  void import('mqtt').then(({ connect }) => {
+    if (disposed) return
+    // Published read-only test account at https://test.mosquitto.org/
+    const client = connect('wss://test.mosquitto.org:8091/mqtt', {
+      username: 'ro', password: 'readonly', reconnectPeriod: 5000,
+      forceNativeWebSocket: true, connectTimeout: 90000, resubscribe: false,
+    })
+    disconnect = () => client.end(true)
+    client.on('connect', () => {
+      client.subscribe(topic, error => { if (error && !disposed) client.reconnect() })
+    })
+    client.on('message', (name, bytes, packet) => {
+      if (disposed || name !== topic || packet.retain || bytes.length > 32768) return
+      const next = decodeTelemetry(bytes.toString(), Date.now())
+      if (!next) return
+      latest = next
+      refresh()
+    })
+    client.on('error', () => { if (!disposed) refresh() })
+  }).catch(() => { if (!disposed) refresh() })
+
+  return () => {
+    disposed = true
+    clearInterval(timer)
+    disconnect?.()
+  }
+}

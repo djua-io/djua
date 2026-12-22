@@ -37,6 +37,20 @@ test('Demo telemetry uses receipt time, expires after three intervals and recove
   assert.equal(demoTelemetry({ ...sample, device_id: 'other' }, now).online, false)
   assert.equal(demoTelemetry({ ...sample, received_at: new Date(now + 40000).toISOString() }, now + 40000).online, true)
 })
+test('Public box feed normalizes fresh V3 messages and ignores unrelated or malformed data', () => {
+  const { decodeTelemetry } = loadTypescript('src/features/installations/demo-mqtt.ts')
+  const { demoBoxId, demoTelemetry } = loadTypescript('src/domain/demo-telemetry.ts')
+  const now = Date.now()
+  const data = { kit_id: demoBoxId, schema_version: 3, uptime_ms: 10000, interval_seconds: 10,
+    timestamp: '2000-01-01T00:00:00Z', solar: { valid: true, power_w: 16 } }
+  const sample = decodeTelemetry(JSON.stringify(data), now)
+  assert.equal(demoTelemetry(sample, now).summary.production, '16 W')
+  assert.equal(demoTelemetry(sample, now + 30000).online, false)
+  assert.equal(decodeTelemetry('bad json', now), undefined)
+  for (const patch of [{ kit_id: 'other' }, { interval_seconds: 9999 }, { uptime_ms: null }, { schema_version: 0 }]) {
+    assert.equal(decodeTelemetry(JSON.stringify({ ...data, ...patch }), now), undefined)
+  }
+})
 const ready = { id: 'MES-1', status: 'Planifiée', kit: 'Kit solaire validé', technicianId: 'T1', scheduledDate: '2026-11-05', latitude: '-4.3', longitude: '15.3', hasBox: true, boxId: 'DJB-1', checks: ['equipment', 'tests', 'handover', 'record'], holdReason: '', workflow: { version: 2, site: [], timeSlot: '08:00 – 12:00', readings: null, finalConfirmed: false } }
 test('Planning requires a real date, installer and time slot; unplanned dossiers cannot finish', () => {
   assert.ok(commissioning.commissioningTransitionError({ ...ready, status: 'À planifier' }, 'Terminée'))
