@@ -1,3 +1,4 @@
+import { DemoOverview } from './DemoOverview'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowRight, ClipboardCheck, House, MapPin, Phone, Radio, ShieldCheck, UserRound, Wrench } from 'lucide-react'
 import { DetailCard, DetailLayout, TableEmptyState } from '../../shared/ui'
@@ -21,12 +22,14 @@ export function CommissionedInstallationPage({ tab = 'overview' }: { tab?: keyof
   const { period, setPeriod } = useInstallationPeriod()
   const record = findCommissionedInstallation(id)
   const demo = record === demoInstallation
-  const { summary, online, last, battery } = useDemoTelemetry(demo)
+  const feed = useDemoTelemetry(demo)
+  const { summary, online, last, battery } = feed
   if (!record) return null
+  if (demo && tab === 'overview') return <DemoOverview feed={feed} period={period} setPeriod={setPeriod} canCreate={workspaceManager(workspaceActor())}/>
   const view = views[tab]
   const dossierUrl = '/mise-en-service?dossier=' + record.commissioningId
   return <section className="workspacePage installationDetailPage commissionedInstallationPage">
-    <div className="workspaceHeading installationDetailHead"><div><span><h1>{record.summary.client}</h1>{demo ? <InstallationStatusBadge text={online ? "Active" : "Hors ligne"} kind={online ? "online" : "offline"} /> : <span className="commissionedWaiting">En attente de données</span>}</span><p>{id}<b>•</b>{record.summary.address}<b>•</b>Dernière donnée : {demo ? last : "aucune donnée reçue"}</p></div><div><InstallationPeriodFilter period={period} onChange={setPeriod} />{workspaceManager(workspaceActor()) && <Link className="button" to={'/interventions?installation=' + encodeURIComponent(id)}><Wrench size={16} />Créer une intervention</Link>}</div></div>
+    <div className="workspaceHeading installationDetailHead"><div><span><h1>{record.summary.client}</h1>{demo ? <InstallationStatusBadge text={feed.connecting ? "Connexion…" : online ? "Active" : "Hors ligne"} kind={feed.connecting ? "watch" : online ? "online" : "offline"} /> : <span className="commissionedWaiting">En attente de données</span>}</span><p>{id}<b>•</b>{record.summary.address}<b>•</b>Dernière donnée : {demo ? last : "aucune donnée reçue"}</p></div><div><InstallationPeriodFilter period={period} onChange={setPeriod} />{workspaceManager(workspaceActor()) && <Link className="button" to={'/interventions?installation=' + encodeURIComponent(id)}><Wrench size={16} />Créer une intervention</Link>}</div></div>
     <InstallationTabs id={id} active={view.path} />
     <DetailLayout sidebarLabel="Résumé et actions de l’installation" sidebar={<>
       <DetailCard title="Résumé installation"><dl className="detailFacts">
@@ -40,10 +43,9 @@ export function CommissionedInstallationPage({ tab = 'overview' }: { tab?: keyof
     </>}>
       <DetailCard title={view.title} className="commissionedMonitoring">{demo ? (
         <dl className="detailFacts">
-          {tab === 'overview' && <><dt>Production solaire</dt><dd>{summary.production}</dd><dt>Consommation</dt><dd>{summary.consumption}</dd></>}
           {tab !== 'location' && <><dt>Batterie</dt><dd>{battery}</dd><dt>Intégrité</dt><dd>{summary.boxIntegrity}</dd></>}
           {tab !== 'integrity' && <><dt>Position</dt><dd>{summary.boxPosition}</dd></>}
-          <dt>Communication</dt><dd>{online ? 'Active' : 'Hors ligne'}</dd>
+          <dt>Communication</dt><dd>{feed.connecting ? 'Connexion…' : online ? 'Active' : 'Hors ligne'}</dd>
           <dt>Dernière donnée</dt><dd>{last}</dd>
         </dl>
       ) : <TableEmptyState title={view.emptyTitle} description={view.description} icon={view.icon} />}</DetailCard>

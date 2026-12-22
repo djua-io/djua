@@ -25,12 +25,19 @@ test('Demo telemetry uses receipt time, expires after three intervals and recove
   } }
   const fresh = demoTelemetry(sample, now + 29999)
   assert.equal(fresh.online, true)
+  assert.deepEqual(fresh.point, { time: now, solar: 0, load: 9.84, energy: null })
+  const tiny = demoTelemetry({ ...sample, data: { ...sample.data, solar: {
+    valid: true, power_w: 0.000037484, energy_complete: true, energy_interval_wh: 1e-7,
+  } } }, now)
+  assert.equal(tiny.summary.production, '37,5 µW')
+  assert.equal(tiny.point.energy, 1e-7)
   assert.equal(fresh.summary.production, '0 W')
   assert.equal(fresh.summary.consumption, '9,84 W (partielle)')
   assert.equal(fresh.battery, '—')
   for (const payload of [null, {}, sample, { ...sample, received_at: 'invalid' }]) {
     const stale = demoTelemetry(payload, now + 30000)
     assert.equal(stale.online, false)
+    assert.equal(stale.point, undefined)
     assert.equal(stale.summary.production, '—')
     assert.match(stale.summary.last, /Hors ligne/)
   }

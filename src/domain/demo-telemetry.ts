@@ -8,8 +8,8 @@ type Reading = {
   data: {
     kit_id: string
     interval_seconds: number
-    solar?: { valid: boolean; power_w: number }
-    battery?: { valid: boolean; voltage_v: number }
+    solar?: { valid: boolean; power_w: number; voltage_v: number; current_a: number; energy_interval_wh: number; energy_complete: boolean }
+    battery?: { valid: boolean; voltage_v: number; current_a: number }
     consumption?: { complete: boolean; total_power_w: number }
     location?: { valid: boolean }
     latitude?: number
@@ -17,7 +17,10 @@ type Reading = {
   }
 }
 
-function measure(value: unknown, unit: string) {
+export function measure(value: unknown, unit: string) {
+  if (typeof value === 'number' && value !== 0 && Math.abs(value) < 0.001) {
+    return (value * 1e6).toLocaleString('fr-FR', { maximumSignificantDigits: 3 }) + ' µ' + unit
+  }
   return typeof value === 'number' && Number.isFinite(value)
     ? value.toLocaleString('fr-FR', { maximumFractionDigits: 3 }) + ' ' + unit
     : '—'
@@ -52,5 +55,16 @@ export function demoTelemetry(payload: unknown, now: number) {
     status: !online ? 'critical' : check || !gps ? 'watch' : 'normal',
     last: online ? last : 'Hors ligne · ' + last, lastDataAgeMinutes: minutes,
   }
-  return { summary, online, battery, last }
+  const point = online ? {
+    time: received,
+    solar: production === '—' ? null : data!.solar!.power_w,
+    load: consumption === '—' ? null : data!.consumption!.total_power_w,
+    energy: data?.solar?.valid && data.solar.energy_complete && Number.isFinite(data.solar.energy_interval_wh)
+      ? data.solar.energy_interval_wh : null,
+  } : undefined
+  return { summary, online, battery, last, point, partial, gps, known,
+    voltage: measure(data?.solar?.valid && data.solar.voltage_v, 'V'),
+    current: measure(data?.solar?.valid && data.solar.current_a, 'A'),
+    batteryCurrent: measure(data?.battery?.valid && data.battery.current_a, 'A'),
+  }
 }

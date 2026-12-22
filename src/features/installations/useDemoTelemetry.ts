@@ -2,10 +2,31 @@ import { subscribeDemoTelemetry } from './demo-mqtt'
 import { useEffect, useState } from 'react'
 import { demoBoxId, demoTelemetry } from '../../domain/demo-telemetry'
 
+type Reading = ReturnType<typeof demoTelemetry>
+type Point = NonNullable<Reading['point']>
+const history: Point[] = []
+let recent: Reading | undefined
+
 export function useDemoTelemetry(enabled: boolean) {
-  const [reading, setReading] = useState(() => demoTelemetry(null, Date.now()))
+  const [reading, publish] = useState(() =>
+    enabled && recent?.point && Date.now() - recent.point.time < 15000 ? recent : demoTelemetry(null, Date.now()))
+  const [waiting, setWaiting] = useState(true)
+  useEffect(() => {
+    if (!enabled || reading.known) return
+    const timer = setTimeout(() => setWaiting(false), 30000)
+    return () => clearTimeout(timer)
+  }, [enabled, reading.known])
   useEffect(() => {
     if (!enabled) return
+    function setReading(next: Reading) {
+      const point = next.point
+      if (point && (!history.length || point.time > history[history.length - 1].time)) {
+        history.push(point)
+        if (history.length > 8640) history.shift()
+      }
+      recent = next
+      publish(next)
+    }
     if (!['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)) return subscribeDemoTelemetry(setReading)
     let controller: AbortController | undefined
     async function refresh() {
@@ -32,5 +53,7 @@ export function useDemoTelemetry(enabled: boolean) {
       controller = undefined
     }
   }, [enabled])
-  return reading
+  const connecting = enabled && waiting && !reading.known
+  return { ...reading, connecting, history: enabled ? history.slice() : [],
+    summary: connecting ? { ...reading.summary, last: 'Connexion…', global: 'Connexion…', status: 'watch' as const } : reading.summary }
 }

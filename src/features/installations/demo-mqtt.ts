@@ -16,11 +16,15 @@ export function decodeTelemetry(message: string, receivedAt: number) {
   }
 }
 
+// Keep receipt time across navigation between the fleet and the detail page.
+let latest: ReturnType<typeof decodeTelemetry>
+
 export function subscribeDemoTelemetry(update: (reading: ReturnType<typeof demoTelemetry>) => void) {
   let disposed = false
-  let latest: ReturnType<typeof decodeTelemetry>
+
   let disconnect: (() => void) | undefined
   const refresh = () => update(demoTelemetry(latest, Date.now()))
+  refresh()
   const timer = setInterval(refresh, 5000)
 
   void import('mqtt').then(({ connect }) => {
