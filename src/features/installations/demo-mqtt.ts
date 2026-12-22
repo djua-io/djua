@@ -1,5 +1,6 @@
-import { demoBoxId, demoTelemetry } from '../../domain/demo-telemetry'
+import { demoBoxId, demoTelemetry, readFence } from '../../domain/demo-telemetry'
 
+const fenceTopic = 'djua/test/' + demoBoxId + '/geofence'
 const topic = 'djua/test/' + demoBoxId + '/telemetry'
 
 // The ESP32 publishes its own clock, which can drift. Like the local API,
@@ -17,14 +18,16 @@ export function decodeTelemetry(message: string, receivedAt: number) {
 }
 
 // Keep receipt time across navigation between the fleet and the detail page.
+let fence: ReturnType<typeof readFence>
 let latest: ReturnType<typeof decodeTelemetry>
 
-export function subscribeDemoTelemetry(update: (reading: ReturnType<typeof demoTelemetry>) => void) {
+export function subscribeDemoTelemetry(update: (reading: ReturnType<typeof demoTelemetry>) => void, updateFence: (value: typeof fence) => void) {
   let disposed = false
 
   let disconnect: (() => void) | undefined
   const refresh = () => update(demoTelemetry(latest, Date.now()))
   refresh()
+  updateFence(fence)
   const timer = setInterval(refresh, 5000)
 
   void import('mqtt').then(({ connect }) => {
@@ -36,10 +39,18 @@ export function subscribeDemoTelemetry(update: (reading: ReturnType<typeof demoT
     })
     disconnect = () => client.end(true)
     client.on('connect', () => {
-      client.subscribe(topic, error => { if (error && !disposed) client.reconnect() })
+      client.subscribe([topic, fenceTopic], error => { if (error && !disposed) client.reconnect() })
     })
     client.on('message', (name, bytes, packet) => {
-      if (disposed || name !== topic || packet.retain || bytes.length > 32768) return
+      if (disposed || packet.retain || bytes.length > 32768) return
+      if (name === fenceTopic) {
+        try {
+          fence = readFence(JSON.parse(bytes.toString()), Date.now())
+          updateFence(fence)
+        } catch { /* Ignore malformed messages. */ }
+        return
+      }
+      if (name !== topic) return
       const next = decodeTelemetry(bytes.toString(), Date.now())
       if (!next) return
       latest = next

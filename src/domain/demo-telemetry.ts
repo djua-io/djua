@@ -11,7 +11,8 @@ type Reading = {
     solar?: { valid: boolean; power_w: number; voltage_v: number; current_a: number; energy_interval_wh: number; energy_complete: boolean }
     battery?: { valid: boolean; voltage_v: number; current_a: number }
     consumption?: { complete: boolean; total_power_w: number }
-    location?: { valid: boolean }
+    location?: { valid: boolean; accuracy_m?: number }
+    ac_load?: { valid: boolean; voltage_v: number; current_a: number; active_power_w: number }
     latitude?: number
     longitude?: number
   }
@@ -65,6 +66,25 @@ export function demoTelemetry(payload: unknown, now: number) {
   return { summary, online, battery, last, point, partial, gps, known,
     voltage: measure(data?.solar?.valid && data.solar.voltage_v, 'V'),
     current: measure(data?.solar?.valid && data.solar.current_a, 'A'),
+    coordinates: gps ? [data.latitude, data.longitude] as [number, number] : undefined,
+    accuracy: measure(gps && data.location?.accuracy_m, 'm'),
+    acPower: measure(data?.ac_load?.valid && data.ac_load.active_power_w, 'W'),
+    acVoltage: measure(data?.ac_load?.valid && data.ac_load.voltage_v, 'V'),
+    acCurrent: measure(data?.ac_load?.valid && data.ac_load.current_a, 'A'),
     batteryCurrent: measure(data?.battery?.valid && data.battery.current_a, 'A'),
   }
+}
+
+export function readFence(value: unknown, time: number) {
+  const data = value as { kit_id: string; state: string; position_usable: boolean; distance_m: number
+    zone?: {center_latitude: number; center_longitude: number; enter_radius_m: number; exit_radius_m: number} }
+  const zone = data?.zone
+  if (!zone || data.kit_id !== demoBoxId || !Number.isFinite(time) ||
+      ![zone.center_latitude, zone.center_longitude, zone.enter_radius_m, zone.exit_radius_m].every(Number.isFinite) ||
+      Math.abs(zone.center_latitude) > 90 || Math.abs(zone.center_longitude) > 180 ||
+      zone.enter_radius_m <= 0 || zone.exit_radius_m < zone.enter_radius_m) return
+  return { time, center: [zone.center_latitude, zone.center_longitude] as [number, number],
+    radius: zone.exit_radius_m, enter: zone.enter_radius_m,
+    distance: data.position_usable ? measure(data.distance_m, 'm') : '—',
+    state: data.position_usable ? data.state : 'UNKNOWN' }
 }

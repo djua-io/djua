@@ -1,5 +1,6 @@
 import { CommissionedInstallationPage } from '../CommissionedInstallationPage'
-import { findCommissionedInstallation } from '../commissioned-installations'
+import { demoHeader, useDemoTelemetry } from '../useDemoTelemetry'
+import { demoInstallation, findCommissionedInstallation } from '../commissioned-installations'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Activity, Battery, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clock3, House, Lightbulb, MapPin, Minus, PanelTop, PlugZap, Signal, Sun, UserRound, Wrench } from 'lucide-react'
 import { getInstallationHeader } from '../../../domain/installations'
@@ -40,16 +41,49 @@ const integrityStates: Record<string, IntegrityState> = {
   'INS-01024': { tone: 'unknown', client: 'École La Source', site: 'École', location: 'Kintambo, Kinshasa', lastData: 'il y a plus de 24 h', kitValue: 'Vérification impossible', kitNote: 'Données insuffisantes pour confirmer l’état du kit', connectedValue: '4 / 6 vérifiables', connectedNote: '2 composants sans données', verification: 'il y a plus de 24 h', verificationNote: 'Aucune vérification récente', statusTitle: 'Données manquantes : 2 composants', statusNote: 'GPS, GSM', global: 'Données indisponibles', simpleTitle: 'Impossible de confirmer l’intégrité du kit pour le moment.', simpleNote: 'Certains composants ne transmettent pas de données. L’installation pourrait être correctement en fonctionnement, mais Djua ne reçoit pas suffisamment d’informations pour le confirmer.', adviceTitle: 'Le kit ne transmet pas actuellement toutes ses données.', adviceNote: 'Djua ne peut pas vérifier l’intégrité de l’installation car un ou plusieurs composants ne sont plus en communication (GPS, GSM).', footerTitle: 'Impossible de détecter des anomalies', footerNote: 'Djua ne dispose pas de suffisamment de données pour analyser l’intégrité du kit.', banner: 'Le kit ne transmet actuellement pas suffisamment de données. Djua ne peut pas confirmer l’intégrité de tous les composants.', components: withComponentChanges({ GPS: { current: '—', status: 'Inconnu', detail: 'Aucune donnée reçue', tone: 'unknown' }, GSM: { current: '—', status: 'Inconnu', detail: 'Aucune donnée reçue', tone: 'unknown' } }), checks: withCheckChanges({ GPS: { values: [['—', 'Position'], ['Aucune donnée', 'Dernière donnée']], tone: 'unknown' }, GSM: { values: [['—', 'Communication']], tone: 'unknown' } }) },
 }
 
-export function InstallationIntegrityPage() {
-  const { id = '' } = useParams()
-  return findCommissionedInstallation(id) ? <CommissionedInstallationPage tab="integrity" /> : <ExistingInstallationIntegrityPage />
+function liveIntegrity(feed: ReturnType<typeof useDemoTelemetry>): IntegrityState {
+  const { summary, last, online, gps, voltage, current, battery, batteryCurrent, acVoltage, acCurrent, acPower } = feed
+  const readings = [summary.production, battery, '—', acPower, gps ? 'Position reçue' : '—', '—']
+  const components: IntegrityComponent[] = baseComponents.map(({ icon, label }, i) => {
+    const available = readings[i] !== '—'
+    const monitored = i !== 2 && i !== 5
+    return { icon, label, expected: monitored ? 'Mesure' : '—',
+      current: available ? 'Détecté' : 'Inconnu', status: available ? 'Reçu' : 'Indisponible',
+      detail: available ? readings[i] : monitored ? 'Aucune mesure valide' : 'Non renseigné par le boîtier',
+      tone: available ? 'complete' : 'unknown' }
+  })
+  const count = readings.filter(value => value !== '—').length
+  const status = feed.connecting ? 'Connexion…' : !online ? 'Hors ligne' : count === 4 ? 'Mesures reçues' : 'À vérifier'
+  return {
+    ...demoHeader(feed), tone: !online ? 'unknown' : count === 4 ? 'complete' : 'warning',
+    kitValue: status, kitNote: 'Selon les mesures du boîtier', connectedValue: count + ' / 4 mesurés',
+    connectedNote: 'Solaire, batterie, sortie AC et GPS', verification: last, verificationNote: 'Dernière transmission',
+    statusTitle: status, statusNote: 'Contrôle des mesures disponibles', global: status,
+    simpleTitle: 'État des capteurs', simpleNote: 'Une mesure indisponible ne permet pas de déterminer si un composant est débranché.',
+    adviceTitle: 'Vérification du kit', adviceNote: 'Contrôlez sur place les composants sans mesure avant de conclure à une panne.',
+    footerTitle: 'Diagnostic du boîtier', footerNote: 'Les tirets indiquent les mesures absentes ou invalides.',
+    components, checks: [
+      { icon: Sun, title: 'Solaire', values: [[voltage,'Tension'],[current,'Courant'],[summary.production,'Puissance']] },
+      { icon: Battery, title: 'Batterie', values: [[battery,'Tension'],[batteryCurrent,'Courant']] },
+      { icon: Activity, title: 'Sortie AC', values: [[acVoltage,'Tension'],[acCurrent,'Courant'],[acPower,'Puissance']] },
+      { icon: MapPin, title: 'GPS', values: [[gps ? 'Reçue' : 'Indisponible','Position'],[gps ? last : '—','Dernière donnée']] },
+      { icon: Signal, title: 'Communication', values: [[demoHeader(feed).connectionLabel,'Boîtier']] },
+    ],
+  }
 }
 
-function ExistingInstallationIntegrityPage() {
+export function InstallationIntegrityPage() {
+  const { id = '' } = useParams()
+  const record = findCommissionedInstallation(id)
+  return record && record !== demoInstallation ? <CommissionedInstallationPage tab="integrity" /> : <ExistingInstallationIntegrityPage demo={record === demoInstallation} />
+}
+
+function ExistingInstallationIntegrityPage({ demo }: { demo: boolean }) {
   const navigate = useNavigate()
   const { id = 'INS-00482' } = useParams()
-  const state = integrityStates[id] ?? integrityStates['INS-00482']
-  const header = getInstallationHeader(id)
+  const feed = useDemoTelemetry(demo)
+  const state = demo ? liveIntegrity(feed) : integrityStates[id] ?? integrityStates['INS-00482']
+  const header = demo ? demoHeader(feed) : getInstallationHeader(id)
   const { period, setPeriod } = useInstallationPeriod()
   const StateIcon = state.tone === 'complete' ? CheckCircle2 : state.tone === 'unknown' ? Minus : CircleAlert
   return <section className={`workspacePage installationIntegrityPage tone-${state.tone}`}>

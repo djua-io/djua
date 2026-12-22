@@ -1,5 +1,6 @@
 import { CommissionedInstallationPage } from '../CommissionedInstallationPage'
-import { findCommissionedInstallation } from '../commissioned-installations'
+import { demoHeader, useDemoTelemetry } from '../useDemoTelemetry'
+import { demoInstallation, findCommissionedInstallation } from '../commissioned-installations'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Activity, ChevronDown, CircleAlert, CircleDot, Clock3, Crosshair, House, MapPin, ShieldCheck, Signal, UserRound, Wrench } from 'lucide-react'
@@ -56,24 +57,47 @@ export function getKnownInstallationCoordinates(id: string): [number, number] | 
   return locationStates[id]?.current
 }
 
-export function InstallationLocationPage() {
-  const { id = '' } = useParams()
-  return findCommissionedInstallation(id) ? <CommissionedInstallationPage tab="location" /> : <ExistingInstallationLocationPage />
+function liveLocation(feed: ReturnType<typeof useDemoTelemetry>): LocationState {
+  const { fence, coordinates, accuracy, last, point } = feed
+  const outside = coordinates && fence?.state === 'OUTSIDE'
+  const inside = coordinates && fence?.state === 'INSIDE'
+  const status = outside ? 'Hors zone' : inside ? 'Conforme' : 'Indisponible'
+  const reference = fence?.center ?? coordinates ?? [-4.325, 15.322] as [number, number]
+  const radius = fence?.radius ?? 0
+  const note = fence ? 'Entrée à ' + fence.enter + ' m · Sortie à ' + radius + ' m' : 'Périmètre non reçu'
+  return {
+    ...demoHeader(feed), tone: outside ? 'critical' : inside ? 'complete' : 'unknown',
+    headerStatus: status, positionLabel: 'Position actuelle', positionValue: coordinates ? 'Kinshasa' : 'Indisponible',
+    positionNote: coordinates ? coordinates.map(v => v.toFixed(6)).join(', ') : 'Aucune donnée GPS',
+    secondLabel: fence ? 'Rayon de sortie' : 'Précision GPS', secondValue: fence ? radius + ' m' : accuracy,
+    lastPosition: coordinates ? last : '—', lastPositionNote: coordinates && point ?
+      new Date(point.time).toLocaleString('fr-FR', { timeZone: 'Africa/Kinshasa' }) : 'Aucune position valide',
+    geofenceStatus: status, geofenceNote: note,
+    simpleTitle: outside ? 'Le boîtier est hors du périmètre' : inside ? 'Le boîtier est dans la zone autorisée' : 'Position non vérifiée',
+    simpleNote: note, reference, current: coordinates, radius, distance: fence?.distance,
+  }
 }
 
-function ExistingInstallationLocationPage() {
+export function InstallationLocationPage() {
+  const { id = '' } = useParams()
+  const record = findCommissionedInstallation(id)
+  return record && record !== demoInstallation ? <CommissionedInstallationPage tab="location" /> : <ExistingInstallationLocationPage demo={record === demoInstallation} />
+}
+
+function ExistingInstallationLocationPage({ demo }: { demo: boolean }) {
   const navigate = useNavigate()
   const { id = 'INS-00482' } = useParams()
   const [mapMode, setMapMode] = useState<'Plan' | 'Satellite'>('Plan')
-  const state = locationStates[id] ?? locationStates['INS-00482']
-  const header = getInstallationHeader(id)
+  const feed = useDemoTelemetry(demo)
+  const state = demo ? liveLocation(feed) : locationStates[id] ?? locationStates['INS-00482']
+  const header = demo ? demoHeader(feed) : getInstallationHeader(id)
   const { period, setPeriod } = useInstallationPeriod()
   const StateIcon = state.tone === 'complete' ? ShieldCheck : state.tone === 'unknown' ? CircleDot : CircleAlert
   const details = [
-    { icon: Crosshair, label: 'Position de référence', value: '-4.3208, 15.3075', note: 'Gombe, Kinshasa' },
+    { icon: Crosshair, label: 'Position de référence', value: demo ? feed.fence?.center.map(v => v.toFixed(6)).join(', ') ?? '—' : '-4.3208, 15.3075', note: demo ? undefined : 'Gombe, Kinshasa' },
     { icon: MapPin, label: 'Position actuelle', value: state.current ? state.positionNote : 'Indisponible', note: state.current ? state.location : 'Aucune donnée GPS', tone: state.tone === 'critical' ? 'critical' : undefined },
-    { icon: Signal, label: 'Précision GPS', value: state.tone === 'unknown' ? 'Indisponible' : '8 m', note: state.tone === 'unknown' ? 'Données non reçues' : undefined },
-    { icon: CircleDot, label: 'Rayon autorisé', value: '100 m' },
+    { icon: Signal, label: 'Précision GPS', value: demo ? feed.accuracy : state.tone === 'unknown' ? 'Indisponible' : '8 m', note: !demo && state.tone === 'unknown' ? 'Données non reçues' : undefined },
+    { icon: CircleDot, label: 'Rayon autorisé', value: state.radius ? state.radius + ' m' : '—' },
     ...(state.distance ? [{ icon: CircleAlert, label: state.tone === 'warning' ? 'Distance à la limite' : 'Distance au centre', value: state.distance, tone: state.tone }] : []),
     { icon: ShieldCheck, label: 'Statut global', value: state.geofenceStatus, tone: state.tone },
   ]
@@ -86,34 +110,50 @@ function ExistingInstallationLocationPage() {
 
 function Metric({ icon: Icon, label, value, note, tone }: { icon: typeof MapPin; label: string; value: string; note?: string; tone: LocationTone }) { return <article className={`tone-${tone}`}><i><Icon size={23} /></i><span><small>{label}</small><b>{value}</b><em>{note}</em></span></article> }
 function LocationSummary({ header, state }: { header: InstallationHeader; state: LocationState }) { return <section className="installationLocationSummary"><h2>Résumé</h2><dl><dt><UserRound size={17} />Client</dt><dd>{header.client}</dd><dt><Activity size={17} />Installation</dt><dd>{header.id}</dd><dt><House size={17} />Type</dt><dd>{header.site}</dd><dt><MapPin size={17} />Localisation</dt><dd>{header.location}</dd><dt><Activity size={17} />Statut global</dt><dd><b className={`tone-${state.tone}`}><i />{state.headerStatus}</b></dd></dl></section> }
-function MapLegend({ state }: { state: LocationState }) { return <div className="installationLocationLegend">{state.tone === 'critical' && <span className="reference"><i />Installation (position autorisée)</span>}<span className="current"><i />{state.current ? 'Installation (position actuelle)' : 'Position actuelle (indisponible)'}</span><span className="radius"><i />{state.tone === 'unknown' ? 'Rayon estimé (non disponible)' : 'Rayon autorisé (100 m)'}</span></div> }
+function MapLegend({ state }: { state: LocationState }) { return <div className="installationLocationLegend">{state.tone === 'critical' && <span className="reference"><i />Installation (position autorisée)</span>}<span className="current"><i />{state.current ? 'Installation (position actuelle)' : 'Position actuelle (indisponible)'}</span><span className="radius"><i />{state.tone === 'unknown' ? 'Rayon estimé (non disponible)' : 'Rayon autorisé (' + state.radius + ' m)'}</span></div> }
 function LocationEvents({ events }: { events: LocationEvent[] }) { return <section className="installationLocationEvents"><header><h2>Événements de localisation</h2><button type="button">Voir tout l’historique <ChevronDown size={16} /></button></header>{events.map(event => <article className={`tone-${event.tone}`} key={event.title}><time><i />{event.time}<small>{event.date}</small></time><i className="eventIcon">{event.tone === 'critical' ? <MapPin size={20} /> : event.tone === 'unknown' ? <Signal size={20} /> : <ShieldCheck size={20} />}</i><span><b>{event.title}</b><small>{event.note}</small></span></article>)}</section> }
 
 function OpenStreetMapGeofence({ mapMode, state }: { mapMode: 'Plan' | 'Satellite'; state: LocationState }) {
   const elementRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<any>(null)
+  const layers = useRef<any>(null)
   const [status, setStatus] = useState('Chargement de la carte…')
   useEffect(() => {
     let active = true
     loadLeaflet().then(L => {
       if (!active || !elementRef.current) return
       const focalPoint = state.current ?? state.reference
-      const map = L.map(elementRef.current, { zoomControl: true, attributionControl: true }).setView(focalPoint, state.tone === 'critical' ? 14 : 15)
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' }).addTo(map)
+      const map = mapRef.current ?? L.map(elementRef.current, { zoomControl: true, attributionControl: true })
+      if (!mapRef.current) {
+        map.setView(focalPoint, state.tone === 'critical' ? 14 : 15)
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' }).addTo(map)
+        mapRef.current = map
+      }
+      if (state.radius && state.radius < 100 && state.current && !layers.current?.focused) {
+        map.fitBounds([state.reference, state.current], { padding: [60, 60], maxZoom: 18 })
+      }
+      if (state.current && !state.radius && !layers.current?.hasPosition) map.setView(state.current, 17)
+      const focused = state.current && state.radius
+      layers.current?.clearLayers()
+      const layer = layers.current ?? L.layerGroup().addTo(map)
+      layers.current = layer
+      layer.focused = focused
+      layer.hasPosition = !!state.current
       const marker = (tone: LocationTone, glyph: string) => L.divIcon({ className: `installationLocationMapPin tone-${tone}`, html: `<span><b>${glyph}</b></span>`, iconSize: [44, 50], iconAnchor: [22, 50] })
       const circleTone = state.tone === 'critical' ? '#e4404d' : state.tone === 'warning' ? '#ff5a00' : state.tone === 'unknown' ? '#75829a' : '#0ba143'
       const circleFill = state.tone === 'critical' ? '#ff8794' : state.tone === 'warning' ? '#ff9b63' : state.tone === 'unknown' ? '#cbd5e1' : '#44d475'
-      L.circle(state.reference, { radius: state.radius, color: circleTone, weight: 2, dashArray: '6 5', fillColor: circleFill, fillOpacity: state.tone === 'unknown' ? .1 : .24 }).addTo(map)
-      if (state.tone === 'unknown') L.marker(state.reference, { icon: marker('unknown', '?'), title: 'Position indisponible' }).addTo(map)
-      if (state.tone === 'critical') L.marker(state.reference, { icon: marker('critical', '⌂'), title: 'Position autorisée' }).addTo(map)
-      if (state.current) L.marker(state.current, { icon: marker(state.tone, '⌂'), title: 'Position actuelle' }).addTo(map)
-      if (state.current && state.tone === 'critical') L.polyline([state.reference, state.current], { color: '#e4404d', weight: 2, dashArray: '6 5' }).addTo(map)
+      if (state.radius) L.circle(state.reference, { radius: state.radius, color: circleTone, weight: 2, dashArray: '6 5', fillColor: circleFill, fillOpacity: state.tone === 'unknown' ? .1 : .24 }).addTo(layer)
+      if (state.tone === 'unknown' && state.radius && !state.current) L.marker(state.reference, { icon: marker('unknown', '?'), title: 'Position indisponible' }).addTo(layer)
+      if (state.tone === 'critical') L.marker(state.reference, { icon: marker('critical', '⌂'), title: 'Position autorisée' }).addTo(layer)
+      if (state.current) L.marker(state.current, { icon: marker(state.tone, '⌂'), title: 'Position actuelle' }).addTo(layer)
+      if (state.current && state.tone === 'critical') L.polyline([state.reference, state.current], { color: '#e4404d', weight: 2, dashArray: '6 5' }).addTo(layer)
       mapRef.current = map
       window.setTimeout(() => active && map.invalidateSize({ animate: false }), 0)
       setStatus('Carte OpenStreetMap')
     }).catch(error => active && setStatus(error.message))
-    return () => { active = false; mapRef.current?.remove(); mapRef.current = null }
-  }, [state])
+    return () => { active = false }
+  }, [state.reference[0], state.reference[1], state.current?.[0], state.current?.[1], state.radius, state.tone])
+  useEffect(() => () => { mapRef.current?.remove(); mapRef.current = null; layers.current = null }, [])
   useEffect(() => { mapRef.current?.getContainer().classList.toggle('mapSatelliteMode', mapMode === 'Satellite') }, [mapMode])
   return <><div ref={elementRef} className="installationOpenStreetMap" /><span className="installationLocationMapStatus">{status}</span></>
 }

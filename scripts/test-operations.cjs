@@ -58,6 +58,30 @@ test('Public box feed normalizes fresh V3 messages and ignores unrelated or malf
     assert.equal(decodeTelemetry(JSON.stringify({ ...data, ...patch }), now), undefined)
   }
 })
+test('Power history respects Kinshasa midnight, sample weights and archived bucket precedence', () => {
+  const { powerPeriod, bucketMs } = loadTypescript('src/domain/power-history.ts')
+  const midnight = Date.parse('2026-12-21T23:00:00Z')
+  const now = midnight + bucketMs * 2
+  const sample = { time: midnight, solar: 12, energy: 1, load: 6, samples: 3 }
+  const archive = [{ ...sample, time: midnight - bucketMs }, sample]
+  const live = [{ ...sample, time: midnight + 1000 }, { time: now, solar: null, energy: null, load: 2 }]
+  const today = powerPeriod(archive, live, now, 1, 0)
+  assert.equal(today.chart.length, 2)
+  assert.equal(today.energy, 1)
+  assert.equal(today.load, 5)
+  assert.equal(today.older, true)
+  assert.equal(powerPeriod(archive, live, now, 1, 1).energy, 1)
+  for (const days of [7, 30, 90]) assert.equal(powerPeriod(archive, live, now, days, 0).energy, 2)
+  assert.equal(powerPeriod([], [], now, 30, 0).energy, null)
+})
+test('Demo geofence accepts only the device zone and respects missing GPS fixes', () => {
+  const { readFence, demoBoxId } = loadTypescript('src/domain/demo-telemetry.ts')
+  const data = { kit_id: demoBoxId, state: 'OUTSIDE', position_usable: true, distance_m: 24,
+    zone: { center_latitude: -4, center_longitude: 15, enter_radius_m: 10, exit_radius_m: 20 } }
+  assert.equal(readFence(data, 100).state, 'OUTSIDE')
+  assert.equal(readFence({ ...data, position_usable: false }, 100).state, 'UNKNOWN')
+  assert.equal(readFence({ ...data, kit_id: 'other' }, 100), undefined)
+})
 const ready = { id: 'MES-1', status: 'Planifiée', kit: 'Kit solaire validé', technicianId: 'T1', scheduledDate: '2026-11-05', latitude: '-4.3', longitude: '15.3', hasBox: true, boxId: 'DJB-1', checks: ['equipment', 'tests', 'handover', 'record'], holdReason: '', workflow: { version: 2, site: [], timeSlot: '08:00 – 12:00', readings: null, finalConfirmed: false } }
 test('Planning requires a real date, installer and time slot; unplanned dossiers cannot finish', () => {
   assert.ok(commissioning.commissioningTransitionError({ ...ready, status: 'À planifier' }, 'Terminée'))
