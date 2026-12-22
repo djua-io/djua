@@ -43,21 +43,33 @@ const integrityStates: Record<string, IntegrityState> = {
 
 function liveIntegrity(feed: ReturnType<typeof useDemoTelemetry>): IntegrityState {
   const { summary, last, online, gps, voltage, current, battery, batteryCurrent, acVoltage, acCurrent, acPower } = feed
-  const readings = [summary.production, battery, '—', acPower, gps ? 'Position reçue' : '—', '—']
-  const components: IntegrityComponent[] = baseComponents.map(({ icon, label }, i) => {
-    const available = readings[i] !== '—'
-    const monitored = i !== 2 && i !== 5
-    return { icon, label, expected: monitored ? 'Mesure' : '—',
-      current: available ? 'Détecté' : 'Inconnu', status: available ? 'Reçu' : 'Indisponible',
-      detail: available ? readings[i] : monitored ? 'Aucune mesure valide' : 'Non renseigné par le boîtier',
-      tone: available ? 'complete' : 'unknown' }
+  const states = feed.components
+  const rows = [
+    { icon: Sun, label: 'Panneaux solaires', state: states.solar, detail: summary.production },
+    { icon: Battery, label: 'Batterie', state: states.battery, detail: battery },
+    { icon: Activity, label: 'Onduleur', state: states.inverter, detail: feed.inverterMeasured ? 'État mesuré' : '—' },
+    { icon: PlugZap, label: 'Sortie AC / charge', state: states.ac, detail: [acVoltage, acPower].filter(v => v !== '—').join(' · ') || '—' },
+    { icon: MapPin, label: 'GPS', state: states.gps, detail: gps ? 'Position reçue' : '—' },
+    { icon: Signal, label: 'GSM', state: states.gsm, detail: '—' },
+  ]
+  const components: IntegrityComponent[] = rows.map(({ icon, label, state, detail }) => {
+    const available = state === 'available'
+    const unknown = state === 'unknown'
+    return { icon, label, expected: label === 'GSM' && unknown ? '—' : 'Disponible',
+      current: unknown ? 'Inconnu' : available ? 'Détecté' : 'Non détecté',
+      status: unknown ? 'Non renseigné' : available ? 'Disponible' : 'Indisponible',
+      detail: !online ? demoHeader(feed).connectionLabel : detail !== '—' ? detail :
+        unknown ? 'Non renseigné par le boîtier' : available ? 'Signalé par le boîtier' : 'Aucune mesure disponible',
+      tone: unknown ? 'unknown' : available ? 'complete' : 'warning' }
   })
-  const count = readings.filter(value => value !== '—').length
-  const status = feed.connecting ? 'Connexion…' : !online ? 'Hors ligne' : count === 4 ? 'Mesures reçues' : 'À vérifier'
+  const monitored = rows.filter(row => row.label !== 'GSM' || row.state !== 'unknown')
+  const count = monitored.filter(row => row.state === 'available').length
+  const complete = count === monitored.length
+  const status = feed.connecting ? 'Connexion…' : !online ? 'Hors ligne' : complete ? 'Disponible' : 'À vérifier'
   return {
-    ...demoHeader(feed), tone: !online ? 'unknown' : count === 4 ? 'complete' : 'warning',
-    kitValue: status, kitNote: 'Selon les mesures du boîtier', connectedValue: count + ' / 4 mesurés',
-    connectedNote: 'Solaire, batterie, sortie AC et GPS', verification: last, verificationNote: 'Dernière transmission',
+    ...demoHeader(feed), tone: !online ? 'unknown' : complete ? 'complete' : 'warning',
+    kitValue: status, kitNote: 'Selon les mesures du boîtier', connectedValue: count + ' / ' + monitored.length + ' disponibles',
+    connectedNote: 'Disponibilité signalée par le boîtier', verification: last, verificationNote: 'Dernière transmission',
     statusTitle: status, statusNote: 'Contrôle des mesures disponibles', global: status,
     simpleTitle: 'État des capteurs', simpleNote: 'Une mesure indisponible ne permet pas de déterminer si un composant est débranché.',
     adviceTitle: 'Vérification du kit', adviceNote: 'Contrôlez sur place les composants sans mesure avant de conclure à une panne.',

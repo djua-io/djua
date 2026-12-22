@@ -75,7 +75,7 @@ export function DemoOverview({ feed, period, setPeriod, canCreate }: {
   const archive = usePowerHistory()
   const [back, setBack] = useState(0)
   const range = powerPeriod(archive, feed.history, Date.now(), days, back)
-  const missingSolar = point?.solar == null
+  const missingSolar = point?.solar == null || feed.components.solar === 'unavailable'
   const missingLoad = point?.load == null
   return <section className="workspacePage installationDetailPage">
     <header className="workspaceHeading installationDetailHead"><div><span><h1>{item.client}</h1><Badge text={communication} kind={tone}/></span>

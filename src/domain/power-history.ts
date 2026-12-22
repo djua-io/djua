@@ -33,12 +33,12 @@ export function powerPeriod(archive: PowerPoint[], live: PowerPoint[], now: numb
       total += value * count
       weight += count
     }
-    return weight ? total / weight : null
+    return weight ? Math.max(0, total / weight) : null
   }
   const chart = Array.from(groups, ([time, rows]) => ({
     time, solar: average(rows, 'solar'), load: average(rows, 'load'),
   }))
   const energy = selected.flatMap(p => p.energy === null ? [] : [p.energy])
   return { start, end, step, chart, older: points.some(p => p.time < start),
-    energy: energy.length ? energy.reduce((a, b) => a + b, 0) : null, load: average(selected, 'load') }
+    energy: energy.length ? Math.max(0, energy.reduce((a, b) => a + b, 0)) : null, load: average(selected, 'load') }
 }

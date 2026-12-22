@@ -2,17 +2,30 @@ import type { InstallationSummary } from './installations'
 
 export const demoBoxId = 'DJUA-KIN-000001'
 
+type Component = { status?: string; valid?: boolean }
+function availability(component?: Component) {
+  if (component?.status === 'available' || component?.status === 'unavailable') return component.status
+  if (component?.status || typeof component?.valid !== 'boolean') return 'unknown'
+  return component.valid ? 'available' : 'unavailable'
+}
+
+function power(value: unknown) {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : null
+}
+
 type Reading = {
   device_id: string
   received_at: string
   data: {
     kit_id: string
     interval_seconds: number
-    solar?: { valid: boolean; power_w: number; voltage_v: number; current_a: number; energy_interval_wh: number; energy_complete: boolean }
-    battery?: { valid: boolean; voltage_v: number; current_a: number }
+    solar?: Component & { valid: boolean; power_w: number; voltage_v: number; current_a: number; energy_interval_wh: number; energy_complete: boolean }
+    battery?: Component & { valid: boolean; voltage_v: number; current_a: number }
+    inverter?: Component & { basis?: string }
+    gsm?: Component
     consumption?: { complete: boolean; total_power_w: number }
-    location?: { valid: boolean; accuracy_m?: number }
-    ac_load?: { valid: boolean; voltage_v: number; current_a: number; active_power_w: number }
+    location?: Component & { valid: boolean; accuracy_m?: number }
+    ac_load?: Component & { valid: boolean; voltage_v: number; current_a: number; active_power_w: number }
     latitude?: number
     longitude?: number
   }
@@ -41,11 +54,18 @@ export function demoTelemetry(payload: unknown, now: number) {
     : minutes < 60 ? 'Il y a ' + minutes + ' min' : minutes < 1440 ? 'Il y a ' + Math.floor(minutes / 60) + ' h' : 'Il y a au moins 24 h'
   const gps = data?.location?.valid && typeof data.latitude === 'number' && Math.abs(data.latitude) <= 90
     && typeof data.longitude === 'number' && Math.abs(data.longitude) <= 180
-  const production = measure(data?.solar?.valid && data.solar.power_w, 'W')
-  const consumption = measure(data?.consumption?.total_power_w, 'W')
+  const components = {
+    solar: availability(data?.solar), battery: availability(data?.battery),
+    inverter: availability(data?.inverter), ac: availability(data?.ac_load),
+    gps: availability(data?.location), gsm: availability(data?.gsm),
+  }
+  const solar = power(data?.solar?.valid && data.solar.power_w)
+  const load = power(data?.consumption?.total_power_w)
+  const production = measure(solar, 'W')
+  const consumption = measure(load, 'W')
   const battery = measure(data?.battery?.valid && data.battery.voltage_v, 'V')
   const partial = consumption !== '—' && data?.consumption?.complete !== true
-  const check = production === '—' || consumption === '—' || partial || battery === '—'
+  const check = [components.solar, components.battery, components.inverter, components.ac].includes('unavailable') || production === '—' || consumption === '—' || partial || battery === '—'
   const summary: InstallationSummary = {
     id: demoBoxId, client: 'Installation démo', site: 'Démo', address: 'Kinshasa', location: 'Kinshasa',
     production, consumption: consumption + (partial ? ' (partielle)' : ''),
@@ -58,17 +78,17 @@ export function demoTelemetry(payload: unknown, now: number) {
   }
   const point = online ? {
     time: received,
-    solar: production === '—' ? null : data!.solar!.power_w,
-    load: consumption === '—' ? null : data!.consumption!.total_power_w,
+    solar,
+    load,
     energy: data?.solar?.valid && data.solar.energy_complete && Number.isFinite(data.solar.energy_interval_wh)
       ? data.solar.energy_interval_wh : null,
   } : undefined
-  return { summary, online, battery, last, point, partial, gps, known,
+  return { summary, components, inverterMeasured: data?.inverter?.basis === 'measured', online, battery, last, point, partial, gps, known,
     voltage: measure(data?.solar?.valid && data.solar.voltage_v, 'V'),
     current: measure(data?.solar?.valid && data.solar.current_a, 'A'),
     coordinates: gps ? [data.latitude, data.longitude] as [number, number] : undefined,
     accuracy: measure(gps && data.location?.accuracy_m, 'm'),
-    acPower: measure(data?.ac_load?.valid && data.ac_load.active_power_w, 'W'),
+    acPower: measure(power(data?.ac_load?.valid && data.ac_load.active_power_w), 'W'),
     acVoltage: measure(data?.ac_load?.valid && data.ac_load.voltage_v, 'V'),
     acCurrent: measure(data?.ac_load?.valid && data.ac_load.current_a, 'A'),
     batteryCurrent: measure(data?.battery?.valid && data.battery.current_a, 'A'),

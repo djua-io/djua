@@ -82,6 +82,41 @@ test('Demo geofence accepts only the device zone and respects missing GPS fixes'
   assert.equal(readFence({ ...data, position_usable: false }, 100).state, 'UNKNOWN')
   assert.equal(readFence({ ...data, kit_id: 'other' }, 100), undefined)
 })
+test('Component status takes precedence over sensor validity and zero watts can be valid', () => {
+  const { demoTelemetry, demoBoxId } = loadTypescript('src/domain/demo-telemetry.ts')
+  const now = Date.now()
+  const sample = { device_id: demoBoxId, received_at: new Date(now).toISOString(), data: {
+    kit_id: demoBoxId, interval_seconds: 10,
+    solar: { valid: true, status: 'unavailable', power_w: 0 },
+    battery: { valid: true, voltage_v: 24.62 }, inverter: { status: 'available', basis: 'measured' },
+    ac_load: { valid: true, active_power_w: 0 }, location: { valid: false },
+    consumption: { complete: true, total_power_w: -2.665e-7 },
+  } }
+  const feed = demoTelemetry(sample, now)
+  assert.deepEqual(feed.components, { solar: 'unavailable', battery: 'available', inverter: 'available',
+    ac: 'available', gps: 'unavailable', gsm: 'unknown' })
+  assert.equal(feed.summary.production, '0 W')
+  assert.equal(feed.summary.consumption, '0 W')
+  assert.equal(feed.point.load, 0)
+  assert.equal(feed.acPower, '0 W')
+  assert.equal(demoTelemetry(sample, now + 31000).components.inverter, 'unknown')
+  sample.data.solar = { valid: true, status: 'available', power_w: -0.01 }
+  sample.data.battery.valid = false
+  const changed = demoTelemetry(sample, now)
+  assert.equal(changed.components.solar, 'available')
+  assert.equal(changed.components.battery, 'unavailable')
+  assert.equal(changed.summary.production, '0 W')
+})
+test('Negative period totals and chart values display as zero without rewriting the archive', () => {
+  const { powerPeriod } = loadTypescript('src/domain/power-history.ts')
+  const row = { time: Date.now(), solar: -0.00003, load: -0.000000112, energy: -0.000236 }
+  const range = powerPeriod([row], [], row.time, 30, 0)
+  assert.equal(range.energy, 0)
+  assert.equal(range.load, 0)
+  assert.equal(range.chart[0].solar, 0)
+  assert.equal(range.chart[0].load, 0)
+  assert.equal(row.energy, -0.000236)
+})
 const ready = { id: 'MES-1', status: 'Planifiée', kit: 'Kit solaire validé', technicianId: 'T1', scheduledDate: '2026-11-05', latitude: '-4.3', longitude: '15.3', hasBox: true, boxId: 'DJB-1', checks: ['equipment', 'tests', 'handover', 'record'], holdReason: '', workflow: { version: 2, site: [], timeSlot: '08:00 – 12:00', readings: null, finalConfirmed: false } }
 test('Planning requires a real date, installer and time slot; unplanned dossiers cannot finish', () => {
   assert.ok(commissioning.commissioningTransitionError({ ...ready, status: 'À planifier' }, 'Terminée'))
