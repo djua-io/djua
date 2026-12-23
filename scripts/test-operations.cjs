@@ -117,6 +117,22 @@ test('Negative period totals and chart values display as zero without rewriting 
   assert.equal(range.chart[0].load, 0)
   assert.equal(row.energy, -0.000236)
 })
+test('Demo GPS survives reload, invalid signals and delayed snapshots until a newer valid fix', () => {
+  const { deviceFix, newestFix, validFix, demoBoxId } = loadTypescript('src/domain/demo-telemetry.ts')
+  const data = { kit_id: demoBoxId, latitude: -4, longitude: 15, location: { valid: true } }
+  const first = deviceFix(data, 100, 200)
+  assert.deepEqual(first, { time: 100, coordinates: [-4, 15] })
+  const saved = validFix(JSON.parse(JSON.stringify(first)), 200)
+  for (const change of [{ location: { valid: false } }, { latitude: 95 }, { longitude: null },
+    { kit_id: 'other' }, { position_usable: false }, { latitude: 0, longitude: 0 }]) {
+    assert.equal(newestFix(saved, deviceFix({ ...data, ...change }, 150, 200), 200), saved)
+  }
+  assert.equal(newestFix(saved, { ...first, time: 90 }, 200), saved)
+  assert.equal(newestFix(saved, { ...first, time: 90000 }, 200), saved)
+  const next = deviceFix({ ...data, position_usable: true, latitude: -5 }, 180, 200)
+  assert.deepEqual(newestFix(saved, next, 200), { time: 180, coordinates: [-5, 15] })
+})
+
 const ready = { id: 'MES-1', status: 'Planifiée', kit: 'Kit solaire validé', technicianId: 'T1', scheduledDate: '2026-11-05', latitude: '-4.3', longitude: '15.3', hasBox: true, boxId: 'DJB-1', checks: ['equipment', 'tests', 'handover', 'record'], holdReason: '', workflow: { version: 2, site: [], timeSlot: '08:00 – 12:00', readings: null, finalConfirmed: false } }
 test('Planning requires a real date, installer and time slot; unplanned dossiers cannot finish', () => {
   assert.ok(commissioning.commissioningTransitionError({ ...ready, status: 'À planifier' }, 'Terminée'))

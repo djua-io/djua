@@ -1,6 +1,14 @@
 import { subscribeDemoTelemetry } from './demo-mqtt'
 import { useEffect, useState } from 'react'
-import { demoBoxId, demoTelemetry, readFence } from '../../domain/demo-telemetry'
+import { demoBoxId, demoTelemetry, readFence, newestFix, validFix } from '../../domain/demo-telemetry'
+
+import { browserStorage } from '../../shared/lib/browser-storage'
+
+const positionKey = 'djua.position.' + demoBoxId
+const positionUrl = 'https://raw.githubusercontent.com/djua-io/djua/demo-power-history/' + demoBoxId + '-position.json'
+function cachedPosition() {
+  return validFix(browserStorage.get(positionKey, null), Date.now())
+}
 
 type Reading = ReturnType<typeof demoTelemetry>
 type Point = NonNullable<Reading['point']>
@@ -11,6 +19,31 @@ export function useDemoTelemetry(enabled: boolean) {
   const [reading, publish] = useState(() =>
     enabled && recent?.point && Date.now() - recent.point.time < 15000 ? recent : demoTelemetry(null, Date.now()))
   const [fence, setFence] = useState<ReturnType<typeof readFence>>()
+  const [saved, setSaved] = useState(cachedPosition)
+  useEffect(() => {
+    if (!enabled) return
+    const controller = new AbortController()
+    const refresh = () => {
+      void fetch(positionUrl, { cache: 'no-store', credentials: 'omit', signal: controller.signal })
+        .then(response => response.ok ? response.json() : undefined)
+        .then(value => setSaved(previous => newestFix(previous, value, Date.now())))
+        .catch(() => {})
+    }
+    refresh()
+    const timer = setInterval(refresh, 300000)
+    return () => { controller.abort(); clearInterval(timer) }
+  }, [enabled])
+  useEffect(() => {
+    if (!enabled) return
+    const now = Date.now()
+    const fix = { time: reading.point?.time, coordinates: reading.coordinates }
+    setSaved(previous => newestFix(newestFix(previous, fix, now), fence?.fix, now))
+  }, [enabled, reading, fence])
+  useEffect(() => {
+    if (enabled && saved && saved.time > (cachedPosition()?.time ?? 0)) {
+      try { browserStorage.set(positionKey, saved) } catch { /* Retain the in-memory fix. */ }
+    }
+  }, [enabled, saved])
   const [waiting, setWaiting] = useState(true)
   useEffect(() => {
     if (!enabled || reading.known) return
@@ -60,10 +93,13 @@ export function useDemoTelemetry(enabled: boolean) {
     }
   }, [enabled])
   const connecting = enabled && waiting && !reading.known
-  return { ...reading, connecting,
+  const usingSaved = enabled && !reading.gps && !!saved
+  const summary = usingSaved ? { ...reading.summary, boxPosition: 'Dernière position connue · ' + saved.coordinates.join(', ') } : reading.summary
+  return { ...reading, connecting, usingSaved, coordinates: usingSaved ? saved.coordinates : reading.coordinates,
+    positionTime: usingSaved ? saved.time : reading.point?.time,
     fence: fence && reading.online && Math.abs(Date.now() - fence.time) < 30000 ? fence : undefined,
     history: enabled ? history.slice() : [],
-    summary: connecting ? { ...reading.summary, last: 'Connexion…', global: 'Connexion…', status: 'watch' as const } : reading.summary }
+    summary: connecting ? { ...summary, last: 'Connexion…', global: 'Connexion…', status: 'watch' as const } : summary }
 }
 
 export function demoHeader(feed: ReturnType<typeof useDemoTelemetry>) {

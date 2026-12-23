@@ -2,6 +2,30 @@ import type { InstallationSummary } from './installations'
 
 export const demoBoxId = 'DJUA-KIN-000001'
 
+export type PositionFix = { time: number; coordinates: [number, number] }
+
+export function validFix(value: unknown, now: number): PositionFix | undefined {
+  const fix = value as PositionFix | undefined
+  if (!fix || !Number.isSafeInteger(fix.time) || fix.time <= 0 || fix.time > now + 5000 ||
+      !Array.isArray(fix.coordinates) || fix.coordinates.length !== 2) return
+  const [lat, lon] = fix.coordinates
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180 ||
+      (lat === 0 && lon === 0)) return
+  return { time: fix.time, coordinates: [lat, lon] }
+}
+
+export function deviceFix(value: unknown, time: number, now: number) {
+  const data = value as { kit_id?: string; position_usable?: boolean; location?: Component; latitude?: number; longitude?: number }
+  if (data?.kit_id !== demoBoxId || (data.position_usable !== undefined
+    ? data.position_usable !== true : data.location?.valid !== true || data.location.status === 'unavailable')) return
+  return validFix({ time, coordinates: [data.latitude, data.longitude] }, now)
+}
+
+export function newestFix(previous: PositionFix | undefined, candidate: unknown, now: number) {
+  const next = validFix(candidate, now)
+  return next && (!previous || next.time > previous.time) ? next : previous
+}
+
 type Component = { status?: string; valid?: boolean }
 function availability(component?: Component) {
   if (component?.status === 'available' || component?.status === 'unavailable') return component.status
@@ -52,8 +76,8 @@ export function demoTelemetry(payload: unknown, now: number) {
   const minutes = known ? Math.max(0, Math.floor(age / 60)) : 1441
   const last = !known ? 'Aucune donnée reçue' : minutes < 1 ? (age < 10 ? 'À l’instant' : 'Il y a ' + Math.floor(age) + ' s')
     : minutes < 60 ? 'Il y a ' + minutes + ' min' : minutes < 1440 ? 'Il y a ' + Math.floor(minutes / 60) + ' h' : 'Il y a au moins 24 h'
-  const gps = data?.location?.valid && typeof data.latitude === 'number' && Math.abs(data.latitude) <= 90
-    && typeof data.longitude === 'number' && Math.abs(data.longitude) <= 180
+  const fix = deviceFix(data, received, now)
+  const gps = !!fix
   const components = {
     solar: availability(data?.solar), battery: availability(data?.battery),
     inverter: availability(data?.inverter), ac: availability(data?.ac_load),
@@ -69,7 +93,7 @@ export function demoTelemetry(payload: unknown, now: number) {
   const summary: InstallationSummary = {
     id: demoBoxId, client: 'Installation démo', site: 'Démo', address: 'Kinshasa', location: 'Kinshasa',
     production, consumption: consumption + (partial ? ' (partielle)' : ''),
-    boxPosition: gps ? data.latitude + ', ' + data.longitude : 'Position indisponible',
+    boxPosition: fix ? fix.coordinates.join(', ') : 'Position indisponible',
     positionNeedsCheck: !gps, integrityNeedsCheck: check,
     boxIntegrity: check ? 'À vérifier' : 'Mesures disponibles',
     global: !online ? 'Hors ligne' : check || !gps ? 'À vérifier' : 'En bon état',
@@ -86,8 +110,8 @@ export function demoTelemetry(payload: unknown, now: number) {
   return { summary, components, inverterMeasured: data?.inverter?.basis === 'measured', online, battery, last, point, partial, gps, known,
     voltage: measure(data?.solar?.valid && data.solar.voltage_v, 'V'),
     current: measure(data?.solar?.valid && data.solar.current_a, 'A'),
-    coordinates: gps ? [data.latitude, data.longitude] as [number, number] : undefined,
-    accuracy: measure(gps && data.location?.accuracy_m, 'm'),
+    coordinates: fix?.coordinates,
+    accuracy: measure(gps && data?.location?.accuracy_m, 'm'),
     acPower: measure(power(data?.ac_load?.valid && data.ac_load.active_power_w), 'W'),
     acVoltage: measure(data?.ac_load?.valid && data.ac_load.voltage_v, 'V'),
     acCurrent: measure(data?.ac_load?.valid && data.ac_load.current_a, 'A'),
@@ -103,7 +127,7 @@ export function readFence(value: unknown, time: number) {
       ![zone.center_latitude, zone.center_longitude, zone.enter_radius_m, zone.exit_radius_m].every(Number.isFinite) ||
       Math.abs(zone.center_latitude) > 90 || Math.abs(zone.center_longitude) > 180 ||
       zone.enter_radius_m <= 0 || zone.exit_radius_m < zone.enter_radius_m) return
-  return { time, center: [zone.center_latitude, zone.center_longitude] as [number, number],
+  return { time, fix: deviceFix(data, time, time), center: [zone.center_latitude, zone.center_longitude] as [number, number],
     radius: zone.exit_radius_m, enter: zone.enter_radius_m,
     distance: data.position_usable ? measure(data.distance_m, 'm') : '—',
     state: data.position_usable ? data.state : 'UNKNOWN' }

@@ -69,7 +69,7 @@ export function DemoOverview({ feed, period, setPeriod, canCreate }: {
   const { summary: item, online, connecting, last, partial, gps, point } = feed
   const communication = connecting ? 'Connexion…' : online ? 'Active' : 'Hors ligne'
   const tone = connecting ? 'watch' : online ? 'online' : 'offline'
-  const position = gps ? 'Reçue' : 'Indisponible'
+  const position = gps ? 'Reçue' : feed.usingSaved ? 'Mémorisée' : 'Indisponible'
   const create = () => navigate('/interventions?installation=' + item.id)
   const days = parseInt(period) || 1
   const archive = usePowerHistory()
